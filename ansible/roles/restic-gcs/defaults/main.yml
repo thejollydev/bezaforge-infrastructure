@@ -2,7 +2,7 @@
 # ============================================================
 # restic-gcs role defaults
 #
-# Daily restic backup of bezapool/forge-ops-backup → Google
+# Daily restic backup of the sources below → Google
 # Cloud Storage Nearline bucket. Runs on forge-hypervisor.
 # Per ADR 0001.
 #
@@ -44,6 +44,16 @@ restic_backup_sources:
   # (that would double-store the same data in the repo). The nested
   # GoogleDrive/ rclone FUSE mount is excluded below.
   - /sharepool/files
+  # The laptop's Kopia repository (roles/kopia-target). The laptop holds
+  # only its current files; every older version lives in this repository
+  # and nowhere else, so it joins the off-site set (Joseph, 2026-11-28,
+  # when bezapool stopped being a mirror). Kopia encrypts before upload,
+  # so restic stores ciphertext of ciphertext. ~57 GB. Kopia's own
+  # maintenance rewrites packs, and restic's monthly and yearly snapshots
+  # keep the old ones, so the repository grows by more than 57 GB over
+  # a year. Read live, like the rest: a laptop run caught midway can leave
+  # that night's newest Kopia snapshot incomplete; older ones are whole.
+  - /bezapool/kopia
   # The vault copy's Syncthing identity (ADR 0012): the device key and
   # certificate every other vault device trusts, and config.xml with its
   # devices and folder. Without them a rebuilt hypervisor comes back as a new
