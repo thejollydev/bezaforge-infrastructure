@@ -46,7 +46,7 @@ restic_backup_sources:
   - /sharepool/files
   # The laptop's Kopia repository (roles/kopia-target). The laptop holds
   # only its current files; every older version lives in this repository
-  # and nowhere else, so it joins the off-site set (Joseph, 2026-11-28,
+  # and nowhere else, so it joins the off-site set (2026-11-28,
   # when bezapool stopped being a mirror). Kopia encrypts before upload,
   # so restic stores ciphertext of ciphertext. ~57 GB. Kopia's own
   # maintenance rewrites packs, and restic's monthly and yearly snapshots
