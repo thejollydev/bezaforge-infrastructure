@@ -152,11 +152,6 @@
         description: 10.10.50.10 · VMID 101 · Ubuntu · GPU · Ollama
         icon: ollama.png
         ping: 10.10.50.10
-    - forge-erp:
-        href: https://erp.bezaforge.dev
-        description: 10.10.20.50 · VMID 103 · Ubuntu · ERPNext
-        icon: erpnext.png
-        ping: 10.10.20.50
     - forge-files:
         href: https://files.bezaforge.dev
         description: 10.10.20.60 · CT 104 · Debian · File Browser

@@ -166,7 +166,7 @@ The hypervisor owns two ZFS pools and two NVMe stores:
 |---|---|---|
 | 1. Snapshots | sanoid on the source datasets and on the app-state and ERP backups, with per-dataset retention | Every 15 minutes |
 | 2. App state | `pg_dumpall` per Postgres container, plus rsync of service data, over NFS to the mirror | Nightly |
-| 3. VM images | Proxmox vzdump of forge-erp and the template; forge-ai and forge-arcade hold nothing to keep and are rebuilt fresh | Nightly |
+| 3. VM images | Proxmox vzdump of the template; forge-ai and forge-arcade hold nothing to keep and are rebuilt fresh. ERPNext left its VM for forge-ops in 2026-11 | Nightly |
 | 4. Off-site | restic, encrypted, to Google Cloud Storage Nearline | Daily |
 
 The VM-image dataset is deliberately not snapshotted: snapshots of images Proxmox had already pruned once pinned 1.44 TB. Restores are rehearsed from a written drill.

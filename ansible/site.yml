@@ -1,7 +1,7 @@
 ---
 # ============================================================
 # BezaForge Infrastructure — forge-hypervisor + forge-ops +
-# forge-ai + forge-erp + forge-files
+# forge-ai + forge-files
 # ============================================================
 
 - name: Configure BezaForge hypervisor
@@ -169,10 +169,9 @@
     # Replaced Plane 2026-07 (Plane retired, FORGE #455).
     - role: openproject
       tags: openproject
-    # ERPNext, moving here from forge-erp (#1965). Both are off until the
-    # cut-over turns them on in host_vars, so an ordinary run before then
-    # neither starts an empty stack nor a backup timer with no site to back
-    # up. docs/runbooks/erp-to-forge-ops.md says when each goes on.
+    # ERPNext and its nightly backup, moved here from the forge-erp VM on
+    # 2026-11-29 (#1965, docs/runbooks/erp-to-forge-ops.md). Each is behind a
+    # switch in host_vars, so a host without ERPNext skips both.
     - role: erpnext
       tags: erpnext
       when: erpnext_manage | default(false) | bool
@@ -238,50 +237,6 @@
     # share (docs + live two-way Google Drive) at /mnt/bezashare.
     - role: fileshare-client
       tags: fileshare-client
-    # Deploy stamp — must stay LAST, `tags: always` (#671). See the
-    # hypervisor play above for why.
-    - role: deploy-stamp
-      tags: always
-
-- name: Configure BezaForge ERP host
-  hosts: erp_hosts
-  become: true
-
-  # forge-erp management (no `common` role — a first-touch UFW enable could
-  # lock admin out of this otherwise-unmanaged host). erpnext (FORGE-30, the
-  # frappe_docker app) deploys first so the stack is up before the forge-erp
-  # backup layer (FORGE-60/61/62) runs.
-  roles:
-    - role: unattended-upgrades
-      tags: unattended-upgrades
-    # Masks units that can never succeed on the host (opt-in per host_vars),
-    # so the #552 failed-unit alert only ever fires on real failures.
-    - role: systemd-hygiene
-      tags: systemd-hygiene
-    # Removes obsolete duplicate dpkg conffiles left by distro upgrades
-    # (currently the cloud-init logrotate duplicate, LP#2152107).
-    - role: conffile-cleanup
-      tags: conffile-cleanup
-    # Resolver config (#638). forge-erp runs no `common` BY DESIGN (a
-    # first-touch UFW enable could lock admin out — see the play comment
-    # above), which is exactly why it had no DNS management at all until
-    # now. This role touches no firewall, so it is safe here.
-    - role: dns-client
-      tags: dns-client
-    # Read-only journal/log access for the admin user (#638 session). Same
-    # four plays as dns-client because that is exactly the set of hosts with
-    # the admin account — forge-hypervisor is root-only.
-    - role: admin-access
-      tags: admin-access
-    - role: erpnext
-      tags: erpnext
-    - role: forge-erp
-      tags: forge-erp
-    # Same weekly reclaim as the docker_hosts play (#982). forge-erp has
-    # no separate Docker volume — images share the 48 G root LV — so it
-    # has less headroom than forge-ops, not more.
-    - role: docker-prune
-      tags: docker-prune
     # Deploy stamp — must stay LAST, `tags: always` (#671). See the
     # hypervisor play above for why.
     - role: deploy-stamp

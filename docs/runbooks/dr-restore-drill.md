@@ -1,5 +1,11 @@
 # Runbook — Disaster-recovery restore drill
 
+> **2026-11-29: forge-erp is gone.** ERPNext moved to forge-ops as a compose
+> stack (#1965, `erp-to-forge-ops.md`), so Drill A has no ERP VM to restore,
+> and Drill D runs on forge-ops, where the backup set is in
+> `/var/lib/docker/volumes/erpnext-one_sites/_data/erp.bezaforge.dev/private/backups`.
+> The rows below that name forge-erp are history.
+
 > **Placeholders:** `<admin>` is the admin account (`bezaforge_admin_user`), whose value is in the encrypted group vars.
 
 **Audience:** the admin, or any future operator with `root@forge-hypervisor` + `--ask-vault-pass` access.

@@ -31,8 +31,9 @@ restic_backup_sources:
   # /bezapool/brizza-backup REMOVED 2026-08-30 (Brizza v1 teardown). New
   # runs no longer back it up; snapshots already in GCS age out on the
   # repository's own retention rather than vanishing with this change.
-  # forge-erp ERPNext app-consistent bench backups (FORGE-60/61/62,
-  # 2026-06-17). Pushed nightly at 03:30 by forge-erp-backup.sh on forge-erp —
+  # ERPNext app-consistent bench backups (FORGE-60/61/62, 2026-06-17).
+  # Pushed nightly at 03:30 by forge-erp-backup.sh, on forge-ops since
+  # 2026-11-29 (#1965; the forge-erp VM before) —
   # inside this 04:00 window, so GCS carries same-night financial dumps. ~1 MB.
   - /bezapool/forge-erp-backup
   # /bezapool/forge-agents-backup REMOVED 2026-10-21 with the agent team.
