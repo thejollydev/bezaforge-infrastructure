@@ -1,9 +1,10 @@
-# ansible-arch
+# The laptop's Ansible
+
+> **Moved here on 2026-11-29** from the `ansible-arch` repository, history kept (BezaForge ADR 0017). It is still self-contained in this folder while its roles are recut into capabilities shared with the rest of `ansible/` (#1982); until then, run it from here as below.
 
 ![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat&logo=ansible&logoColor=white)
 ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat&logo=arch-linux&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat)
-![Last Commit](https://img.shields.io/github/last-commit/thejollydev/ansible-arch?style=flat)
 
 **Status:** ✅ Active, maintenance tempo.
 
@@ -24,8 +25,8 @@ A single playbook that fully configures an Arch Linux workstation from a minimal
 # Install Ansible
 sudo pacman -S ansible
 
-# Install required collections
-ansible-galaxy collection install -r requirements.yml
+# Install required collections (shared with the rest of ansible/)
+ansible-galaxy collection install -r ../requirements.yml
 ```
 
 The only managed host is local (`ansible_connection: local`). SSH key auth would be needed for a remote target; none exists today.
@@ -33,6 +34,8 @@ The only managed host is local (`ansible_connection: local`). SSH key auth would
 ## Usage
 
 ```bash
+cd ansible/laptop
+
 # Full run against a single host
 ansible-playbook site.yml -l jolly-LOQ-arch --ask-become-pass --ask-vault-pass
 
@@ -117,9 +120,7 @@ Role-internal tunables are different and *do* have defaults, in that role's `def
 ## Structure
 
 ```
-ansible-arch/
-├── .github/workflows/
-│   └── checks.yml            # syntax, ansible-lint, yamllint
+ansible/laptop/
 ├── inventory/
 │   ├── hosts.yml
 │   └── host_vars/
@@ -135,7 +136,6 @@ ansible-arch/
 │       ├── files/                # aur-audit
 │       └── handlers/             # networking
 ├── site.yml
-├── requirements.yml
 └── ansible.cfg
 ```
 
@@ -157,6 +157,7 @@ with `--noconfirm`. paru run by hand presents PKGBUILDs for review; that
 guarantee is the *absence* of a `SkipReview` setting, asserted in
 `roles/base`.
 
-**Checks run on every pull request.** `.github/workflows/checks.yml` runs the
-syntax check, `ansible-lint` and `yamllint --strict`, with the tool versions
-pinned in the file. It never applies anything and needs no vault password.
+**Checks run on every pull request.** The repository's `.github/workflows/ci.yml`
+runs `yamllint` and `ansible-lint` over all of `ansible/`, this folder included;
+`ansible-lint` runs the syntax check of this `site.yml` too. It never applies
+anything and needs no vault password.

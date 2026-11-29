@@ -3,3 +3,5 @@ collections:
   - name: community.general
   - name: community.docker
   - name: ansible.posix
+  # The laptop's AUR packages (ansible/laptop, ADR 0017).
+  - name: kewlfft.aur

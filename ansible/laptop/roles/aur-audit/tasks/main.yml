@@ -45,7 +45,7 @@
     mode: '0755'
     content: |
       #!/usr/bin/env bash
-      # Wrapper for the aur-audit user timer. Managed by ansible-arch.
+      # Wrapper for the aur-audit user timer. Managed by bezaforge-infrastructure (ansible/laptop).
       set -uo pipefail
       LOGDIR="$HOME/.local/state/aur-audit"
       mkdir -p "$LOGDIR"
