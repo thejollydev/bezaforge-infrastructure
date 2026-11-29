@@ -6,6 +6,11 @@
 # on forge-ai since 2026-03-02; this role brings it under config
 # management without destructive change to the live install.
 #
+# Two installs, picked by ollama_install_method (defaults file): the
+# release bundles on Ubuntu, and on Arch (forge-station) the `ollama-rocm`
+# package. Everything after the install (GPU groups, models directory,
+# environment file, drop-in, service, models) is the same for both.
+#
 # ROCm GPU prerequisites (rocm-smi, libdrm-dev, GPU access groups)
 # are codified in roles/rocm, which runs before this role on
 # gpu_hosts (FORGE-29). This role adds the `ollama` service user to
@@ -37,6 +42,7 @@
     name: "{{ ollama_install_packages }}"
     state: present
     update_cache: true
+  when: ollama_install_method == 'bundles'
 
 - name: Create the bundle cache
   ansible.builtin.file:
@@ -45,6 +51,19 @@
     owner: root
     group: root
     mode: "0755"
+  when: ollama_install_method == 'bundles'
+
+# Arch (forge-station): the ROCm build from the repositories. The package
+# creates the `ollama` user and ships ollama.service, so the user and unit
+# tasks below are for the other methods only.
+- name: Install Ollama with ROCm from the Arch repositories
+  community.general.pacman:
+    name: "{{ ollama_arch_packages }}"
+    state: present
+  when: ollama_install_method == 'pacman'
+  notify:
+    - reload systemd
+    - restart ollama
 
 - name: Probe installed ollama version
   ansible.builtin.command: ollama --version
@@ -177,6 +196,7 @@
     home: /usr/share/ollama
     create_home: true
     state: present
+  when: ollama_install_method != 'pacman'
 
 # Mirrors the unit the script wrote, now under version control. Role
 # configuration still layers on top through ollama.service.d/override.conf
@@ -188,6 +208,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: ollama_install_method != 'pacman'
   notify:
     - reload systemd
     - restart ollama
@@ -279,7 +300,9 @@
     proto: tcp
     comment: "ollama API (managed by ansible/roles/ollama)"
   loop: "{{ ollama_ufw_allow_from }}"
-  when: ollama_ufw_allow_from | length > 0
+  when:
+    - ollama_manage_ufw | bool
+    - ollama_ufw_allow_from | length > 0
 
 # ------------------------------------------------------------
 # Model seeding
