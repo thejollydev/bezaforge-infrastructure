@@ -91,7 +91,7 @@ networking_dns_monitor: true
 networking_dns_monitor_interval: 2min
 
 # Where the check writes its metric. node_exporter's textfile collector
-# reads this directory when `node_exporter` is on (roles/services), so a
+# reads this directory when `node_exporter` is on (roles/workstation-services), so a
 # Prometheus server can scrape it.
 networking_dns_monitor_metric_file: /var/lib/prometheus/node-exporter/bezaforge_dns.prom
 

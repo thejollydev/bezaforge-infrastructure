@@ -199,12 +199,16 @@
 # Deploy Drift alert standing. Scoped runs belong to site.yml itself.
 - name: Deploy everything merged
   ansible.builtin.import_playbook: site.yml
+  # Workstations sit in site.yml too (ADR 0017) but are not part of a fleet
+  # update; their play ends at once when this is set.
+  vars:
+    fleet_update: true
 
 # forge-hypervisor is left out: it runs no dns-client — it IS the secondary.
 # forge-files too: Proxmox writes its resolv.conf, so it runs no dns-client
 # and has no primary-DNS check to run.
 - name: Put every host back on the primary resolver
-  hosts: all:!hypervisor_hosts:!files_hosts
+  hosts: all:!hypervisor_hosts:!files_hosts:!workstations
   become: true
   gather_facts: false
   tasks:

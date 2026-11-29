@@ -37,7 +37,7 @@
   tags: [health]
 
 - name: Verify health of the rest of the fleet
-  hosts: all:!hypervisor_hosts:!files_hosts
+  hosts: all:!hypervisor_hosts:!files_hosts:!workstations
   become: true
   gather_facts: false
   roles:
