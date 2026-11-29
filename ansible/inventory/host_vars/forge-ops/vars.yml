@@ -272,18 +272,14 @@ git_mirror_sync_gitlab_names:
 pagecache_watch_enabled: true
 
 # ------------------------------------------------------------
-# ERPNext, moving here from forge-erp (#1965)
+# ERPNext, moved here from the forge-erp VM on 2026-11-29 (#1965)
 # ------------------------------------------------------------
-# docs/runbooks/erp-to-forge-ops.md. Each switch below goes on at its step
-# there, and not before:
-#   erpnext_manage           the stack, empty until the restore fills it.
-#                            Needs vault_erp_db_password in this host's vault.
-#   forge_erp_backup_manage  the nightly bench backup and its push to bezapool,
-#                            once the restored site is here.
-#   traefik_erp_backend_url  the cut-over itself. Until then, forge-erp.
+# docs/runbooks/erp-to-forge-ops.md.
+#   erpnext_manage           the stack. Needs vault_erp_db_password in this
+#                            host's vault.
+#   forge_erp_backup_manage  the nightly bench backup and its push to bezapool.
 erpnext_manage: true
 forge_erp_backup_manage: true
-traefik_erp_backend_url: "http://erpnext-one-frontend-1:8080"
 
 # roles/docker already installs the engine here.
 erpnext_install_docker: false

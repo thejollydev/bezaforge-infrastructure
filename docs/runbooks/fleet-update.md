@@ -17,8 +17,9 @@ password, so it needs a real terminal.
    pushes `main` back to `origin`. The playbook then checks again that the
    checkout is `main` at the commit GitHub has. A stale checkout would put
    every image Renovate has moved since back on its old pin.
-2. **OS packages**, host by host: forge-hypervisor, then forge-ai and
-   forge-erp, then forge-ops last because it is DNS for every VLAN.
+2. **OS packages**, host by host: forge-hypervisor, then forge-ai, then
+   forge-ops last because it is DNS for every VLAN. (forge-erp came here
+   until ERPNext moved to forge-ops on 2026-11-29, #1965.)
    forge-ai runs on demand (forge-arcade holds the GPU by default), so when it
    is off the script borrows the card: `gpu-handoff.sh ai` before the playbook
    (about five minutes, before the password prompts) and `gpu-handoff.sh
@@ -48,7 +49,7 @@ which.
 ## Then run it again
 
 A second run straight after should find nothing to do: `changed=0` on every
-host except forge-erp, where one task reports `changed` on every run by
+host except forge-ops, where one task reports `changed` on every run by
 design (the ERPNext configurator container; see `roles/erpnext`). Anything
 else that changes twice is a defect in a role.
 

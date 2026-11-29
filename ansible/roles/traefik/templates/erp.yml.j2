@@ -1,10 +1,9 @@
 # {{ ansible_managed }}
 # Traefik dynamic (file-provider) config for erp.bezaforge.dev.
 #
-# The backend is traefik_erp_backend_url: the ERPNext frontend on forge-erp
-# (10.10.20.50:8080, VLAN 20) until #1965 moves it onto forge-ops, then the
-# frontend container on bezaforge-net. It stays a file route after the move,
-# so the cut-over and its reversal are one variable.
+# The backend is traefik_erp_backend_url: the ERPNext frontend container on
+# bezaforge-net. Until 2026-11-29 (#1965) it was the forge-erp VM, so this
+# began as an off-box route, and it stays a file route.
 #
 # History:
 # The Docker provider only discovers containers local to forge-ops, so the

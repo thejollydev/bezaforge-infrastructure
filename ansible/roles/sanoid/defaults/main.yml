@@ -44,8 +44,9 @@ sanoid_templates:
     daily: 7
     weekly: 4
     monthly: 6
-  # forge-erp ERPNext bench backups (FORGE-60/61/62). Financial-grade: extends
-  # history well past the 14-day local prune on forge-erp. `yearly` is honoured
+  # ERPNext bench backups (FORGE-60/61/62). Financial-grade: extends
+  # history well past the 14-day local prune on the ERPNext host (forge-ops
+  # since 2026-11-29, #1965). `yearly` is honoured
   # by the conditional in sanoid.conf.j2 (the other templates simply omit it).
   forge_erp_backup:
     hourly: 0
@@ -117,8 +118,9 @@ sanoid_datasets:
   # them is a separate, deliberate act — see the retirement PR's runbook.
 
   # forge-erp ERPNext bench backups (FORGE-60/61/62, 2026-06-17). Small logical
-  # dumps pushed nightly from forge-erp — safe to snapshot (NOT the vzdump trap;
-  # snapshots here EXTEND financial history past forge-erp's 14-day local prune).
+  # dumps pushed nightly from forge-ops (from the forge-erp VM until 2026-11-29)
+  # — safe to snapshot (NOT the vzdump trap; snapshots here EXTEND financial
+  # history past the 14-day local prune).
   - dataset: "bezapool/forge-erp-backup"
     template: "forge_erp_backup"
     recursive: "no"
