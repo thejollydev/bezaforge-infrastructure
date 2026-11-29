@@ -1,0 +1,75 @@
+---
+# ============================================================
+# gaming role — Steam, Proton, gamemode and Sunshine on Arch
+#
+# Package installs, group membership, one line-managed config file and
+# enabled user units, so a second run changes nothing.
+# ============================================================
+
+- name: Install Steam, gamemode and the gaming tools
+  community.general.pacman:
+    name: "{{ gaming_packages }}"
+    state: present
+
+- name: Add the gaming users to the gamemode group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: "{{ gaming_gamemode_group }}"
+    append: true
+  loop: "{{ gaming_users }}"
+
+# become: false, as in roles/apps-aur: paru builds as the user and asks
+# sudo for pacman, which roles/base allows without a password.
+- name: Install AUR gaming extras
+  become: false
+  kewlfft.aur.aur:
+    name: "{{ gaming_aur_packages }}"
+    state: present
+    use: paru
+  when: gaming_aur_packages | length > 0
+
+# ------------------------------------------------------------
+# Sunshine
+# ------------------------------------------------------------
+
+- name: Install Sunshine
+  become: false
+  kewlfft.aur.aur:
+    name: "{{ gaming_sunshine_package }}"
+    state: present
+    use: paru
+  when: gaming_sunshine | bool
+
+- name: Create the Sunshine configuration directory
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.config/sunshine"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  when: gaming_sunshine | bool
+
+- name: Set the managed Sunshine options
+  ansible.builtin.lineinfile:
+    path: "{{ workstation_home }}/.config/sunshine/sunshine.conf"
+    regexp: "^{{ item.key }}\\s*="
+    line: "{{ item.key }} = {{ item.value }}"
+    create: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  loop: "{{ gaming_sunshine_config | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: gaming_sunshine | bool
+
+# Enabled, not started: a user unit needs the user's session, and on the
+# first run after an install there may be none. It starts at the next
+# login, which roles/remote-desktop makes automatic.
+- name: Enable the Sunshine user service
+  become: false
+  ansible.builtin.systemd:
+    name: "{{ gaming_sunshine_service }}"
+    enabled: true
+    scope: user
+  when: gaming_sunshine | bool

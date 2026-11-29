@@ -1,0 +1,47 @@
+---
+# ============================================================
+# gpu-amd role — Mesa, Vulkan (RADV), VA-API and ROCm for an AMD GPU on Arch
+#
+# Arch only. Every task is a package install, a group membership or a
+# read-only check, so a second run changes nothing.
+# ============================================================
+
+- name: Install the AMD graphics stack (Mesa, Vulkan RADV, firmware)
+  community.general.pacman:
+    name: "{{ gpu_amd_graphics_packages }}"
+    state: present
+
+# The multilib repository is enabled by roles/base, which runs first.
+- name: Install the 32-bit graphics libraries for Steam and Proton
+  community.general.pacman:
+    name: "{{ gpu_amd_multilib_packages }}"
+    state: present
+  when: gpu_amd_multilib | bool
+
+- name: Install the ROCm runtime
+  community.general.pacman:
+    name: "{{ gpu_amd_compute_packages }}"
+    state: present
+
+- name: Install the GPU inspection tools
+  community.general.pacman:
+    name: "{{ gpu_amd_tools_packages }}"
+    state: present
+
+- name: Add the GPU users to the render and video groups
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: "{{ gpu_amd_groups }}"
+    append: true
+  loop: "{{ gpu_amd_users }}"
+
+# Validation, not configuration, like roles/rocm on the Ubuntu host. rocminfo
+# lists every HSA agent; the GPU shows up by its LLVM target name. Not run in
+# --check, where nothing was installed.
+- name: Verify the ROCm runtime can see the GPU
+  ansible.builtin.command: /opt/rocm/bin/rocminfo
+  register: gpu_amd_rocminfo
+  changed_when: false
+  failed_when: gpu_amd_expected_target not in gpu_amd_rocminfo.stdout
+  check_mode: false
+  when: gpu_amd_verify | bool and not ansible_check_mode
