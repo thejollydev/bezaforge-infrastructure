@@ -24,11 +24,13 @@ pagecache_watch_enabled: false
 # Directories to choose files from, as globs; the largest regular files under
 # them are watched until the byte budget is used. The containerd snapshot
 # directory holds the container image layers, which is where all three
-# corrupted files lived. /usr adds the host's own binaries and libraries. A
+# corrupted files lived. On forge-ops containerd's root is
+# /var/lib/docker/containerd (/etc/containerd/config.toml); the first deploy
+# guessed .../containerd/daemon/... and matched nothing. /usr adds the host's own binaries and libraries. A
 # corrupted page is a corrupted page whichever file owns it: the choice of
 # files decides how much of the cache is covered, not what is detected.
 pagecache_watch_roots:
-  - /var/lib/docker/containerd/daemon/io.containerd.snapshotter.v1.overlayfs/snapshots/*/fs
+  - /var/lib/docker/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/*/fs
   - /usr
 
 pagecache_watch_exclude: []
@@ -44,7 +46,14 @@ pagecache_watch_max_diffs_recorded: 4096
 pagecache_watch_interval: 15min
 
 pagecache_watch_script: /usr/local/bin/bezaforge-pagecache-watch.py
-pagecache_watch_config: /etc/bezaforge/pagecache-watch.json
+# Its own directory, not the shared /etc/bezaforge: that directory's mode is
+# 0700 where restic keeps its password (the hypervisor) and 0755 where
+# deploy-stamp made it (forge-ops), and setting it here flipped forge-ops's
+# to 0700 and hid the deploy stamps from the admin account. Nothing in this
+# file is secret.
+pagecache_watch_config: /etc/bezaforge-pagecache-watch/config.json
+# Where the first deploy wrote it; removed.
+pagecache_watch_config_old: /etc/bezaforge/pagecache-watch.json
 pagecache_watch_state_dir: /var/lib/bezaforge-pagecache-watch
 # Joins the textfile collector, as roles/dns-client and roles/deploy-stamp do.
 pagecache_watch_metric_file: /var/lib/prometheus/node-exporter/bezaforge_pagecache_watch.prom

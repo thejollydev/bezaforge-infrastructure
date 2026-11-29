@@ -5,15 +5,18 @@
   when: pagecache_watch_enabled | bool
   block:
 
-    # /etc/bezaforge is shared and kept 0700 by roles/restic-gcs and
-    # roles/host-watch; the same mode here keeps every role idempotent.
     - name: Create the configuration directory
       ansible.builtin.file:
         path: "{{ pagecache_watch_config | dirname }}"
         state: directory
         owner: root
         group: root
-        mode: "0700"
+        mode: "0755"
+
+    - name: Remove the configuration file from its first location
+      ansible.builtin.file:
+        path: "{{ pagecache_watch_config_old }}"
+        state: absent
 
     - name: Write the configuration
       ansible.builtin.template:
@@ -21,7 +24,7 @@
         dest: "{{ pagecache_watch_config }}"
         owner: root
         group: root
-        mode: "0600"
+        mode: "0644"
 
     # Readable by the admin account, so events can be read without sudo.
     - name: Create the state directory

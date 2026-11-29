@@ -318,11 +318,15 @@ def main():
     state.setdefault("scanned", 0)
 
     start = time.time()
-    if start - state["scanned"] > cfg["rescan_seconds"] or not state.get("watch"):
+    # A changed root, exclude, budget or size floor means a different file set.
+    selection = json.dumps([cfg["roots"], cfg["exclude"], cfg["budget_bytes"], cfg["min_file_bytes"]])
+    if (start - state["scanned"] > cfg["rescan_seconds"] or not state.get("watch")
+            or state.get("selection") != selection):
         chosen, per_root = scan(cfg)
         state["watch"] = chosen
         state["per_root"] = per_root
         state["scanned"] = start
+        state["selection"] = selection
         state["files"] = {p: e for p, e in state["files"].items() if p in set(chosen)}
         log(6, f"scan: watching {len(chosen)} files; files over the size floor per root: {per_root}")
 
