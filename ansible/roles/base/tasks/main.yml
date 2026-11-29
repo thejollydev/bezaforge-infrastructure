@@ -76,7 +76,7 @@
 - name: Install microcode and firmware
   community.general.pacman:
     name:
-      - intel-ucode
+      - "{{ base_microcode_package }}"
       - linux-firmware
     state: present
 
