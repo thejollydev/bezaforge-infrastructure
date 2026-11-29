@@ -13,7 +13,12 @@ Environment=HOME=/root
 ExecStart=/usr/local/bin/bezaforge-restic-backup.sh
 StandardOutput=journal
 StandardError=journal
-TimeoutStartSec=2h
+# A normal night takes about two minutes. 2h was enough until #583 added the
+# laptop's 63 GB Kopia repository: its first upload ran into that limit on
+# 2026-11-29 and was killed, saving no snapshot, so GCS had nothing newer than
+# the night before. 12h lets a first upload of a large new source finish
+# overnight; a run that is truly stuck still ends, and fails visibly.
+TimeoutStartSec=12h
 # IOWeight=10  # Optionally throttle so restic doesn't compete with VM I/O.
 # Nice=15
 
