@@ -1,6 +1,6 @@
 # The laptop's Ansible
 
-> **Moved here on 2026-11-29** from the `ansible-arch` repository, history kept (ADR 0017). The laptop is the host `laptop` in the group `workstations` of `ansible/inventory/hosts.yml`, configured by the `Configure workstations` play at the end of `ansible/site.yml`. Its roles are in `ansible/roles/` with the servers'; `#1982` recuts them into capabilities the machines share. A fleet update (`update.yml`) and the fleet health checks leave workstations out.
+> **Moved here on 2026-11-29** from the `ansible-arch` repository, history kept (ADR 0017). The laptop is the host `laptop` in `ansible/inventory/hosts.yml`. It is in the group `workstations` and in the capability groups `arch`, `development`, `nvidia`, `laptop_hardware` and `winboat`; the `Workstations, …` plays at the end of `ansible/site.yml` give each group its roles, so the laptop gets the roles of every group it is in. Its roles are in `ansible/roles/` with the servers'; `#1982` recuts them into capabilities the machines share. A fleet update (`update.yml`) and the fleet health checks leave workstations out.
 
 ![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat&logo=ansible&logoColor=white)
 ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat&logo=arch-linux&logoColor=white)
@@ -69,7 +69,7 @@ ansible-vault encrypt ansible/inventory/host_vars/<hostname>/vault.yml
 
 ## Roles
 
-The `Configure workstations` play in `ansible/site.yml` is authoritative for the role list and the execution order; this table is a description of what each one does.
+The `Workstations, …` plays in `ansible/site.yml` are authoritative for which group brings which role and the execution order; this table is a description of what each one does.
 
 | Role | Description | Conditional |
 |------|-------------|-------------|
@@ -120,9 +120,9 @@ Role-internal tunables are different and *do* have defaults, in that role's `def
 ## Structure
 
 The laptop's files are spread through `ansible/` like any other host's:
-`inventory/hosts.yml` (group `workstations`), `inventory/host_vars/laptop/`
+`inventory/hosts.yml` (group `workstations` and its capability groups), `inventory/host_vars/laptop/`
 (`vars.yml`, the encrypted `vault.yml`, `vault.yml.example`), its roles in
-`roles/`, and its play at the end of `site.yml`.
+`roles/`, and the `Workstations, …` plays at the end of `site.yml`.
 
 ## Stack
 
