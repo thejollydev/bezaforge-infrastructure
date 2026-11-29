@@ -376,10 +376,10 @@
       tags: printing
     - role: insync
       tags: insync
-    # The laptop's Syncthing role, renamed from `syncthing` because the
-    # servers have one by that name. ADR 0017 merges the two.
-    - role: syncthing-workstation
-      tags: syncthing-workstation
+    # The same role the servers use (ADR 0017), configured from
+    # syncthing_devices and this host's host_vars.
+    - role: syncthing
+      tags: syncthing
       when: syncthing | bool
     - role: dotfiles
       tags: dotfiles

@@ -1,7 +1,8 @@
 ---
 # ============================================================
-# syncthing role — the vault's server copies (#1216), and any other
-# folder a host carries (syncthing_extra_folders)
+# syncthing role — every machine that syncs: the vault's server copies
+# (#1216), the workstations (ADR 0017), and any other folder a host
+# carries (syncthing_extra_folders)
 #
 # BezaForge ADR 0012 / Brizza ADR 0019: vault FILES sync two-way between
 # the laptop and bezapool (on forge-hypervisor), with `.git`,
@@ -9,8 +10,11 @@
 # its 15-minute commit picks up whatever the other copies wrote.
 #
 # The device list and folder are defined once in group_vars/all; per-host
-# user, path and device ID are in host_vars. The laptop is configured by
-# hand to match (docs/runbooks/vault-syncthing.md).
+# user, path and device ID are in host_vars. Debian hosts install from
+# Syncthing's apt repository and run syncthing@<user>; Arch hosts install
+# the Arch package. A workstation runs the user's own service
+# (syncthing_service_scope: user). Until 2026-11-29 the laptop was
+# configured by hand to match; ADR 0017 brought it under this role.
 #
 # Configuration goes through Syncthing's REST API, not a templated
 # config.xml: Syncthing rewrites that file itself, and a template would
@@ -60,38 +64,47 @@
     quiet: true
 
 # ------------------------------------------------------------
-# Install from Syncthing's apt repository
+# Install: Syncthing's apt repository on Debian, the Arch package on Arch
 # ------------------------------------------------------------
 
-- name: Create the apt keyrings directory
-  ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    mode: '0755'
+- name: Install Syncthing from its apt repository (Debian)
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: Create the apt keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
 
-# Served as a binary OpenPGP key, which is what signed_by expects, so
-# unlike the Docker key it needs no dearmoring.
-- name: Install the Syncthing release key
-  ansible.builtin.get_url:
-    url: https://syncthing.net/release-key.gpg
-    dest: /etc/apt/keyrings/syncthing-archive-keyring.gpg
-    mode: '0644'
+    # Served as a binary OpenPGP key, which is what signed_by expects, so
+    # unlike the Docker key it needs no dearmoring.
+    - name: Install the Syncthing release key
+      ansible.builtin.get_url:
+        url: https://syncthing.net/release-key.gpg
+        dest: /etc/apt/keyrings/syncthing-archive-keyring.gpg
+        mode: '0644'
 
-- name: Add the Syncthing apt repository
-  ansible.builtin.deb822_repository:
+    - name: Add the Syncthing apt repository
+      ansible.builtin.deb822_repository:
+        name: syncthing
+        uris: https://apt.syncthing.net/
+        suites: syncthing
+        components: "{{ syncthing_apt_channel }}"
+        signed_by: /etc/apt/keyrings/syncthing-archive-keyring.gpg
+        state: present
+        enabled: true
+
+    - name: Install Syncthing
+      ansible.builtin.apt:
+        name: syncthing
+        state: present
+        update_cache: true
+
+- name: Install Syncthing (Arch)
+  community.general.pacman:
     name: syncthing
-    uris: https://apt.syncthing.net/
-    suites: syncthing
-    components: "{{ syncthing_apt_channel }}"
-    signed_by: /etc/apt/keyrings/syncthing-archive-keyring.gpg
     state: present
-    enabled: true
-
-- name: Install Syncthing
-  ansible.builtin.apt:
-    name: syncthing
-    state: present
-    update_cache: true
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Read the installed Syncthing version
   ansible.builtin.command:
@@ -100,9 +113,9 @@
   changed_when: false
   check_mode: false
 
-# apt prefers the upstream build only because 2.x sorts above the distro's
-# 1.29. If that ever stopped being true, a 1.x server would quietly join a
-# 2.x set; fail instead.
+# On Debian, apt prefers the upstream build only because 2.x sorts above the
+# distro's 1.29. If that ever stopped being true, a 1.x host would quietly
+# join a 2.x set; fail instead. Arch ships 2.x.
 - name: Check that Syncthing is a 2.x release
   ansible.builtin.assert:
     that: syncthing_version.stdout is match('syncthing v2[.]')
@@ -118,10 +131,12 @@
     database: passwd
     key: "{{ syncthing_user }}"
 
-- name: Record the Syncthing user's state directory and group
+- name: Record the Syncthing user's state directory, ids and service
   ansible.builtin.set_fact:
     syncthing_home: "{{ ansible_facts['getent_passwd'][syncthing_user][4] }}/.local/state/syncthing"
+    syncthing_uid: "{{ ansible_facts['getent_passwd'][syncthing_user][1] }}"
     syncthing_gid: "{{ ansible_facts['getent_passwd'][syncthing_user][2] }}"
+    syncthing_unit: "{{ 'syncthing.service' if syncthing_service_scope == 'user' else 'syncthing@' ~ syncthing_user ~ '.service' }}"
 
 # ------------------------------------------------------------
 # Identity and service
@@ -160,11 +175,26 @@
       {{ inventory_hostname }} out of the folder.
   when: syncthing_device_id | length == 0
 
-- name: Enable and start Syncthing
+- name: Enable and start Syncthing (system service)
   ansible.builtin.systemd:
-    name: "syncthing@{{ syncthing_user }}.service"
+    name: "{{ syncthing_unit }}"
     enabled: true
     state: started
+  when: syncthing_service_scope == 'system'
+
+# The user's own service, managed in the user's systemd instance. That
+# instance is found through XDG_RUNTIME_DIR, which become does not set.
+- name: Enable and start Syncthing (user service)
+  ansible.builtin.systemd:
+    name: "{{ syncthing_unit }}"
+    enabled: true
+    state: started
+    scope: user
+  become: true
+  become_user: "{{ syncthing_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ syncthing_uid }}"
+  when: syncthing_service_scope == 'user'
 
 - name: Read the Syncthing API key
   ansible.builtin.slurp:
@@ -211,7 +241,13 @@
   changed_when: true
   when: syncthing_options_live.json | combine(syncthing_options_wanted) != syncthing_options_live.json
   vars:
-    syncthing_options_wanted: "{{ syncthing_options | combine({'listenAddresses': syncthing_self[0].addresses}) }}"
+    # A host with fixed addresses listens on them. One that moves around
+    # (a laptop, addresses [dynamic]) listens on Syncthing's default and
+    # dials the others.
+    syncthing_options_wanted: >-
+      {{ syncthing_options | combine({'listenAddresses':
+           ['default'] if syncthing_self[0].addresses == ['dynamic']
+           else syncthing_self[0].addresses}) }}
 
 # ------------------------------------------------------------
 # Devices
@@ -288,11 +324,26 @@
   register: syncthing_restart
   check_mode: false
 
-- name: Restart Syncthing to apply its configuration
+- name: Restart Syncthing to apply its configuration (system service)
   ansible.builtin.systemd:
-    name: "syncthing@{{ syncthing_user }}.service"
+    name: "{{ syncthing_unit }}"
     state: restarted
-  when: syncthing_restart.json.requiresRestart | bool
+  when:
+    - syncthing_restart.json.requiresRestart | bool
+    - syncthing_service_scope == 'system'
+
+- name: Restart Syncthing to apply its configuration (user service)
+  ansible.builtin.systemd:
+    name: "{{ syncthing_unit }}"
+    state: restarted
+    scope: user
+  become: true
+  become_user: "{{ syncthing_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ syncthing_uid }}"
+  when:
+    - syncthing_restart.json.requiresRestart | bool
+    - syncthing_service_scope == 'user'
 
 - name: Wait for the Syncthing API after the restart
   ansible.builtin.uri:

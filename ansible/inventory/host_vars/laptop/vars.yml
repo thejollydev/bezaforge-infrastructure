@@ -69,3 +69,19 @@ dotfiles_packages:
 # and a folded ~/.gemini/config link would put that state in the repo.
 dotfiles_packages_no_folding:
   - gemini
+
+# Syncthing (roles/syncthing, ADR 0017). The vault and the one-way Projects
+# copy (ADR 0014), the laptop's ends of the folders forge-hypervisor carries.
+# It runs as the user's own service in the desktop session. Until 2026-11-29
+# this was configured by hand.
+syncthing_service_scope: user
+syncthing_user: "{{ workstation_user }}"
+syncthing_folder_path: "{{ workstation_home }}/Vaults/{{ knowledge_vault_name }}"
+syncthing_device_id: QMHDJY4-EMFDOSG-3ILTR3D-LRT6252-3NS4QZ6-A2WMOR7-UROF2ZQ-LHNKKQP
+syncthing_extra_folders:
+  - id: "{{ syncthing_projects_folder_id }}"
+    label: Projects
+    path: "{{ workstation_home }}/Projects"
+    type: sendonly
+    ignore_patterns: "{{ syncthing_projects_ignore_patterns }}"
+    devices: [forge-hypervisor]

@@ -8,10 +8,15 @@
 # each host's host_vars.
 # ============================================================
 
-# Syncthing's own apt repository. The laptop runs 2.x from Arch; Debian 13
-# and Ubuntu 26.04 package 1.29, so the servers take the upstream build to
-# stay on the laptop's major version.
+# Syncthing's own apt repository, for Debian hosts. Arch packages 2.x
+# itself; Debian 13 and Ubuntu 26.04 package 1.29, so Debian takes the
+# upstream build to stay on the same major version as the Arch hosts.
 syncthing_apt_channel: stable-v2
+
+# How Syncthing runs. `system`: syncthing@<user>.service, as on the servers.
+# `user`: the user's own syncthing.service under `systemctl --user`, as on a
+# workstation, where it runs in the desktop session.
+syncthing_service_scope: system
 
 # --- Per host (required) ---
 # The user Syncthing runs as (syncthing@<user>.service). The role does not
