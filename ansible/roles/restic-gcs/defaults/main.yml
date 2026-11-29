@@ -45,16 +45,10 @@ restic_backup_sources:
   # (that would double-store the same data in the repo). The nested
   # GoogleDrive/ rclone FUSE mount is excluded below.
   - /sharepool/files
-  # The laptop's Kopia repository (roles/kopia-target). The laptop holds
-  # only its current files; every older version lives in this repository
-  # and nowhere else, so it joins the off-site set (2026-11-28,
-  # when bezapool stopped being a mirror). Kopia encrypts before upload,
-  # so restic stores ciphertext of ciphertext. ~57 GB. Kopia's own
-  # maintenance rewrites packs, and restic's monthly and yearly snapshots
-  # keep the old ones, so the repository grows by more than 57 GB over
-  # a year. Read live, like the rest: a laptop run caught midway can leave
-  # that night's newest Kopia snapshot incomplete; older ones are whole.
-  - /bezapool/kopia
+  # /bezapool/kopia REMOVED 2026-11-29 with Kopia (ADR 0016). It joined on
+  # 2026-11-28 (#583) and its first 63 GB upload never finished (#1980).
+  # The home folders' off-site copy becomes ADR 0015's shared list, sent
+  # from forge-station once it runs.
   # The vault copy's Syncthing identity (ADR 0012): the device key and
   # certificate every other vault device trusts, and config.xml with its
   # devices and folder. Without them a rebuilt hypervisor comes back as a new
