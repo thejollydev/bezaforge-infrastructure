@@ -40,6 +40,12 @@ pagecache_watch_exclude: []
 # these files warm.
 pagecache_watch_budget_bytes: 4294967296
 pagecache_watch_min_file_bytes: 1048576
+# Only the first 128 MiB of each file is watched, so the 4 GiB spreads over
+# at least 32 files. Without it, the first run on forge-ops spent all 4 GiB
+# on 7 files, four of them ClickHouse binaries from old image versions.
+# Duplicate copies of the same path across image layers are also dropped,
+# keeping the newest.
+pagecache_watch_max_bytes_per_file: 134217728
 # Choosing the files walks the roots, so it runs once a day, not every run.
 pagecache_watch_rescan_seconds: 86400
 pagecache_watch_max_diffs_recorded: 4096
