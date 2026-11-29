@@ -270,3 +270,31 @@ git_mirror_sync_gitlab_names:
 
 # Page-cache corruption watch (#1973): the corruption of #1849 happened here.
 pagecache_watch_enabled: true
+
+# ------------------------------------------------------------
+# ERPNext, moving here from forge-erp (#1965)
+# ------------------------------------------------------------
+# docs/runbooks/erp-to-forge-ops.md. Each switch below goes on at its step
+# there, and not before:
+#   erpnext_manage           the stack, empty until the restore fills it.
+#                            Needs vault_erp_db_password in this host's vault.
+#   forge_erp_backup_manage  the nightly bench backup and its push to bezapool,
+#                            once the restored site is here.
+#   traefik_erp_backend_url  the cut-over itself. Until then, forge-erp.
+erpnext_manage: false
+forge_erp_backup_manage: false
+traefik_erp_backend_url: "http://10.10.20.50:8080"
+
+# roles/docker already installs the engine here.
+erpnext_install_docker: false
+# Traefik runs on this host, so the frontend joins bezaforge-net and
+# publishes nothing.
+erpnext_behind_local_traefik: true
+# Where this host keeps images (docker_containerd_data_root above), for the
+# upgrade's free-space check.
+erpnext_image_store: "{{ docker_containerd_data_root }}"
+# Not a VM, so no vzdump and no guest agent.
+forge_erp_guest_agent: false
+# The push to the hypervisor leaves on the management VLAN, which this host
+# is on directly: `ip route get 10.10.10.10` gives src 10.10.10.20.
+forge_erp_backup_source_ip: "{{ management_ip }}"

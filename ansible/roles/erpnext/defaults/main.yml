@@ -17,6 +17,18 @@ erpnext_version: v16.60.0
 erpnext_site: erp.bezaforge.dev
 erpnext_deploy_dir: /opt/bezaforge/erpnext
 
+# --- Behind a Traefik on the same host (forge-ops, #1965) ---
+# Off by default, which is forge-erp: the frontend publishes its port and
+# Traefik on forge-ops reaches it over the network. On a host where Traefik
+# runs too, templates/compose.local-traefik.yaml is applied on top of the
+# vendored compose: no published port, the frontend joins Traefik's network,
+# and nginx trusts X-Forwarded-For from that network's subnet.
+erpnext_behind_local_traefik: false
+erpnext_traefik_network: bezaforge-net
+# bezaforge-net's subnet on forge-ops, read 2026-11-29. Docker chose it when
+# the network was created; it does not change unless the network is.
+erpnext_upstream_real_ip: 172.18.0.0/16
+
 # Two compose projects. The shared MariaDB must come up FIRST — it owns the
 # external `mariadb-network` and the `mariadb_db-data` volume the app needs.
 erpnext_mariadb_project: mariadb

@@ -1,0 +1,8 @@
+---
+# Where Traefik sends erp.bezaforge.dev (templates/erp.yml.j2).
+#
+# Today ERPNext runs on forge-erp and publishes its frontend on that VM's
+# address. Once it runs on forge-ops (#1965), forge-ops' host_vars set this to
+# the frontend container's name, which Docker's DNS resolves on bezaforge-net.
+# Changing this one value is the cut-over, and changing it back is the way back.
+traefik_erp_backend_url: "http://10.10.20.50:8080"

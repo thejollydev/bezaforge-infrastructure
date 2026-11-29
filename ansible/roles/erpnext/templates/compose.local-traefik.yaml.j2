@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# Applied on top of erpnext-one.yaml on a host where Traefik runs alongside
+# ERPNext (forge-ops, #1965), and only when erpnext_behind_local_traefik is set.
+# erpnext-one.yaml stays vendored as frappe_docker resolved it, so a version
+# bump never has to carry this change.
+#
+# - No published port. The base file publishes forge-erp's own address,
+#   which does not exist here, and Traefik reaches the frontend by container
+#   name on {{ erpnext_traefik_network }} instead.
+# - The frontend's nginx takes the client address from X-Forwarded-For only
+#   when the request comes from that network, where Traefik is. Any other
+#   container on it could set the header too; they are all ours.
+services:
+  frontend:
+    ports: !reset []
+    environment:
+      UPSTREAM_REAL_IP_ADDRESS: "{{ erpnext_upstream_real_ip }}"
+    networks:
+      {{ erpnext_traefik_network }}: {}
+
+networks:
+  {{ erpnext_traefik_network }}:
+    external: true
