@@ -1,0 +1,48 @@
+---
+# GitHub's published ed25519 host key, pinned rather than scanned. ssh-keyscan
+# prints a "# github.com:22 SSH-2.0-..." comment line on stdout, so a scanned
+# key never matched the existing entry and this task appended a duplicate on
+# every run. Pinning also stops trusting whatever answers at apply time.
+# Source: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+- name: Accept GitHub SSH host key
+  become: false
+  ansible.builtin.known_hosts:
+    name: github.com
+    key: "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+    path: "{{ workstation_home }}/.ssh/known_hosts"
+    state: present
+
+# Unpinned and never pulled on purpose: the checkout is worked in daily, so
+# updating it is a git operation, not a convergence step.
+- name: Ensure dotfiles repo is cloned  # noqa: latest[git]
+  become: false
+  ansible.builtin.git:
+    repo: git@github.com:thejollydev/dotfiles.git
+    dest: "{{ workstation_home }}/dotfiles"
+    update: false
+    accept_newhostkey: true
+
+- name: Stow dotfiles packages
+  become: false
+  ansible.builtin.command:
+    cmd: stow --restow {{ item }}
+    chdir: "{{ workstation_home }}/dotfiles"
+  loop: "{{ dotfiles_packages }}"
+  changed_when: false
+
+- name: Stow dotfiles packages that must never fold a directory
+  become: false
+  ansible.builtin.command:
+    cmd: stow --restow --no-folding {{ item }}
+    chdir: "{{ workstation_home }}/dotfiles"
+  loop: "{{ dotfiles_packages_no_folding | default([]) }}"
+  changed_when: false
+
+- name: Enable ssh-agent user service
+  become: false
+  ansible.builtin.systemd:
+    name: ssh-agent
+    enabled: true
+    state: started
+    scope: user
+    daemon_reload: true

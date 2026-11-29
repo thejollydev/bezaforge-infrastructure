@@ -1,0 +1,328 @@
+---
+# ------------------------------------------------------------
+# Core system services (always)
+# ------------------------------------------------------------
+
+- name: Enable core system services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - NetworkManager
+    - avahi-daemon
+    - plasmalogin
+    - reflector.timer
+    - systemd-resolved
+    - systemd-timesyncd
+
+# Docker loads kernel modules when it starts. On a fresh machine the base
+# role's full upgrade has usually just replaced the running kernel, so its
+# modules are gone from disk and docker cannot start until the next boot.
+# Enable it either way; start it only when the running kernel can still load
+# modules.
+- name: Look for the running kernel's modules
+  ansible.builtin.stat:
+    path: "/usr/lib/modules/{{ ansible_facts['kernel'] }}"
+  register: services_running_kernel_modules
+
+- name: Enable docker
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: "{{ 'started' if services_running_kernel_modules.stat.exists else omit }}"
+
+- name: Say that docker starts after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      The running kernel {{ ansible_facts['kernel'] }} was replaced by an
+      upgrade, so docker is enabled but not started. Reboot, then run the
+      playbook again.
+  when: not services_running_kernel_modules.stat.exists
+
+# Textfile collector ONLY. The exporter is there so a Prometheus server on
+# the home network can read one metric, bezaforge_dns_primary_in_use,
+# written by roles/networking. It listens on :9100 on every network this
+# laptop joins and there is no host firewall, so every other collector
+# (CPU, disks, mounts, network interfaces) is off: on café WiFi it serves
+# nothing but that metric. The directory must match
+# networking_dns_monitor_metric_file in roles/networking.
+- name: Restrict prometheus-node-exporter to the textfile collector
+  ansible.builtin.copy:
+    dest: /etc/conf.d/prometheus-node-exporter
+    content: |
+      # Managed by bezaforge-infrastructure, ansible/laptop roles/services — textfile collector only
+      NODE_EXPORTER_ARGS="{{ services_node_exporter_args | join(' ') }}"
+    owner: root
+    group: root
+    mode: '0644'
+  vars:
+    services_node_exporter_args:
+      - --collector.disable-defaults
+      - --collector.textfile
+      - --collector.textfile.directory=/var/lib/prometheus/node-exporter
+      - --web.disable-exporter-metrics
+  register: services_node_exporter_conf
+  when: node_exporter | bool
+
+- name: Enable prometheus-node-exporter
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    enabled: true
+    state: "{{ 'restarted' if services_node_exporter_conf is changed else 'started' }}"
+  when: node_exporter | bool
+
+- name: Enable btrfs snapshot services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - snapper-timeline.timer
+    - snapper-cleanup.timer
+  when: btrfs | bool
+
+# Watches /.snapshots and rewrites the GRUB snapshot submenu as snapper
+# creates and deletes snapshots.
+- name: Enable grub-btrfsd service
+  ansible.builtin.systemd:
+    name: grub-btrfsd
+    enabled: true
+    state: started
+  when: bootloader == 'grub' and btrfs | bool
+
+# ------------------------------------------------------------
+# Conditional system services
+# ------------------------------------------------------------
+
+- name: Enable bluetooth service
+  ansible.builtin.systemd:
+    name: bluetooth
+    enabled: true
+    state: started
+  when: bluetooth | bool
+
+- name: Enable printing services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - cups
+    - cups.path
+    - cups.socket
+  when: printing | bool
+
+- name: Enable DisplayLink service
+  ansible.builtin.systemd:
+    name: displaylink
+    enabled: true
+    state: started
+  when: displaylink | bool
+
+- name: Enable NVIDIA sleep services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+  loop:
+    - nvidia-hibernate
+    - nvidia-resume
+    - nvidia-suspend
+    - nvidia-suspend-then-hibernate
+  when: gpu_nvidia | bool
+
+# ------------------------------------------------------------
+# User services (always)
+# ------------------------------------------------------------
+
+- name: Enable user services
+  become: false
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    scope: user
+  loop:
+    - pipewire
+    - pipewire-pulse
+    - wireplumber
+    - ssh-agent
+
+# Units from the dotfiles `systemd` package, which the `dotfiles` role has
+# stowed by now. Under --check the stow is skipped, so on a machine where the
+# units are not linked yet the dry run says so and moves on rather than
+# failing; a real run always tries, and fails if a unit is missing.
+- name: Look for the writing-check user units
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/.config/systemd/user/{{ item }}.service"
+  loop:
+    - languagetool
+    - writing-check
+  register: services_writing_check_units
+  when: writing_check | bool
+
+- name: Say that the writing-check units are linked by the real run
+  ansible.builtin.debug:
+    msg: >-
+      {{ services_writing_check_units.results | rejectattr('stat.exists') | map(attribute='item') | join(', ') }}
+      not linked yet: the dotfiles stow links them on a real run, then this enables them.
+  when:
+    - writing_check | bool
+    - ansible_check_mode
+    - services_writing_check_units.results | rejectattr('stat.exists') | list | length > 0
+
+- name: Enable writing-check user services
+  become: false
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+    scope: user
+  loop:
+    - languagetool
+    - writing-check
+  when:
+    - writing_check | bool
+    - not (ansible_check_mode and services_writing_check_units.results | rejectattr('stat.exists') | list | length > 0)
+
+# Both exit once their work is done (dispatcher is D-Bus activated, and
+# xdg-user-dirs is a oneshot), so `state: started` restarted them and reported
+# changed on every run. Enabled is the state that matters.
+- name: Enable on-demand system services
+  ansible.builtin.systemd:
+    name: NetworkManager-dispatcher
+    enabled: true
+
+- name: Enable on-demand user services
+  become: false
+  ansible.builtin.systemd:
+    name: xdg-user-dirs
+    enabled: true
+    scope: user
+
+# ------------------------------------------------------------
+# Post-run manual steps
+# ------------------------------------------------------------
+
+- name: Write post-run checklist
+  become: false
+  ansible.builtin.copy:
+    dest: "{{ workstation_home }}/POST-INSTALL.md"
+    mode: '0644'
+    content: |
+      # Post-Install Manual Steps
+
+      These steps require interactive login or GUI access and could not
+      be automated by Ansible. Complete them in order.
+
+      ## 1. Reboot
+      Apply kernel, zram, and systemd changes:
+      ```
+      sudo reboot
+      ```
+
+      ## 2. Insync — Google Drive Sync
+      - Open Insync from the application menu
+      - Sign in with your Google account
+      - Set sync target to `~/GoogleDrive/`
+
+      ## 3. Claude Desktop — Sign in
+      Open Claude from the application menu and sign in.
+
+      ## 4. Printer — Setup
+      KDE Plasma's printer utility does NOT work for the network printer.
+      Use the CUPS web interface instead:
+      1. Open `http://localhost:631/admin`
+      2. Log in as **root**
+      3. Click **Add Printer**
+      4. Select the discovered printer
+      5. Choose **IPP Everywhere** as the driver
+      6. Finish the wizard
+
+      ## 5. AI Tools — Authenticate
+
+      The `ai-tools` role installs these but deliberately does NOT log them
+      in. Driving a vendor's authenticated client from a script is a terms
+      problem, not just an inconvenience — so every login below is yours.
+
+      ### 5a. Antigravity CLI
+      ```
+      agy
+      ```
+      First launch opens a browser. Sign in with the Google account that
+      carries your Gemini plan — that is the plan the CLI rides. The
+      credential is stored in the OS keyring, not in `~/.gemini`, so it
+      survives a wipe of that directory and a re-install will appear already
+      signed in. That is expected, not stale state.
+
+      ### 5b. Codex CLI
+      ```
+      codex
+      ```
+      Authenticate with your ChatGPT plan or an API key.
+
+      ### 5c. Antigravity 2.0 and Antigravity IDE
+      Launch each once from the application menu to complete first-run setup.
+      Two are separate products: **2.0** is an agent-orchestration dashboard
+      with no code editor; the **IDE** is the editor.
+
+      Known cosmetic gap: Antigravity 2.0 ships no icon file (its icon lives
+      inside `resources/app.asar`), so its launcher shows a generic icon.
+
+      If either fails to start with a `SUID sandbox helper` error, the kernel's
+      unprivileged user namespaces are disabled. Fix:
+      ```
+      sudo sysctl -w kernel.unprivileged_userns_clone=1
+      ```
+      Make it permanent in `/etc/sysctl.d/` — NOT `/etc/sysctl.conf`, which
+      modern systemd does not apply at boot.
+      {% if writing_check | bool %}
+
+      ### 5d. writing-check — the AI-detection model
+      The detector (Open Pangram, `pangram/editlens_Llama-3.2-3B`) is an
+      adapter for Meta's Llama 3.2, and both are gated on Hugging Face.
+      1. Sign in at huggingface.co, open **meta-llama/Llama-3.2-3B** and
+         accept Meta's Llama 3.2 licence. Meta reviews the request; wait for
+         the approval email.
+      2. Open **pangram/editlens_Llama-3.2-3B** and accept its conditions.
+      3. Create a read token (**Settings → Access Tokens**) and save it:
+         ```
+         uvx --from huggingface_hub hf auth login
+         ```
+      4. Open http://127.0.0.1:8770 and run a check. The first one downloads
+         about 6.5 GB and loads the model, which takes a few minutes.
+      {% endif %}
+      {% if bootloader == 'grub' %}
+
+      ## 6. Bootloader — install GRUB (new machine only)
+
+      The playbook configures GRUB but never writes the EFI partition or the
+      firmware's boot entries. On a machine where GRUB is already booting,
+      skip this section.
+
+      It expects the EFI partition mounted at `/efi` and `/boot` to be a
+      directory on the root filesystem, so kernels are inside snapshots.
+      ```
+      sudo grub-install --target=x86_64-efi --efi-directory=/efi \
+        --boot-directory=/boot --bootloader-id=GRUB
+      sudo grub-mkconfig -o /boot/grub/grub.cfg
+      ```
+      Before rebooting, check GRUB's own code can read the kernel (use the
+      root partition's device or `/dev/disk/by-uuid/...` path; `@` is the
+      root subvolume here):
+      ```
+      sudo grub-fstest <root partition> cmp \
+        /@/boot/vmlinuz-{{ grub_default_kernel }} \
+        /boot/vmlinuz-{{ grub_default_kernel }} && echo ok
+      ```
+      After a `grub` package upgrade, run both commands at the top again.
+      {% endif %}
+
+      ---
+      *Generated by bezaforge-infrastructure (ansible/laptop). Delete this file after completing all steps.*
+
+- name: Post-run checklist location
+  ansible.builtin.debug:
+    msg: "Post-install checklist written to ~/POST-INSTALL.md"

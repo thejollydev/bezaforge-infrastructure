@@ -32,6 +32,7 @@ terraform/*.tfplan
 
 # Claude
 .claude/
+CLAUDE.local.md
 
 # Gemini
 .gemini/
