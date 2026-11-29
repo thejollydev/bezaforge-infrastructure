@@ -17,7 +17,7 @@ A single playbook that fully configures an Arch Linux workstation from a minimal
 **Targets:**
 | Host | Role | Connection |
 |------|------|------------|
-| `jolly-LOQ-arch` | Physical dev laptop (NVIDIA, Hyprland, DisplayLink) | local |
+| `laptop` | Physical dev laptop (NVIDIA, Hyprland, DisplayLink) | local |
 
 ## Prerequisites
 
@@ -37,14 +37,14 @@ The only managed host is local (`ansible_connection: local`). SSH key auth would
 cd ansible/laptop
 
 # Full run against a single host
-ansible-playbook site.yml -l jolly-LOQ-arch --ask-become-pass --ask-vault-pass
+ansible-playbook site.yml -l laptop --ask-become-pass --ask-vault-pass
 
 # Single role
-ansible-playbook site.yml -l jolly-LOQ-arch --tags editor --ask-become-pass --ask-vault-pass
+ansible-playbook site.yml -l laptop --tags editor --ask-become-pass --ask-vault-pass
 
 # Reduced-blast-radius run. NOT a dry run: four tasks set `check_mode: false`,
 # so this really creates directories under $HOME and still prompts for sudo.
-ansible-playbook site.yml -l jolly-LOQ-arch --check --diff --ask-become-pass --ask-vault-pass
+ansible-playbook site.yml -l laptop --check --diff --ask-become-pass --ask-vault-pass
 
 # List all tasks (needs neither password)
 ansible-playbook site.yml --list-tasks
@@ -124,7 +124,7 @@ ansible/laptop/
 ├── inventory/
 │   ├── hosts.yml
 │   └── host_vars/
-│       └── jolly-LOQ-arch/
+│       └── laptop/
 │           ├── vars.yml          # feature flags and settings
 │           ├── vault.yml         # private values, ansible-vault encrypted
 │           └── vault.yml.example # the names vault.yml must define

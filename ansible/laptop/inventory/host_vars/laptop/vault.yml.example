@@ -7,6 +7,9 @@
 #
 # Every value below is a placeholder.
 
+# The machine's hostname, written to /etc/hostname and /etc/hosts.
+vault_hostname: my-laptop
+
 # The desktop user the playbook configures. Home is /home/<this>.
 vault_workstation_user: alice
 

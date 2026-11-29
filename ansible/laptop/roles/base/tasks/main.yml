@@ -100,7 +100,7 @@
 # deliberately keep on below -- see the paru.conf block.
 #
 # If this laptop ever gains a second non-admin user, or the playbook is ever run
-# from a source other than Joseph's own workstation, revisit this: the honest
+# from a source other than the admin's own workstation, revisit this: the honest
 # alternative is prompting once with --ask-become-pass and dropping this file.
 #
 # Same reasoning covers the `makepkg -si --noconfirm` in the paru bootstrap task

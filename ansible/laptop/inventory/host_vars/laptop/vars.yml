@@ -3,7 +3,8 @@
 ansible_connection: local
 
 # Machine identity
-hostname: jolly-LOQ-arch
+# The machine's own hostname is private (#1335), so it is in vault.yml.
+hostname: "{{ vault_hostname }}"
 timezone: America/Detroit
 locale: en_US.UTF-8
 console_font: ter-v24n               # larger text on the virtual console
