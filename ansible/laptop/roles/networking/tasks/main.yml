@@ -98,6 +98,17 @@
             cmd: iw reg get
           register: networking_wifi_regdom_after
           changed_when: false
+          # Read-only, so it runs in --check too. There it can only confirm a
+          # domain that was already right: the task above that would set it
+          # does not run in --check, and without this condition the check
+          # failed every --check run on a machine whose domain was correct
+          # (2026-11-29, #1982), because a skipped command returns no output.
+          check_mode: false
+          when: >-
+            not ansible_check_mode
+            or (networking_wifi_regdom_before.stdout
+                | regex_findall('^global\s+country (\w+):')
+                | first | default('')) == networking_wifi_regdom
           # The kernel applies `iw reg set` asynchronously, so a read
           # straight after it can still show the old domain.
           until: >-
