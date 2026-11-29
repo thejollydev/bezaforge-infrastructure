@@ -281,9 +281,9 @@ pagecache_watch_enabled: true
 #   forge_erp_backup_manage  the nightly bench backup and its push to bezapool,
 #                            once the restored site is here.
 #   traefik_erp_backend_url  the cut-over itself. Until then, forge-erp.
-erpnext_manage: false
-forge_erp_backup_manage: false
-traefik_erp_backend_url: "http://10.10.20.50:8080"
+erpnext_manage: true
+forge_erp_backup_manage: true
+traefik_erp_backend_url: "http://erpnext-one-frontend-1:8080"
 
 # roles/docker already installs the engine here.
 erpnext_install_docker: false

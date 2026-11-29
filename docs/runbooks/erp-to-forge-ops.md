@@ -58,7 +58,9 @@ way back.
    ```
 
    and in `ansible/inventory/hosts.yml` it takes forge-erp out of
-   `erp_hosts`, so a fleet update cannot start the old stack again.
+   `erp_hosts`, so a fleet update cannot start the old stack again. It also
+   takes forge-erp out of `update.yml`. It is written, on the branch
+   `erp-cut-over`.
 
 ## 1. Bring up the empty stack on forge-ops
 

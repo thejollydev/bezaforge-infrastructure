@@ -22,8 +22,9 @@
 #   5. which hosts need a reboot
 #
 # A second run straight after should report nothing left to do: changed=0
-# everywhere except forge-erp, whose floor is 1 (the erpnext role's
+# everywhere except forge-ops, whose floor is 1 (the erpnext role's
 # "Bring up the ERPNext app project" always reports changed; see the role).
+# That floor was forge-erp's until ERPNext moved to forge-ops (#1965).
 #
 # Renovate merges patch, minor and digest updates into main by itself once CI
 # is green (.github/renovate.json), so "what main says" moves during the week
@@ -59,8 +60,9 @@
 #      2026-08-09. That was true when written, and stopped being the whole
 #      story the day the hypervisor started serving DNS.)
 #
-#   2. the VMs (forge-ai, forge-erp) — freshly booted after step 1.
-#      forge-erp wants a clean container stop for ERPNext/MariaDB.
+#   2. the VMs (forge-ai) — freshly booted after step 1. forge-erp came
+#      here until ERPNext moved to forge-ops (#1965); it is out of the
+#      inventory, stopped, until it is decommissioned.
 #      forge-files (CTID 104, the File Browser container) comes here too,
 #      in its own play: it logs in as root, with no sudo to become through.
 #      A hypervisor reboot restarts it with everything else; reboot it on
@@ -165,7 +167,7 @@
   tags: [update, hypervisor]
 
 - name: Update the Proxmox guest VMs
-  hosts: forge-ai,forge-erp
+  hosts: forge-ai
   become: true
   gather_facts: true
   serial: 1
@@ -232,7 +234,7 @@
       ansible.builtin.debug:
         msg:
           - "hosts needing reboot : {{ osu_reboot_hosts | join(', ') if osu_reboot_hosts else 'none' }}"
-          - "reboot order         : forge-hypervisor -> forge-ai/forge-erp -> forge-ops"
+          - "reboot order         : forge-hypervisor -> forge-ai -> forge-ops"
           - "why forge-ops last   : it runs AdGuard, DNS for every VLAN"
           - "after rebooting      : ansible-playbook ansible/update.yml --tags resolver,health"
       vars:
