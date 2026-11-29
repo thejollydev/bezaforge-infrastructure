@@ -1,0 +1,56 @@
+---
+- name: Configure Arch Linux workstation
+  hosts: workstations
+  become: true
+
+  roles:
+    - role: base
+      tags: base
+    - role: networking
+      tags: networking
+    - role: bluetooth
+      tags: bluetooth
+    - role: audio
+      tags: audio
+    - role: gpu-nvidia
+      tags: gpu-nvidia
+    - role: desktop-kde
+      tags: desktop-kde
+    - role: desktop-hyprland
+      tags: desktop-hyprland
+    - role: shell
+      tags: shell
+    - role: terminal
+      tags: terminal
+    - role: editor
+      tags: editor
+    - role: dev-tools
+      tags: dev-tools
+    - role: ai-tools
+      tags: ai-tools
+      when: ai_tools | bool
+    - role: writing-check
+      tags: writing-check
+      when: writing_check | bool
+    - role: apps
+      tags: apps
+    - role: apps-aur
+      tags: apps-aur
+    - role: aur-audit
+      tags: aur-audit
+    - role: winboat
+      tags: winboat
+      when: winboat | bool
+    - role: printing
+      tags: printing
+    - role: hardware
+      tags: hardware
+    - role: insync
+      tags: insync
+    - role: syncthing
+      tags: syncthing
+      when: syncthing | bool
+    - role: dotfiles
+      tags: dotfiles
+    - role: services
+      tags: services

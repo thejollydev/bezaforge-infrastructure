@@ -1,0 +1,15 @@
+# Local session scratch — never tracked
+.claude/
+CLAUDE.local.md
+
+# Local tool ignore files — never tracked
+/.claudeignore
+/.graphifyignore
+
+# BEGIN never4ga agent instruction files
+# Agent instruction files are generated on each machine and never
+# committed.
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+# END never4ga agent instruction files
