@@ -135,6 +135,11 @@
     # into container layers.
     - role: coredump
       tags: coredump
+    # Hashes unchanging files through the page cache to catch the
+    # corruption forge-ops has had three times (#1849, #1973). Opt-in per
+    # host_vars; it only reads files and drops a corrupted file's cache.
+    - role: pagecache-watch
+      tags: pagecache-watch
     - role: docker
       tags: docker
     # Source-restricts Docker-PUBLISHED ports (#963). Immediately after

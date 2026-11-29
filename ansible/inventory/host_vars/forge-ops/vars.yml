@@ -267,3 +267,6 @@ git_mirror_sync_gitea_user: "{{ vault_git_mirror_sync_gitea_user | default('') }
 git_mirror_sync_gitea_token: "{{ vault_git_mirror_sync_gitea_token | default('') }}"
 git_mirror_sync_gitlab_names:
   .github: bezacore-github-profile
+
+# Page-cache corruption watch (#1973): the corruption of #1849 happened here.
+pagecache_watch_enabled: true
