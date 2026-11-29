@@ -38,15 +38,14 @@ way back.
    ansible-playbook ansible/site.yml --tags traefik --limit forge-ops --ask-become-pass --ask-vault-pass
    ```
 
-2. Put the MariaDB root password into forge-ops' vault, as
-   `vault_erp_db_password`, with the value it has in forge-erp's:
-
-   ```bash
-   ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml
-   ```
-
-   That is a change to a tracked file, so it goes on a branch and through a
-   pull request like any other.
+2. Give forge-ops' MariaDB its own root password, `vault_erp_db_password`
+   in forge-ops' vault, generated as hex. Done on 2026-11-29. It is not
+   forge-erp's: nothing needs the two to match, since step 4 reads the root
+   password from forge-ops' own container and the restore creates the site's
+   database user afresh. Copying forge-erp's was tried first and failed:
+   ansible-core masks every secret it has registered, the vault password
+   among them, and `ansible-vault view` printed that value as `$REDACTED$`,
+   even into a pipe.
 
 3. Prepare the cut-over pull request now, and leave it unmerged. In
    `host_vars/forge-ops/vars.yml` it sets:
