@@ -169,6 +169,16 @@
     # Replaced Plane 2026-07 (Plane retired, FORGE #455).
     - role: openproject
       tags: openproject
+    # ERPNext, moving here from forge-erp (#1965). Both are off until the
+    # cut-over turns them on in host_vars, so an ordinary run before then
+    # neither starts an empty stack nor a backup timer with no site to back
+    # up. docs/runbooks/erp-to-forge-ops.md says when each goes on.
+    - role: erpnext
+      tags: erpnext
+      when: erpnext_manage | default(false) | bool
+    - role: forge-erp
+      tags: forge-erp
+      when: forge_erp_backup_manage | default(false) | bool
     - role: db-dumps
       tags: backups
     - role: minio-exports

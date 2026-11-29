@@ -68,9 +68,18 @@
     group: "{{ bezaforge_admin_user }}"
     mode: '0644'
   loop:
-    - erp.yml
     - bezacore-office.yml
     - files.yml
+
+# The ERP route is a template: its backend moves from forge-erp to a
+# container on this host (#1965), and the variable says which.
+- name: Deploy the Traefik route for ERPNext
+  ansible.builtin.template:
+    src: erp.yml.j2
+    dest: "{{ bezaforge_root }}/traefik/config/dynamic/erp.yml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: '0644'
 
 # FORGE-56: Hermes Studio was abandoned (unmaintained April-2026 fork
 # targeting Hermes v0.9, incompatible with the live v2026.6.5 gateway).

@@ -23,7 +23,8 @@
 #   - The one-time site bootstrap (`bench new-site erp.bezaforge.dev
 #     --install-app erpnext`). The site lives in erpnext-one_sites; for a
 #     from-zero rebuild, run it once by hand after the stack is up.
-#   - Traefik routing for erp.bezaforge.dev (lives on forge-ops).
+#   - Traefik routing for erp.bezaforge.dev (roles/traefik, on forge-ops;
+#     its backend is traefik_erp_backend_url).
 # ============================================================
 
 # --- Docker engine (idempotent — already present on forge-erp) ---
@@ -121,6 +122,15 @@
   loop:
     - compose.mariadb-shared.yaml
     - erpnext-one.yaml
+
+- name: Deploy the override for a host where Traefik runs alongside
+  ansible.builtin.template:
+    src: compose.local-traefik.yaml.j2
+    dest: "{{ erpnext_deploy_dir }}/compose.local-traefik.yaml"
+    owner: "{{ erpnext_docker_user }}"
+    group: "{{ erpnext_docker_user }}"
+    mode: "0644"
+  when: erpnext_behind_local_traefik | bool
 
 - name: Deploy the mariadb env (DB_PASSWORD from vault)
   ansible.builtin.template:
@@ -298,8 +308,9 @@
   community.docker.docker_compose_v2:
     project_src: "{{ erpnext_deploy_dir }}"
     project_name: "{{ erpnext_app_project }}"
-    files:
-      - erpnext-one.yaml
+    files: >-
+      {{ ['erpnext-one.yaml']
+         + (['compose.local-traefik.yaml'] if erpnext_behind_local_traefik | bool else []) }}
     state: present
 
 # --- The rest of an upgrade: migrate, then prove the books did not move ---
