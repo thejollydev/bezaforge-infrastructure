@@ -63,6 +63,9 @@ def load_config(path):
     cfg.setdefault("min_file_bytes", 1024**2)
     cfg.setdefault("rescan_seconds", 86400)
     cfg.setdefault("max_diffs_recorded", 4096)
+    # Only the first this-many bytes of a file are watched, so the budget
+    # spreads over many files instead of a few huge ones.
+    cfg.setdefault("max_bytes_per_file", 128 * 1024**2)
     return cfg
 
 
@@ -80,12 +83,12 @@ def test_flip(path, pos, b):
     return b
 
 
-def hash_buffered(path):
+def hash_buffered(path, limit):
     h = hashlib.sha256()
     with open(path, "rb", buffering=0) as f:
         pos = 0
-        while True:
-            b = f.read(CHUNK)
+        while pos < limit:
+            b = f.read(min(CHUNK, limit - pos))
             if not b:
                 break
             h.update(test_flip(path, pos, b))
@@ -93,16 +96,18 @@ def hash_buffered(path):
     return h.hexdigest()
 
 
-def read_direct(path):
-    """Yield the file's bytes read with O_DIRECT, bypassing the page cache."""
+def read_direct(path, limit):
+    """Yield the file's first `limit` bytes read with O_DIRECT, bypassing the page cache."""
     fd = os.open(path, os.O_RDONLY | os.O_DIRECT)
     buf = mmap.mmap(-1, CHUNK)  # page-aligned, as O_DIRECT requires
+    pos = 0
     try:
-        while True:
+        while pos < limit:
             n = os.readv(fd, [buf])
             if n <= 0:
                 break
-            yield bytes(buf[:n])
+            yield bytes(buf[:min(n, limit - pos)])
+            pos += n
             if n < CHUNK:
                 break
     finally:
@@ -110,9 +115,9 @@ def read_direct(path):
         os.close(fd)
 
 
-def hash_direct(path):
+def hash_direct(path, limit):
     h = hashlib.sha256()
-    for b in read_direct(path):
+    for b in read_direct(path, limit):
         h.update(b)
     return h.hexdigest()
 
@@ -122,8 +127,13 @@ def identity(st):
 
 
 def scan(cfg):
-    """Choose the watched files: the largest regular files under the roots."""
-    found = []
+    """Choose the watched files: the largest regular files under the roots.
+
+    Image layers repeat: four ClickHouse versions put four copies of
+    usr/bin/clickhouse on disk. Within a root, only the newest copy of each
+    path below the snapshot's fs/ directory is kept.
+    """
+    found = {}
     seen = set()
     per_root = {}
     for pattern in cfg["roots"]:
@@ -147,15 +157,21 @@ def scan(cfg):
                     if key in seen:
                         continue
                     seen.add(key)
-                    found.append((st.st_size, p))
-                    per_root[pattern] += 1
-    found.sort(key=lambda t: (-t[0], t[1]))
+                    rel = p.split("/fs/", 1)[1] if "/fs/" in p else p
+                    dedupe = (pattern, rel)
+                    if dedupe in found and found[dedupe][1] >= st.st_mtime_ns:
+                        continue
+                    found[dedupe] = (st.st_size, st.st_mtime_ns, p)
+    for pattern, _rel in found:
+        per_root[pattern] += 1
+    ranked = sorted(found.values(), key=lambda t: (-t[0], t[2]))
     chosen, total = [], 0
-    for size, p in found:
-        if total + size > cfg["budget_bytes"]:
+    for size, _mtime, p in ranked:
+        cost = min(size, cfg["max_bytes_per_file"])
+        if total + cost > cfg["budget_bytes"]:
             continue
         chosen.append(p)
-        total += size
+        total += cost
     return sorted(chosen), per_root
 
 
@@ -195,12 +211,12 @@ def snapshot_conditions():
     return cond
 
 
-def compare(path, limit):
+def compare(path, limit, max_bytes):
     """Read the file cached and from disk side by side, and record every difference."""
     hc, hd = hashlib.sha256(), hashlib.sha256()
     diffs, count, pos = [], 0, 0
     with open(path, "rb", buffering=0) as f:
-        for d in read_direct(path):
+        for d in read_direct(path, max_bytes):
             c = test_flip(path, pos, f.read(len(d)))
             hc.update(c)
             hd.update(d)
@@ -212,8 +228,6 @@ def compare(path, limit):
                             diffs.append({"offset": pos + i, "expected": d[i], "found": c[i],
                                           "xor": d[i] ^ c[i]})
             pos += len(d)
-        rest = f.read()
-        hc.update(rest)
     summary = {"differing_bytes": count, "offset_mod_4": {}, "xor_values": {},
                "cache_lines_64b": len({x["offset"] // 64 for x in diffs}),
                "pages_4k": len({x["offset"] // 4096 for x in diffs})}
@@ -239,7 +253,7 @@ def drop_cache(path):
 
 def investigate(path, entry, cfg, state_dir):
     """A cached hash differed from the baseline. Find out what kind of fault it is."""
-    cached_sha, direct_sha, summary, diffs = compare(path, cfg["max_diffs_recorded"])
+    cached_sha, direct_sha, summary, diffs = compare(path, cfg["max_diffs_recorded"], entry["limit"])
     cached_ok = cached_sha == entry["sha256"]
     direct_ok = direct_sha == entry["sha256"]
     if direct_ok and not cached_ok:
@@ -319,7 +333,8 @@ def main():
 
     start = time.time()
     # A changed root, exclude, budget or size floor means a different file set.
-    selection = json.dumps([cfg["roots"], cfg["exclude"], cfg["budget_bytes"], cfg["min_file_bytes"]])
+    selection = json.dumps([cfg["roots"], cfg["exclude"], cfg["budget_bytes"], cfg["min_file_bytes"],
+                            cfg["max_bytes_per_file"]])
     if (start - state["scanned"] > cfg["rescan_seconds"] or not state.get("watch")
             or state.get("selection") != selection):
         chosen, per_root = scan(cfg)
@@ -338,21 +353,22 @@ def main():
             continue
         entry = state["files"].get(path)
         try:
-            if entry is None or entry["identity"] != identity(st):
-                entry = {"identity": identity(st), "sha256": hash_direct(path),
+            limit = cfg["max_bytes_per_file"]
+            if entry is None or entry["identity"] != identity(st) or entry.get("limit") != limit:
+                entry = {"identity": identity(st), "limit": limit, "sha256": hash_direct(path, limit),
                          "taken": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
                 if identity(os.stat(path)) != entry["identity"]:
                     continue  # changed while reading; try again next run
                 state["files"][path] = entry
                 baselined += 1
-            digest = hash_buffered(path)
+            digest = hash_buffered(path, entry["limit"])
             if identity(os.stat(path)) != entry["identity"]:
                 continue
         except OSError as e:
             log(4, f"cannot read {path}: {e}")
             continue
         files += 1
-        hashed += st.st_size
+        hashed += min(st.st_size, entry["limit"])
         if digest != entry["sha256"]:
             kind = investigate(path, entry, cfg, state_dir)
             state["counts"][kind] = state["counts"].get(kind, 0) + 1
