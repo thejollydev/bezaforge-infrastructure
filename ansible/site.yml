@@ -274,3 +274,87 @@
     # hypervisor play above for why.
     - role: deploy-stamp
       tags: always
+
+# ------------------------------------------------------------
+# Workstations (ADR 0017): the laptop, moved here from ansible-arch.
+# Run it alone with `--limit laptop`; the laptop's host_vars set
+# ansible_connection: local, so it runs on the laptop against itself.
+# Its roles are still the laptop's own, as they came over; #1982 recuts
+# them into capabilities shared with the servers, group by group.
+# ------------------------------------------------------------
+- name: Configure workstations
+  hosts: workstations
+  become: true
+  # Facts are gathered below, after the fleet-update check, so a fleet
+  # update never has to become root on a workstation.
+  gather_facts: false
+
+  pre_tasks:
+    # update.yml imports this playbook to deploy the fleet. A workstation is
+    # not part of that pass: its packages are upgraded on its own schedule,
+    # and its sudo password need not be the servers'. update.yml sets
+    # fleet_update, and every workstation ends here.
+    - name: Leave workstations out of a fleet update
+      ansible.builtin.meta: end_host
+      when: fleet_update | default(false) | bool
+      tags: always
+
+    - name: Gather facts
+      ansible.builtin.setup:
+      tags: always
+
+  roles:
+    - role: base
+      tags: base
+    - role: networking
+      tags: networking
+    - role: bluetooth
+      tags: bluetooth
+    - role: audio
+      tags: audio
+    - role: gpu-nvidia
+      tags: gpu-nvidia
+    - role: desktop-kde
+      tags: desktop-kde
+    - role: desktop-hyprland
+      tags: desktop-hyprland
+    - role: shell
+      tags: shell
+    - role: terminal
+      tags: terminal
+    - role: editor
+      tags: editor
+    - role: dev-tools
+      tags: dev-tools
+    - role: ai-tools
+      tags: ai-tools
+      when: ai_tools | bool
+    - role: writing-check
+      tags: writing-check
+      when: writing_check | bool
+    - role: apps
+      tags: apps
+    - role: apps-aur
+      tags: apps-aur
+    - role: aur-audit
+      tags: aur-audit
+    - role: winboat
+      tags: winboat
+      when: winboat | bool
+    - role: printing
+      tags: printing
+    - role: hardware
+      tags: hardware
+    - role: insync
+      tags: insync
+    # The laptop's Syncthing role, renamed from `syncthing` because the
+    # servers have one by that name. ADR 0017 merges the two.
+    - role: syncthing-workstation
+      tags: syncthing-workstation
+      when: syncthing | bool
+    - role: dotfiles
+      tags: dotfiles
+    # The laptop's `services`, renamed for the same reason: it enables the
+    # workstation's system and user units.
+    - role: workstation-services
+      tags: workstation-services

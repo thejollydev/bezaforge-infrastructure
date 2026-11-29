@@ -1,6 +1,6 @@
 # The laptop's Ansible
 
-> **Moved here on 2026-11-29** from the `ansible-arch` repository, history kept (BezaForge ADR 0017). It is still self-contained in this folder while its roles are recut into capabilities shared with the rest of `ansible/` (#1982); until then, run it from here as below.
+> **Moved here on 2026-11-29** from the `ansible-arch` repository, history kept (ADR 0017). The laptop is the host `laptop` in the group `workstations` of `ansible/inventory/hosts.yml`, configured by the `Configure workstations` play at the end of `ansible/site.yml`. Its roles are in `ansible/roles/` with the servers'; `#1982` recuts them into capabilities the machines share. A fleet update (`update.yml`) and the fleet health checks leave workstations out.
 
 ![Ansible](https://img.shields.io/badge/Ansible-EE0000?style=flat&logo=ansible&logoColor=white)
 ![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?style=flat&logo=arch-linux&logoColor=white)
@@ -26,35 +26,35 @@ A single playbook that fully configures an Arch Linux workstation from a minimal
 sudo pacman -S ansible
 
 # Install required collections (shared with the rest of ansible/)
-ansible-galaxy collection install -r ../requirements.yml
+ansible-galaxy collection install -r ansible/requirements.yml
 ```
 
 The only managed host is local (`ansible_connection: local`). SSH key auth would be needed for a remote target; none exists today.
 
 ## Usage
 
-```bash
-cd ansible/laptop
+From the repository root:
 
-# Full run against a single host
-ansible-playbook site.yml -l laptop --ask-become-pass --ask-vault-pass
+```bash
+# Full run of the laptop
+ansible-playbook ansible/site.yml --limit laptop --ask-become-pass --ask-vault-pass
 
 # Single role
-ansible-playbook site.yml -l laptop --tags editor --ask-become-pass --ask-vault-pass
+ansible-playbook ansible/site.yml --limit laptop --tags editor --ask-become-pass --ask-vault-pass
 
 # Reduced-blast-radius run. NOT a dry run: four tasks set `check_mode: false`,
 # so this really creates directories under $HOME and still prompts for sudo.
-ansible-playbook site.yml -l laptop --check --diff --ask-become-pass --ask-vault-pass
+ansible-playbook ansible/site.yml --limit laptop --check --diff --ask-become-pass --ask-vault-pass
 
-# List all tasks (needs neither password)
-ansible-playbook site.yml --list-tasks
+# List the laptop's tasks (needs neither password)
+ansible-playbook ansible/site.yml --limit laptop --list-tasks
 ```
 
 ### Private values
 
 Each host keeps its private values — the desktop user, and the DNS servers,
 search domain and NetworkManager profile names for its home network — in
-`inventory/host_vars/<hostname>/vault.yml`, encrypted with `ansible-vault`.
+`ansible/inventory/host_vars/<hostname>/vault.yml`, encrypted with `ansible-vault`.
 `vault.yml.example` beside it lists every name the file must define, with
 placeholder values. Any run that applies changes needs `--ask-vault-pass`;
 `--syntax-check` and `--list-tasks` do not.
@@ -62,14 +62,14 @@ placeholder values. Any run that applies changes needs `--ask-vault-pass`;
 On a new host:
 
 ```bash
-cp inventory/host_vars/<hostname>/vault.yml.example inventory/host_vars/<hostname>/vault.yml
+cp ansible/inventory/host_vars/<hostname>/vault.yml.example ansible/inventory/host_vars/<hostname>/vault.yml
 # edit the values, then:
-ansible-vault encrypt inventory/host_vars/<hostname>/vault.yml
+ansible-vault encrypt ansible/inventory/host_vars/<hostname>/vault.yml
 ```
 
 ## Roles
 
-`site.yml` is authoritative for the role list and the execution order; this table is a description of what each one does.
+The `Configure workstations` play in `ansible/site.yml` is authoritative for the role list and the execution order; this table is a description of what each one does.
 
 | Role | Description | Conditional |
 |------|-------------|-------------|
@@ -93,13 +93,13 @@ ansible-vault encrypt inventory/host_vars/<hostname>/vault.yml
 | `printing` | CUPS, sane-airscan, Canon PIXMA driver | `printing` |
 | `hardware` | DisplayLink, iOS tools, Plymouth | per-flag |
 | `insync` | Insync + Dolphin plugin | `insync` |
-| `syncthing` | Peer-to-peer file sync | `syncthing` |
+| `syncthing-workstation` | Peer-to-peer file sync (renamed from `syncthing`; the servers have a role by that name) | `syncthing` |
 | `dotfiles` | Clone dotfiles repo, GNU Stow deploy | — |
-| `services` | Enable all system + user systemd services | per-flag |
+| `workstation-services` | Enable all system + user systemd services (renamed from `services`) | per-flag |
 
 ## Host Variables
 
-Machine differences are controlled by feature flags in `inventory/host_vars/`. Each role checks its relevant flag before running:
+Machine differences are controlled by feature flags in `ansible/inventory/host_vars/`. Each role checks its relevant flag before running:
 
 ```yaml
 # inventory/host_vars/<hostname>/vars.yml (excerpt)
@@ -119,25 +119,10 @@ Role-internal tunables are different and *do* have defaults, in that role's `def
 
 ## Structure
 
-```
-ansible/laptop/
-├── inventory/
-│   ├── hosts.yml
-│   └── host_vars/
-│       └── laptop/
-│           ├── vars.yml          # feature flags and settings
-│           ├── vault.yml         # private values, ansible-vault encrypted
-│           └── vault.yml.example # the names vault.yml must define
-├── roles/
-│   └── <role>/
-│       ├── tasks/main.yml        # every role
-│       ├── defaults/main.yml     # role-internal tunables, where needed
-│       ├── templates/            # base, ai-tools, networking
-│       ├── files/                # aur-audit
-│       └── handlers/             # networking
-├── site.yml
-└── ansible.cfg
-```
+The laptop's files are spread through `ansible/` like any other host's:
+`inventory/hosts.yml` (group `workstations`), `inventory/host_vars/laptop/`
+(`vars.yml`, the encrypted `vault.yml`, `vault.yml.example`), its roles in
+`roles/`, and its play at the end of `site.yml`.
 
 ## Stack
 

@@ -14,7 +14,7 @@
 # NOTE ON PATHS: this play runs with `become: true`, so fact gathering happens
 # as root and `ansible_env.HOME` is /root -- NOT the target user's home. Every
 # user-level path below is therefore written out explicitly, matching the
-# convention already used by roles/dotfiles, roles/dev-tools and roles/services.
+# convention already used by roles/dotfiles, roles/dev-tools and roles/workstation-services.
 # (A first cut used ansible_env.HOME and failed creating /root/.config.)
 
 - name: Install aur-audit script
@@ -45,7 +45,7 @@
     mode: '0755'
     content: |
       #!/usr/bin/env bash
-      # Wrapper for the aur-audit user timer. Managed by bezaforge-infrastructure (ansible/laptop).
+      # Wrapper for the aur-audit user timer. Managed by bezaforge-infrastructure roles/aur-audit.
       set -uo pipefail
       LOGDIR="$HOME/.local/state/aur-audit"
       mkdir -p "$LOGDIR"

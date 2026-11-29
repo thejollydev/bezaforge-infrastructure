@@ -144,7 +144,7 @@
   ansible.builtin.copy:
     dest: /etc/NetworkManager/conf.d/10-dns-systemd-resolved.conf
     content: |
-      # Managed by bezaforge-infrastructure, ansible/laptop roles/networking
+      # Managed by bezaforge-infrastructure roles/networking
       [main]
       dns=systemd-resolved
     owner: root
