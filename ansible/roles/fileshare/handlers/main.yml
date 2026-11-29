@@ -7,5 +7,5 @@
 
 - name: restart samba
   ansible.builtin.systemd:
-    name: smbd
+    name: "{{ fileshare_samba_service }}"
     state: restarted

@@ -50,9 +50,27 @@ fileshare_zpool: sharepool                     # the single-disk 2 TB Seagate po
 # There is deliberately NO cachefile variable here: /etc/zfs/zpool.cache is
 # truncated to 0 bytes on every boot by PVE's own zfs-import@bezapool
 # import, so anything gated on it never fires (#560, 2026-07-30).
+# The dataset behind the share, and where it is mounted. After the pool
+# reshape (#1972) the share moves to bezapool, so a host sets all three.
+fileshare_dataset: "{{ fileshare_zpool }}/files"
 fileshare_root: /sharepool/files               # ZFS dataset (Samba share path)
 fileshare_drive_mountpoint: /sharepool/files/GoogleDrive
 fileshare_cache_dir: /sharepool/rclone-cache   # off the small boot disk
+
+# --- per-OS names ---
+# The same share on Debian and Arch, under different names. Debian's are
+# the defaults, so the hypervisor renders exactly what it always has.
+fileshare_is_arch: "{{ ansible_facts['os_family'] == 'Archlinux' }}"
+# Arch's rclone mounts through FUSE 3, whose unmount tool is fusermount3.
+fileshare_fusermount: "{{ fileshare_is_arch | bool | ternary('/usr/bin/fusermount3', '/bin/fusermount') }}"
+# Arch names the Samba daemon's unit smb.service; Debian names it smbd.
+fileshare_samba_service: "{{ fileshare_is_arch | bool | ternary('smb', 'smbd') }}"
+# On Arch rclone comes from the official repository, which tracks
+# upstream releases, so fileshare_rclone_version pins Debian only.
+fileshare_arch_packages:
+  - rclone
+  - fuse3
+  - samba
 
 # --- rclone Drive RW mount ---
 fileshare_drive_remote: gdrive-rw              # remote name in the templated conf

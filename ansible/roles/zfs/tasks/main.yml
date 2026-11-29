@@ -1,0 +1,228 @@
+---
+# ============================================================
+# zfs — OpenZFS on an Arch storage host (#1967)
+# ============================================================
+# See defaults/main.yml for the choices (prebuilt module for linux-lts,
+# per-pool import by ID, the ARC cap, scrubs).
+
+- name: Check this host runs Arch
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Archlinux'
+    fail_msg: >-
+      roles/zfs installs ZFS on Arch. Proxmox and Debian ship their own, and
+      the Debian hypervisor's pools are imported by Proxmox.
+    quiet: true
+
+# --- packages --------------------------------------------------------
+# The module adds the key and signs it locally, so pacman trusts the
+# repository's signatures (SigLevel = Required below). The fingerprint is
+# pinned, and the download is checked against it.
+- name: Trust the archzfs release key
+  community.general.pacman_key:
+    id: "{{ zfs_archzfs_key_fingerprint }}"
+    url: "{{ zfs_archzfs_key_url }}"
+    state: present
+
+- name: Add the archzfs repository to pacman.conf
+  ansible.builtin.blockinfile:
+    path: /etc/pacman.conf
+    marker: "# {mark} archzfs repository (managed by roles/zfs)"
+    block: |
+      [{{ zfs_archzfs_repo_name }}]
+      SigLevel = Required
+      Server = {{ zfs_archzfs_repo_server }}
+    insertafter: EOF
+  notify: refresh pacman databases (zfs)
+
+- name: Flush handlers (refresh pacman databases)
+  ansible.builtin.meta: flush_handlers
+
+- name: Install the LTS kernel, the ZFS module and the ZFS tools
+  community.general.pacman:
+    name: "{{ [zfs_arch_kernel] + zfs_arch_module_packages + [zfs_arch_utils_package] }}"
+    state: present
+
+# ZFS records the host ID of the system that last imported a pool, and
+# refuses to import a pool it believes another host still has. A fixed
+# /etc/hostid keeps that ID stable across reboots on this machine.
+- name: Give the host a fixed host ID
+  ansible.builtin.command:
+    cmd: zgenhostid
+    creates: /etc/hostid
+
+# --- module settings -------------------------------------------------
+# Root is not on ZFS, so the module loads from the root filesystem after
+# the initramfs, and modprobe.d applies without rebuilding the images.
+- name: Cap the ARC
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/zfs.conf
+    content: |
+      # Managed by Ansible (roles/zfs). The ARC's ceiling in bytes.
+      options zfs zfs_arc_max={{ zfs_arc_max_bytes }}
+    owner: root
+    group: root
+    mode: "0644"
+
+# OpenZFS on Arch has no unit that loads the module, and the import units
+# only run once it is loaded (ConditionPathIsDirectory=/sys/module/zfs).
+- name: Load the ZFS module at boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/zfs.conf
+    content: |
+      # Managed by Ansible (roles/zfs).
+      zfs
+    owner: root
+    group: root
+    mode: "0644"
+
+# --- boot import -----------------------------------------------------
+- name: Deploy the per-pool import unit
+  ansible.builtin.template:
+    src: zfs-import@.service.j2
+    dest: /etc/systemd/system/zfs-import@.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload systemd (zfs)
+
+- name: Flush handlers (reload systemd)
+  ansible.builtin.meta: flush_handlers
+
+# A check run on a machine without ZFS yet only simulates the package
+# install and the unit file, and systemd cannot enable a unit it has never
+# seen. The unit tasks then wait for the real run.
+- name: Check the ZFS units are installed
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: zfs_unit_files
+  loop:
+    - /usr/lib/systemd/system/zfs-mount.service
+    - /etc/systemd/system/zfs-import@.service
+
+- name: Decide whether the ZFS units can be managed on this run
+  ansible.builtin.set_fact:
+    zfs_units_ready: >-
+      {{ not ansible_check_mode
+         or (zfs_unit_files.results | map(attribute='stat.exists') | min) }}
+
+- name: Enable boot-time import of each pool
+  ansible.builtin.systemd:
+    name: "zfs-import@{{ item }}.service"
+    enabled: true
+  loop: "{{ zfs_pools }}"
+  when: zfs_units_ready | bool
+
+# Only the listed pools import. The scan unit imports every pool it can
+# find, and the cache unit whatever /etc/zfs/zpool.cache names; both are
+# what zfs-import@ replaces.
+- name: Disable the stock scan and cache imports
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+  loop:
+    - zfs-import-scan.service
+    - zfs-import-cache.service
+  when: zfs_units_ready | bool and zfs_disable_stock_import_units | bool
+
+- name: Enable the ZFS targets, mounts and event daemon
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+  loop:
+    - zfs-import.target
+    - zfs-mount.service
+    - zfs-zed.service
+    - zfs.target
+  when: zfs_units_ready | bool
+
+# Read back from systemd, not trusted from the task above: a pool that does
+# not import at boot is invisible until the reboot, which is how #552 hid
+# for a month on the hypervisor. Skipped in check mode, where the unit file
+# is only simulated.
+- name: Assert each pool's boot-time import is enabled  # noqa: command-instead-of-module
+  ansible.builtin.command: systemctl is-enabled zfs-import@{{ item }}.service
+  register: zfs_import_unit
+  changed_when: false
+  failed_when: zfs_import_unit.stdout | trim != 'enabled'
+  loop: "{{ zfs_pools }}"
+  when: not ansible_check_mode
+
+# --- the running system ---------------------------------------------
+# zfs-linux-lts carries a module for linux-lts only. Until the machine has
+# booted that kernel, the module cannot load, and nothing below can run.
+- name: Check a ZFS module exists for the running kernel
+  ansible.builtin.command: modinfo -k {{ ansible_facts['kernel'] }} -F version zfs
+  register: zfs_module_available
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Say that ZFS starts after a reboot
+  ansible.builtin.debug:
+    msg: >-
+      The running kernel {{ ansible_facts['kernel'] }} has no ZFS module.
+      Make {{ zfs_arch_kernel }} the default boot entry, reboot into it, then
+      run the playbook again. The pools are imported then.
+  when: zfs_module_available.rc != 0
+
+- name: Bring ZFS up on the running system
+  when: zfs_module_available.rc == 0
+  block:
+    - name: Load the ZFS module
+      community.general.modprobe:
+        name: zfs
+        state: present
+
+    # The modprobe.d option applies when the module loads; this sets the
+    # ceiling on a module that is already loaded, so no reboot is needed.
+    - name: Apply the ARC cap to the loaded module
+      ansible.builtin.shell: |
+        set -eu
+        f=/sys/module/zfs/parameters/zfs_arc_max
+        [ "$(cat "$f")" = "{{ zfs_arc_max_bytes }}" ] && { echo unchanged; exit 0; }
+        echo "{{ zfs_arc_max_bytes }}" > "$f"
+        echo changed
+      register: zfs_arc_live
+      changed_when: "'changed' in zfs_arc_live.stdout"
+
+    - name: Check which pools are imported
+      ansible.builtin.command: "{{ zfs_zpool_bin }} list -H -o name {{ item }}"
+      register: zfs_pool_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ zfs_pools }}"
+
+    # Never forced. A pool another system still claims (one not exported
+    # before the reinstall) fails here, with zpool's message, and the
+    # `zpool import -f` is a decision made at the console.
+    - name: Import the pools that are not imported
+      ansible.builtin.command: >-
+        {{ zfs_zpool_bin }} import -N -d {{ zfs_import_dir }}
+        -o cachefile=none {{ item.item }}
+      changed_when: true
+      notify: mount zfs datasets
+      loop: "{{ zfs_pool_state.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.rc != 0
+
+    - name: Start the ZFS mounts and event daemon
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: started
+      loop:
+        - zfs-mount.service
+        - zfs-zed.service
+
+- name: Flush handlers (mount the datasets of pools just imported)
+  ansible.builtin.meta: flush_handlers
+
+# --- scrubs ----------------------------------------------------------
+- name: Schedule a scrub of each pool
+  ansible.builtin.systemd:
+    name: "zfs-scrub-{{ zfs_scrub_schedule }}@{{ item }}.timer"
+    enabled: true
+    state: "{{ 'started' if zfs_module_available.rc == 0 else omit }}"
+  loop: "{{ zfs_pools }}"
+  when: zfs_units_ready | bool and zfs_scrub_schedule | length > 0

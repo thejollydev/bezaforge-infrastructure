@@ -1,0 +1,94 @@
+---
+# ============================================================
+# zfs — OpenZFS on an Arch storage host (#1967)
+# ============================================================
+# Installs ZFS against the linux-lts kernel, imports the host's pools by
+# device ID at boot, starts the ZFS units, caps the ARC and schedules
+# scrubs. Arch only: Proxmox and Debian ship their own ZFS, and the
+# Debian hypervisor never runs this role.
+#
+# What it does not do: create pools or datasets (that is deliberate and
+# done by hand), or force an import. A pool last imported by another
+# system that was not exported cleanly fails the import task with a
+# message, and `zpool import -f` stays a decision made at the console.
+
+# ------------------------------------------------------------
+# Pools
+# ------------------------------------------------------------
+# Every pool listed here is imported at boot by its own
+# zfs-import@<pool>.service, the same mechanism Proxmox uses on the Debian
+# hypervisor, and nothing else is: the stock scan and cache import units
+# are disabled (see zfs_disable_stock_import_units). A disk carrying some
+# other pool, the old Barracuda for one, then stays out of the way.
+# The backup pool's name is not decided (the plan proposes `backuppool`),
+# so host_vars add it here rather than this file naming it.
+zfs_pools:
+  - bezapool
+
+# Where the import looks for the pools' devices. By ID, so a disk moving
+# to another SATA port or the kernel enumerating in another order never
+# matters.
+zfs_import_dir: /dev/disk/by-id
+
+zfs_disable_stock_import_units: true
+
+# ------------------------------------------------------------
+# ARC
+# ------------------------------------------------------------
+# The machine also runs games and local models, and ZFS would otherwise
+# take up to half the RAM for its cache. 8 GiB keeps the pools quick for
+# the share and the backup jobs and leaves the rest to everything else.
+zfs_arc_max_bytes: 8589934592  # 8 GiB
+
+# ------------------------------------------------------------
+# Scrubs
+# ------------------------------------------------------------
+# OpenZFS ships zfs-scrub-monthly@.timer and zfs-scrub-weekly@.timer.
+# Monthly fires at midnight on the 1st with up to an hour's random delay,
+# so a scrub starts at night as the heavy jobs should. '' leaves scrubs
+# unscheduled. sanoid's scrub metric (roles/sanoid) is what notices a
+# scrub that stops happening.
+zfs_scrub_schedule: monthly
+
+# ------------------------------------------------------------
+# Packages (Arch)
+# ------------------------------------------------------------
+# The kernel ZFS is built for. An LTS kernel moves slowly enough that
+# OpenZFS releases keep up with it; the rolling kernels outrun ZFS for
+# weeks at a time. The base role installs the host's `kernels` and sets
+# the GRUB default, so host_vars have linux-lts there too.
+zfs_arch_kernel: linux-lts
+
+# zfs-linux-lts is the module prebuilt by the archzfs project for the
+# exact linux-lts release in Arch's core repository. It depends on that
+# exact kernel version, so pacman refuses a kernel upgrade that ZFS has
+# not been built for yet: the kernel can never outrun ZFS, at the cost of
+# an occasional held-back upgrade (`pacman -Syu` reports the conflict) for
+# the day or so before archzfs rebuilds.
+#
+# The alternative is zfs-dkms, which builds the module on the machine for
+# whatever kernel is installed. That never holds an upgrade back, but a
+# kernel OpenZFS does not support yet fails the build after the upgrade,
+# and the next boot comes up without the pools. Set
+#   zfs_arch_module_packages: [zfs-dkms, linux-lts-headers]
+# to use it. Switching between the two is a manual step: they conflict.
+zfs_arch_module_packages:
+  - zfs-linux-lts
+
+zfs_arch_utils_package: zfs-utils
+
+# The archzfs pacman repository. archzfs.com is stale, and the
+# project now publishes a signed repository as GitHub release assets
+# (https://github.com/archzfs/archzfs/releases/tag/experimental).
+# The release key is pinned by its fingerprint, fetched from the project's
+# keyring repository and locally signed, which is the transitional
+# procedure the release notes give until an archzfs-keyring package ships.
+zfs_archzfs_repo_name: archzfs
+zfs_archzfs_repo_server: https://github.com/archzfs/archzfs/releases/download/experimental
+zfs_archzfs_key_fingerprint: 3A9917BF0DED5C13F69AC68FABEC0A1208037BE9
+zfs_archzfs_key_url: >-
+  https://raw.githubusercontent.com/archzfs/archzfs-keyring/master/keyring/packager/archzfs/{{
+  zfs_archzfs_key_fingerprint }}/{{ zfs_archzfs_key_fingerprint }}.asc
+
+# zpool, from zfs-utils. /usr/sbin is a link to /usr/bin on Arch.
+zfs_zpool_bin: /usr/bin/zpool

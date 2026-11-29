@@ -36,6 +36,13 @@
     name: restic
     state: present
     update_cache: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install restic (Arch)
+  community.general.pacman:
+    name: restic
+    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Ensure /etc/bezaforge directory
   ansible.builtin.file:
@@ -120,14 +127,18 @@
     - "'already initialized' not in restic_init.stderr"
   changed_when: "'already initialized' not in restic_init.stderr"
 
+# On Arch a first check run only simulates the unit files, so systemd
+# cannot see the timers yet. Debian's check runs are unchanged.
 - name: Enable + start backup timer
   ansible.builtin.systemd:
     name: bezaforge-restic-backup.timer
     enabled: true
     state: started
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
 - name: Enable + start check timer
   ansible.builtin.systemd:
     name: bezaforge-restic-check.timer
     enabled: true
     state: started
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')

@@ -3,8 +3,9 @@
 # nfs-server — kernel settings for the hypervisor's NFS exports
 # ============================================================
 # Off by default, so the role is a no-op everywhere until a host opts in
-# via host_vars. The exports themselves (/etc/exports) are not managed
-# here.
+# via host_vars. /etc/exports itself is not managed here; a host may list
+# exports in nfs_server_exports (below), and on Arch the role installs and
+# starts the server.
 nfs_server_manage: false
 
 # fs.leases-enable. 0 stops the kernel granting file leases, and with
@@ -25,3 +26,25 @@ nfs_server_manage: false
 # (a delegation recall wedged git for 26 h), and turned back on by hand on
 # 2026-09-14 when that role was retired; the rsync creep starts 09-17.
 nfs_server_leases_enable: false
+
+# ------------------------------------------------------------
+# Exports (opt-in, for a host whose exports are not hand-kept)
+# ------------------------------------------------------------
+# Empty by default, which manages nothing: the Debian hypervisor's
+# /etc/exports stays hand-kept as it always has been. A host that lists
+# exports here gets them in their own file under /etc/exports.d, so a
+# reinstalled machine serves the same exports without a hand edit. Each
+# entry is a path and its clients, in exports(5) form:
+#   nfs_server_exports:
+#     - path: /bezapool/forge-ops-backup
+#       clients:
+#         - "192.0.2.20(rw,sync,no_subtree_check)"
+nfs_server_exports: []
+nfs_server_exports_file: /etc/exports.d/bezaforge.exports
+
+# Arch: the NFS server is nfs-utils' nfs-server.service. On Debian,
+# nfs-kernel-server installs and enables it, and the hypervisor has had it
+# since before this role.
+nfs_server_arch_packages:
+  - nfs-utils
+nfs_server_service: nfs-server.service

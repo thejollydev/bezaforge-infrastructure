@@ -78,10 +78,15 @@
 # non-empty. That assertion passed on every single Ansible run — you had
 # just written the file — while the mechanism it claimed to prove had never
 # once worked. ASSERT THE MECHANISM, NOT THE ARTIFACT.
+#
+# On Arch there is no Proxmox: roles/zfs installs a zfs-import@.service of
+# the same name and command, and must run before this role. A check run
+# on Arch skips these two, since that unit may only be simulated.
 - name: Enable boot-time import of the sharepool ZFS pool
   ansible.builtin.systemd:
     name: "zfs-import@{{ fileshare_zpool }}.service"
     enabled: true
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
 # Deliberately a separate read-back rather than trusting the task above:
 # this is the one property whose failure is invisible until a reboot, which
@@ -98,9 +103,10 @@
   changed_when: false
   check_mode: false
   failed_when: fileshare_import_unit.stdout | trim != 'enabled'
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
 - name: Assert sharepool/files dataset is mounted at the expected path
-  ansible.builtin.command: zfs list -H -o mountpoint {{ fileshare_zpool }}/files
+  ansible.builtin.command: zfs list -H -o mountpoint {{ fileshare_dataset }}
   register: fileshare_ds
   changed_when: false
   failed_when: fileshare_ds.stdout | trim != fileshare_root
@@ -131,7 +137,20 @@
 - name: Install pinned upstream rclone .deb {{ fileshare_rclone_version }}
   ansible.builtin.apt:
     deb: "https://downloads.rclone.org/v{{ fileshare_rclone_version }}/rclone-v{{ fileshare_rclone_version }}-linux-amd64.deb"
+  when: ansible_facts['os_family'] == 'Debian'
 
+# Arch: rclone, FUSE 3 for its mount, and Samba, all from the official
+# repositories, in one transaction. The Debian path installs Samba further
+# down, with its own apt cache refresh.
+- name: Install rclone, FUSE and Samba (Arch)
+  community.general.pacman:
+    name: "{{ fileshare_arch_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
+
+# On Arch /etc/fuse.conf comes from fuse-common, which fuse3 pulls in, so
+# the same edit below applies to both. Arch's samba ships no smb.conf; the
+# template below writes the whole file on both.
 - name: Allow non-owner access to FUSE mounts (Samba must read the mount)
   ansible.builtin.lineinfile:
     path: /etc/fuse.conf
@@ -172,12 +191,15 @@
     mode: "0644"
   notify: restart rclone gdrive mount
 
+# On Arch a first check run only simulates the installs and unit files,
+# so systemd cannot see these units yet. Debian's check runs are unchanged.
 - name: Enable + start the rclone Drive mount
   ansible.builtin.systemd:
     name: rclone-gdrive-mount.service
     enabled: true
     state: started
     daemon_reload: true
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
 # --- Samba ------------------------------------------------------------
 - name: Install Samba
@@ -185,6 +207,7 @@
     name: samba
     state: present
     update_cache: true
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: Deploy smb.conf
   ansible.builtin.template:
@@ -226,6 +249,7 @@
 
 - name: Enable + start Samba
   ansible.builtin.systemd:
-    name: smbd
+    name: "{{ fileshare_samba_service }}"
     enabled: true
     state: started
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')

@@ -197,3 +197,29 @@ sanoid_syncoid_schedule: "*-*-* 03:15:00"
 sanoid_scrub_metric_script: /usr/local/bin/bezaforge-zpool-scrub-metric.py
 sanoid_scrub_metric_file: /var/lib/prometheus/node-exporter/bezaforge_zpool_scrub.prom
 sanoid_scrub_metric_schedule: hourly
+# On Arch there is no stock scrub cron: roles/zfs enables OpenZFS's
+# zfs-scrub-monthly@<pool>.timer instead, and this metric watches it the
+# same way.
+
+# ------------------------------------------------------------
+# Per-OS install (#1967)
+# ------------------------------------------------------------
+# Debian's sanoid package puts sanoid and syncoid in /usr/sbin; the Arch
+# package puts them in /usr/bin.
+sanoid_bin_dir: "{{ (ansible_facts['os_family'] == 'Archlinux') | ternary('/usr/bin', '/usr/sbin') }}"
+
+# sanoid is in the AUR only. Its dependencies, and what Debian's package
+# recommends for syncoid (pv, mbuffer, lzop), come from the official
+# repositories first, so the AUR build pulls in nothing else; python runs
+# the scrub metric script.
+sanoid_arch_packages:
+  - perl-capture-tiny
+  - perl-config-inifiles
+  - pv
+  - mbuffer
+  - lzop
+  - python
+sanoid_aur_packages:
+  - sanoid
+# The AUR helper the arch group's base role installs.
+sanoid_aur_helper: paru

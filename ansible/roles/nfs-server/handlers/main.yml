@@ -1,0 +1,5 @@
+---
+# A running server picks up a changed exports file only when told to.
+- name: re-export nfs
+  ansible.builtin.command: exportfs -ra
+  changed_when: true

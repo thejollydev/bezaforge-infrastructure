@@ -8,7 +8,7 @@
 # doesn't hang Ansible.
 
 - name: run sanoid
-  ansible.builtin.command: /usr/sbin/sanoid --cron
+  ansible.builtin.command: "{{ sanoid_bin_dir }}/sanoid --cron"
   changed_when: false
 
 - name: reload systemd (sanoid)

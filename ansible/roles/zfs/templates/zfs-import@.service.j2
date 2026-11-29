@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+# Imports one ZFS pool by device ID at boot (roles/zfs, #1967).
+#
+# The same unit, by name and by command, that Proxmox ships on the Debian
+# hypervisor: `zpool import -N -d /dev/disk/by-id -o cachefile=none`, one
+# instance per pool. OpenZFS upstream has no per-pool import unit, so Arch
+# gets this one. cachefile=none, because the pools' boot import is this
+# unit and never /etc/zfs/zpool.cache (#560).
+[Unit]
+Description=Import ZFS pool %i
+Documentation=man:zpool(8)
+DefaultDependencies=no
+Wants=systemd-udev-settle.service
+After=systemd-udev-settle.service
+After=systemd-udev-trigger.service
+After=systemd-modules-load.service
+After=cryptsetup.target
+Before=zfs-import-scan.service
+Before=zfs-import-cache.service
+Before=zfs-import.target
+ConditionPathIsDirectory=/sys/module/zfs
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# A pool already imported (by hand, or by the role before a reboot) is not
+# an error: the unit is skipped instead of failing.
+ExecCondition=/bin/sh -c '! {{ zfs_zpool_bin }} list -H -o name %I >/dev/null 2>&1'
+ExecStart={{ zfs_zpool_bin }} import -N -d {{ zfs_import_dir }} -o cachefile=none %I
+
+[Install]
+WantedBy=zfs-import.target
