@@ -1,0 +1,11 @@
+# {{ ansible_managed }} — roles/pagecache-watch (#1973)
+[Unit]
+Description=BezaForge — hash unchanging files through the page cache to catch corruption
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I {{ pagecache_watch_script }} {{ pagecache_watch_config }}
+# It reads a few GiB a run: stay out of the services' way.
+Nice=10
+IOSchedulingClass=idle
+SyslogLevelPrefix=true

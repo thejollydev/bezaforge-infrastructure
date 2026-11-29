@@ -1,0 +1,11 @@
+# {{ ansible_managed }} — roles/pagecache-watch (#1973)
+[Unit]
+Description=BezaForge — periodic page-cache corruption check
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec={{ pagecache_watch_interval }}
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

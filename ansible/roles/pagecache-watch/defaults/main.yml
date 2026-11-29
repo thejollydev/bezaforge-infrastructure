@@ -1,0 +1,50 @@
+---
+# ============================================================
+# pagecache-watch: catch page-cache corruption when it happens
+# ============================================================
+# forge-ops has served corrupted file contents three times: Gitea on
+# 2026-10-14, ClickHouse on 2026-11-07 and OpenProject on 2026-11-17 (#1849).
+# Each time the cached copy was wrong while the disk copy was right, with the
+# same fingerprint (bit 0x02 of byte 0 of 32-bit words), and each was found
+# only when an application broke. Its cause is open (#1973). In-Band ECC is
+# not available on this machine (#1398), so this is how the next event gets
+# caught as it happens, with the conditions around it.
+#
+# Every run hashes a fixed set of large, unchanging files through the normal
+# cached read path and compares each with a hash taken from disk by O_DIRECT.
+# A mismatch is classified (cache, disk or transient), written as JSON with
+# every differing byte under the state directory, logged to the journal at
+# error priority, and counted in a textfile metric that Grafana alerts on.
+# A cache mismatch also drops that file's cached pages, so applications
+# re-read good data from disk instead of waiting for someone to drop caches.
+#
+# Opt-in per host.
+pagecache_watch_enabled: false
+
+# Directories to choose files from, as globs; the largest regular files under
+# them are watched until the byte budget is used. The containerd snapshot
+# directory holds the container image layers, which is where all three
+# corrupted files lived. /usr adds the host's own binaries and libraries. A
+# corrupted page is a corrupted page whichever file owns it: the choice of
+# files decides how much of the cache is covered, not what is detected.
+pagecache_watch_roots:
+  - /var/lib/docker/containerd/daemon/io.containerd.snapshotter.v1.overlayfs/snapshots/*/fs
+  - /usr
+
+pagecache_watch_exclude: []
+
+# 4 GiB of the 31 GiB: enough to cover a real share of the page cache, small
+# enough that a run takes seconds of CPU (SHA-256 with SHA-NI) and keeps only
+# these files warm.
+pagecache_watch_budget_bytes: 4294967296
+pagecache_watch_min_file_bytes: 1048576
+# Choosing the files walks the roots, so it runs once a day, not every run.
+pagecache_watch_rescan_seconds: 86400
+pagecache_watch_max_diffs_recorded: 4096
+pagecache_watch_interval: 15min
+
+pagecache_watch_script: /usr/local/bin/bezaforge-pagecache-watch.py
+pagecache_watch_config: /etc/bezaforge/pagecache-watch.json
+pagecache_watch_state_dir: /var/lib/bezaforge-pagecache-watch
+# Joins the textfile collector, as roles/dns-client and roles/deploy-stamp do.
+pagecache_watch_metric_file: /var/lib/prometheus/node-exporter/bezaforge_pagecache_watch.prom

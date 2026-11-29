@@ -1,0 +1,63 @@
+---
+# See defaults/main.yml.
+
+- name: Watch the page cache for corruption
+  when: pagecache_watch_enabled | bool
+  block:
+
+    # /etc/bezaforge is shared and kept 0700 by roles/restic-gcs and
+    # roles/host-watch; the same mode here keeps every role idempotent.
+    - name: Create the configuration directory
+      ansible.builtin.file:
+        path: "{{ pagecache_watch_config | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Write the configuration
+      ansible.builtin.template:
+        src: pagecache-watch.json.j2
+        dest: "{{ pagecache_watch_config }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    # Readable by the admin account, so events can be read without sudo.
+    - name: Create the state directory
+      ansible.builtin.file:
+        path: "{{ pagecache_watch_state_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy the watch script
+      ansible.builtin.copy:
+        src: bezaforge-pagecache-watch.py
+        dest: "{{ pagecache_watch_script }}"
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy the service and timer
+      ansible.builtin.template:
+        src: "pagecache-watch.{{ item }}.j2"
+        dest: "/etc/systemd/system/bezaforge-pagecache-watch.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop:
+        - service
+        - timer
+      notify: pagecache-watch reload systemd
+
+    - name: Flush handlers so the unit exists before the timer is enabled
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable and start the timer
+      ansible.builtin.systemd:
+        name: bezaforge-pagecache-watch.timer
+        enabled: true
+        state: started
+        daemon_reload: true

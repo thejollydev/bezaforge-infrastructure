@@ -881,3 +881,121 @@ groups:
           isPaused: false
           notification_settings:
             receiver: Discord
+        # ============================================================
+        # Page Cache Corruption and Page Cache Watch Stale (#1973)
+        # ============================================================
+        # roles/pagecache-watch hashes unchanging files through the page
+        # cache every 15 minutes on forge-ops and compares each with a hash
+        # read from disk. Three times the cache there has held wrong bytes
+        # while the disk was right (#1849), and each was found only when an
+        # application broke. The first rule fires for six hours after any
+        # mismatch; the second fires when the watch has stopped running, so a
+        # dead watcher is not read as a clean bill of health.
+        #
+        # noDataState: OK on both: hosts without the role have no series.
+        # The cost is that a host whose metric file vanished entirely goes
+        # quiet; the stale rule covers a watcher that runs and stops.
+        - uid: bfg9pagecache001
+          title: Page Cache Corruption
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: bezaforge_pagecache_watch_last_mismatch_timestamp_seconds > (time() - 21600)
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.instance }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: OK
+          for: 0s
+          annotations:
+            summary: 'Page-cache mismatch on {{ $labels.instance }}: a watched file read differently from its on-disk copy'
+            description: 'roles/pagecache-watch found a file whose cached contents did not match its hash. kind=cache means the disk copy is intact and the page cache was wrong, the fault of #1849; the file''s cache was dropped, so applications now re-read good data. kind=disk means the disk copy changed; kind=transient means a second read was fine. Details: ssh forge-ops, then journalctl -u bezaforge-pagecache-watch -p err, and the JSON event in /var/lib/bezaforge-pagecache-watch/events, which holds every differing byte, its offset and XOR, temperatures and load. Add the event to #1973; the fingerprint to compare with is XOR 0x02 at offset mod 4 = 0.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        - uid: bfg9pagecache002
+          title: Page Cache Watch Stale
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: time() - bezaforge_pagecache_watch_last_run_timestamp_seconds > 3600
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.instance }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: OK
+          for: 15m
+          annotations:
+            summary: 'The page-cache watch on {{ $labels.instance }} has not finished a run in over an hour'
+            description: 'roles/pagecache-watch runs every 15 minutes. Without a run, page-cache corruption goes unwatched (#1973). Check: systemctl status bezaforge-pagecache-watch.timer bezaforge-pagecache-watch.service, and journalctl -u bezaforge-pagecache-watch.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
