@@ -276,48 +276,70 @@
       tags: always
 
 # ------------------------------------------------------------
-# Workstations (ADR 0017): the laptop, moved here from ansible-arch.
-# Run it alone with `--limit laptop`; the laptop's host_vars set
-# ansible_connection: local, so it runs on the laptop against itself.
-# Its roles are still the laptop's own, as they came over; #1982 recuts
-# them into capabilities shared with the servers, group by group.
+# Workstations (ADR 0017): machines the admin works at, today the laptop.
+#
+# Roles are grouped by capability, and a machine gets every group it is in
+# (inventory/hosts.yml). The plays run in this order because later roles
+# use what earlier ones installed: the Arch base first, drivers and
+# hardware next, then development tools and the desktop, and
+# workstation-services last, since it enables units every other role
+# installs. Run one machine with `--limit laptop`.
+#
+# A fleet update (update.yml) imports this playbook with fleet_update set.
+# Workstations are not part of that pass, so every workstation play starts
+# with the same step, ending the play for its hosts. It runs before facts are
+# gathered, so a fleet update never has to become root on a workstation.
 # ------------------------------------------------------------
-- name: Configure workstations
-  hosts: workstations
+- name: Workstations, Arch base
+  hosts: arch
   become: true
-  # Facts are gathered below, after the fleet-update check, so a fleet
-  # update never has to become root on a workstation.
   gather_facts: false
-
   pre_tasks:
-    # update.yml imports this playbook to deploy the fleet. A workstation is
-    # not part of that pass: its packages are upgraded on its own schedule,
-    # and its sudo password need not be the servers'. update.yml sets
-    # fleet_update, and every workstation ends here.
-    - name: Leave workstations out of a fleet update
-      ansible.builtin.meta: end_host
+    - &workstation_fleet_update_guard
+      name: Leave workstations out of a fleet update
+      ansible.builtin.meta: end_play
       when: fleet_update | default(false) | bool
       tags: always
-
     - name: Gather facts
       ansible.builtin.setup:
       tags: always
-
   roles:
     - role: base
       tags: base
     - role: networking
       tags: networking
-    - role: bluetooth
-      tags: bluetooth
-    - role: audio
-      tags: audio
+    - role: aur-audit
+      tags: aur-audit
+
+- name: Workstations, NVIDIA GPU
+  hosts: nvidia
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
     - role: gpu-nvidia
       tags: gpu-nvidia
-    - role: desktop-kde
-      tags: desktop-kde
-    - role: desktop-hyprland
-      tags: desktop-hyprland
+
+- name: Workstations, laptop hardware
+  hosts: laptop_hardware
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: bluetooth
+      tags: bluetooth
+    - role: hardware
+      tags: hardware
+
+- name: Workstations, development
+  hosts: development
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
     - role: shell
       tags: shell
     - role: terminal
@@ -332,19 +354,26 @@
     - role: writing-check
       tags: writing-check
       when: writing_check | bool
+
+- name: Workstations, desktop
+  hosts: workstations
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: audio
+      tags: audio
+    - role: desktop-kde
+      tags: desktop-kde
+    - role: desktop-hyprland
+      tags: desktop-hyprland
     - role: apps
       tags: apps
     - role: apps-aur
       tags: apps-aur
-    - role: aur-audit
-      tags: aur-audit
-    - role: winboat
-      tags: winboat
-      when: winboat | bool
     - role: printing
       tags: printing
-    - role: hardware
-      tags: hardware
     - role: insync
       tags: insync
     # The laptop's Syncthing role, renamed from `syncthing` because the
@@ -354,7 +383,30 @@
       when: syncthing | bool
     - role: dotfiles
       tags: dotfiles
-    # The laptop's `services`, renamed for the same reason: it enables the
-    # workstation's system and user units.
+
+# WinBoat (Microsoft 365 in a Windows container): its own group, so only the
+# machines that should run it are in it.
+- name: Workstations, WinBoat
+  hosts: winboat
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: winboat
+      tags: winboat
+      when: winboat | bool
+
+# Last: it enables the units the roles above installed (docker, CUPS,
+# Bluetooth, DisplayLink, the NVIDIA sleep units, writing-check, snapper).
+- name: Workstations, services
+  hosts: workstations
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    # The laptop's `services`, renamed because the servers have one by that
+    # name: it enables the workstation's system and user units.
     - role: workstation-services
       tags: workstation-services
