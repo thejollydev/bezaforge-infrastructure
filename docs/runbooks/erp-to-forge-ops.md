@@ -1,7 +1,8 @@
 # Moving ERPNext from forge-erp to forge-ops
 
-> Drafted for #1965 and not yet run. Commands that have not been tried against
-> this deployment are marked **untested**; read their output before going on.
+> Run on 2026-11-29 for #1965, and corrected from that run: each command below
+> is the one that worked. Where the first draft was wrong, the step says what
+> went wrong, so a rerun does not repeat it.
 
 ERPNext runs on forge-erp (VM 103) as two compose projects, the shared
 MariaDB and `erpnext-one`. It moves to forge-ops as the same two projects,
@@ -58,8 +59,7 @@ way back.
 
    and in `ansible/inventory/hosts.yml` it takes forge-erp out of
    `erp_hosts`, so a fleet update cannot start the old stack again. It also
-   takes forge-erp out of `update.yml`. It is written, on the branch
-   `erp-cut-over`.
+   takes forge-erp out of `update.yml`. On 2026-11-29 that was #590.
 
 ## 1. Bring up the empty stack on forge-ops
 
@@ -76,6 +76,20 @@ docker ps --format '{{.Names}} {{.Status}}' | grep -E 'erpnext-one|mariadb'
 Nine containers, and the configurator exited 0. There is no site yet, so
 the frontend answers nothing useful, and Traefik still sends
 `erp.bezaforge.dev` to forge-erp.
+
+The MariaDB step must not warn that a variable `is not set`. If it does,
+Compose has read a `$` in the password as a variable and initialised MariaDB
+with what was left: on the first run that was 1 character. Check the
+password MariaDB started with against the env file, by length and hash only:
+
+```bash
+ssh 10.10.20.20 'v=$(sed -n "s/^DB_PASSWORD=//p" /opt/bezaforge/erpnext/mariadb.env | tr -d "\047"); printf "env %s %s\n" ${#v} $(printf %s "$v" | sha256sum | cut -c1-12); docker exec mariadb-database sh -c "printf \"container %s %s\n\" \${#MYSQL_ROOT_PASSWORD} \$(printf %s \"\$MYSQL_ROOT_PASSWORD\" | sha256sum | cut -c1-12)"'
+```
+
+The two lines must match. If they do not, take the empty stack down with its
+volumes (`docker compose ... down -v` for `erpnext-one`, then `mariadb`, in
+`/opt/bezaforge/erpnext`) and run this step again. The template quotes the
+value since #591, so this should not recur.
 
 ## 2. Stop work on forge-erp
 
@@ -111,103 +125,151 @@ docker exec erpnext-one-backend-1 bench --site erp.bezaforge.dev execute frappe.
 
 ## 4. Restore on forge-ops
 
-Copy the newest set of four files (database, public files, private files,
-site config) straight from one backend container to the other, from the
-laptop. **Untested.**
+All of this step runs from the laptop, and none of it needs sudo or the vault
+password. No secret is typed or printed: the root password is read inside
+forge-ops from the MariaDB container, and the Administrator password is a
+throwaway generated there, replaced by the restored database.
+
+Copy the set from step 3 (put its timestamp in `SET`) straight from one
+backend container to the other:
 
 ```bash
-ssh 10.10.20.50 'docker exec erpnext-one-backend-1 sh -c "cd sites/erp.bezaforge.dev/private/backups && p=\$(ls -t *-database.sql.gz | head -1 | sed s/-database.sql.gz//) && tar -cf - \$p-*"' \
-  | ssh 10.10.20.20 'docker exec -i erpnext-one-backend-1 sh -c "mkdir -p /tmp/erp-restore && tar -C /tmp/erp-restore -xf - && ls -l /tmp/erp-restore"'
+SET=20261129_142321
+ssh 10.10.20.50 "docker exec erpnext-one-backend-1 sh -c 'cd sites/erp.bezaforge.dev/private/backups && tar -cf - $SET-*'" \
+  | ssh 10.10.20.20 "docker exec -i erpnext-one-backend-1 sh -c 'rm -rf /tmp/erp-restore && mkdir -p /tmp/erp-restore && tar -C /tmp/erp-restore -xf - && ls -l /tmp/erp-restore'"
 ```
 
-Four files, one timestamp, the same as step 3 printed.
+Four files, all with that timestamp.
 
-On forge-ops, check the restore command's options against this version
-before using them:
-
-```bash
-docker exec erpnext-one-backend-1 bench --site erp.bezaforge.dev restore --help
-```
-
-Then restore. **Untested.** The root password is read from the MariaDB
-container, so it is never typed or printed:
+Then create the site, restore into it, put back the encryption key, migrate
+and read the ledger totals, all on forge-ops:
 
 ```bash
-docker exec -e DBPW="$(docker exec mariadb-database printenv MYSQL_ROOT_PASSWORD)" erpnext-one-backend-1 sh -c '
+ssh 10.10.20.20 bash -s <<'REMOTE'
+set -euo pipefail
+B=erpnext-one-backend-1
+export DBPW="$(docker exec mariadb-database printenv MYSQL_ROOT_PASSWORD)"
+export ADMINPW="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+
+docker exec -e DBPW -e ADMINPW $B sh -c '
+  bench new-site erp.bezaforge.dev --mariadb-user-host-login-scope=% \
+    --db-root-password "$DBPW" --admin-password "$ADMINPW"'
+
+docker exec -e DBPW -e ADMINPW $B sh -c '
   R=/tmp/erp-restore
   bench --site erp.bezaforge.dev restore "$(ls $R/*-database.sql.gz)" \
     --with-public-files "$(ls $R/*-files.tar | grep -v private-files)" \
     --with-private-files "$(ls $R/*-private-files.tar)" \
-    --db-root-password "$DBPW" --force'
-```
+    --db-root-password "$DBPW" --admin-password "$ADMINPW"'
 
-`bench` runs from the container's working directory, the bench itself, so
-the backup files are named by absolute path rather than by changing into
-their folder.
-
-The site's `encryption_key` must be the old one, or every stored password
-and API secret in ERPNext stops decrypting. Copy it from the backup's site
-config without printing it:
-
-```bash
-docker exec erpnext-one-backend-1 sh -c '
+docker exec $B sh -c '
   k=$(python3 -c "import json,glob; print(json.load(open(glob.glob(\"/tmp/erp-restore/*site_config_backup.json\")[0]))[\"encryption_key\"])")
   bench --site erp.bezaforge.dev set-config encryption_key "$k"'
+
+docker exec $B bench --site erp.bezaforge.dev migrate
+docker exec $B bench --site erp.bezaforge.dev execute frappe.db.sql --args '["select count(*), sum(debit), sum(credit) from `tabGL Entry` where is_cancelled = 0"]'
+REMOTE
 ```
 
-Then migrate (the same version, so it should find nothing to do), and
-compare the ledger totals with step 3's line. They must be identical:
+The last line must match step 3's exactly. On 2026-11-29 both read
+`[[280, 5811.13, 5811.13]]`. If they differ, stop here and go to
+**The way back**.
+
+Why it is done this way:
+
+- **`new-site` first.** In this Frappe version `restore` refuses a site that
+  does not exist (`erp.bezaforge.dev does not exist`), even though its
+  `--help` offers options for a new one. The first attempt stopped there,
+  having changed nothing.
+- **`--mariadb-user-host-login-scope=%`.** The backend reaches MariaDB from
+  another container, so the site's database user must be allowed from any
+  host. `restore` then drops and recreates the database under the same name,
+  and recreates the user scoped to the backend's current address only. The
+  `%` user from `new-site` keeps its grants on that database name, so the
+  site keeps working when the backend's address changes.
+- **`--admin-password`.** Both commands prompt for one without it, and a
+  `docker exec` with no terminal aborts at the prompt.
+- **No `--force`.** It only skips the check against restoring an older
+  version over a newer one, which this is not.
+- **The encryption key.** `new-site` generates its own, and without the old
+  one every stored password and API secret in ERPNext stops decrypting.
+- **Migrate** is the same version, so it finds nothing to do. Its message
+  `flow server not running ... 'ps'` is a v16 option this site does not use.
+
+Then turn the scheduler back on. A restore leaves it disabled, and forge-erp
+had it enabled:
 
 ```bash
-docker exec erpnext-one-backend-1 bench --site erp.bezaforge.dev migrate
-docker exec erpnext-one-backend-1 bench --site erp.bezaforge.dev execute frappe.db.sql --args '["select count(*), sum(debit), sum(credit) from `tabGL Entry` where is_cancelled = 0"]'
+ssh 10.10.20.20 'docker exec erpnext-one-backend-1 bench --site erp.bezaforge.dev scheduler enable'
 ```
 
-If they differ, stop here and go to **The way back**.
+Before going on, check the site through Traefik's network. It should answer
+`{"message":"pong"}`:
+
+```bash
+ssh 10.10.20.20 'docker exec traefik wget -q -O - --header "Host: erp.bezaforge.dev" http://erpnext-one-frontend-1:8080/api/method/ping'
+```
 
 ## 5. Cut over
 
-Merge the pull request prepared in step 0, then deploy forge-ops:
+Land the pull request prepared in step 0, then deploy forge-ops. Traefik
+picks up the new route as soon as the traefik role writes it, which ends the
+downtime:
 
 ```bash
+git land 590   # the cut-over pull request; #590 on 2026-11-29
 ansible-playbook ansible/site.yml --tags traefik,erpnext,forge-erp --limit forge-ops --ask-become-pass --ask-vault-pass
 ```
 
-The forge-erp role makes a new key on forge-ops. Add the line it writes to
-the hypervisor's root `authorized_keys`, copying it from `cat`, not from
-Ansible's output, which escapes the quotes:
+The forge-erp role makes a new key on forge-ops. This puts its line on the
+hypervisor in place of forge-erp's, keeps a copy of the old file, and runs the
+backup once. It reads the line with Ansible, because the file is root's on
+forge-ops, and refuses a line that does not start `from="10.10.10.20"` and
+end `forge-erp-backup@forge-ops`:
 
 ```bash
-ssh 10.10.20.20 sudo cat /root/forge-erp-backup.authorized_keys
+L=$(ansible forge-ops -i ansible/inventory/hosts.yml -b -K --ask-vault-pass -o -m ansible.builtin.slurp -a src=/root/forge-erp-backup.authorized_keys | sed -n 's/.*"content": *"\([^"]*\)".*/\1/p' | base64 -d) \
+  && [[ "$L" == 'from="10.10.10.20"'*'forge-erp-backup@forge-ops' ]] \
+  && printf '%s\n' "$L" | ssh root@10.10.10.10 'f=/root/.ssh/authorized_keys; cp -a $f $f.bak-$(date +%Y%m%d) && { grep -v "forge-erp-backup@forge-erp\$" $f; cat; } > $f.new && chmod 600 $f.new && mv $f.new $f' \
+  && ssh -t 10.10.20.20 'sudo systemctl start forge-erp-backup.service; journalctl -u forge-erp-backup.service -n 8 --no-pager'
 ```
 
-It starts `from="10.10.10.20"`. On forge-hypervisor, remove forge-erp's line
-(the one ending `forge-erp-backup@forge-erp`) at the same time.
+The journal ends `ERP backup completed`. On 2026-11-29 the hypervisor also
+held a second, broken copy of forge-erp's line, written with escaped quotes
+(`from=\"10.10.20.50\"`), which sshd had been rejecting. It ended the same
+way, so this removed it too.
+
+**The first push empties the folder of forge-erp's sets.** The script mirrors
+forge-ops' backups folder with `rsync --delete`, and forge-ops starts with one
+set. forge-erp's earlier sets stay in the dataset's sanoid snapshots
+(`zfs list -t snapshot bezapool/forge-erp-backup`), which is where the long
+history lives by design. forge-erp's last set, from step 3, never reaches
+bezapool, because its timer is already off. It stays on forge-erp until that
+VM goes.
 
 ## 6. Check
 
-- `https://erp.bezaforge.dev` signs in, and a ledger report shows the
-  figures it showed before.
+- `https://erp.bezaforge.dev/api/method/ping` answers 200 from outside, with
+  forge-erp's frontend stopped.
+- It signs in, and a ledger report shows the figures it showed before.
 - A saved integration password still works, which proves the encryption key.
-- One backup run lands on bezapool:
-
-  ```bash
-  ssh 10.10.20.20 sudo systemctl start forge-erp-backup.service
-  ssh 10.10.20.20 journalctl -u forge-erp-backup.service -n 20 --no-pager
-  ```
-
 - Grafana's blackbox probe for `https://erp.bezaforge.dev` is up.
 
 ## The way back
 
 Until forge-erp is decommissioned, going back is:
 
-1. Set `traefik_erp_backend_url` back to `http://10.10.20.50:8080` and deploy
-   `--tags traefik --limit forge-ops`. Traefik reloads the route by itself.
-2. On forge-erp: `docker compose -p erpnext-one -f erpnext-one.yaml start`
+1. Revert the cut-over pull request, which puts forge-erp back in the
+   inventory and `traefik_erp_backend_url` back to `http://10.10.20.50:8080`,
+   and turns off forge-ops' ERP switches. Deploy forge-ops
+   `--tags traefik`. Traefik reloads the route by itself.
+2. Stop forge-ops' backup timer
+   (`sudo systemctl disable --now forge-erp-backup.timer` there), so two
+   hosts never push to one folder.
+3. On forge-erp: `docker compose -p erpnext-one -f erpnext-one.yaml start`
    in `/opt/bezaforge/erpnext`, and `sudo systemctl enable --now
-   forge-erp-backup.timer`.
-3. Stop forge-ops' backup timer, so two hosts never push to one folder.
+   forge-erp-backup.timer`. Its key has to go back on the hypervisor too,
+   from `authorized_keys.bak-<date>` there.
 
 Anything entered on forge-ops after the cut-over is not on forge-erp, so
 the way back gets harder the longer forge-ops has been live.
@@ -217,7 +279,6 @@ the way back gets harder the longer forge-ops has been live.
 - One nightly backup from forge-ops in `bezapool/forge-erp-backup` and in
   restic's next GCS snapshot.
 - A restore test from that backup into a scratch site.
-- Then the decommission change: VM 103 in Terraform, forge-erp's inventory
-  and host_vars, its Prometheus job, its Homepage entry, the forge-erp notes
-  in `update.yml` (the changed-count floor of 1 moves to forge-ops), and the
-  runbooks that name forge-erp (`erpnext-upgrade.md` first).
+- Then the decommission change: VM 103 in Terraform, forge-erp's host_vars,
+  its Prometheus job, its Homepage entry, and the runbooks that name
+  forge-erp (`erpnext-upgrade.md` first).
