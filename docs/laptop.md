@@ -93,7 +93,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `printing` | CUPS, sane-airscan, Canon PIXMA driver | `printing` |
 | `hardware` | DisplayLink, iOS tools, Plymouth | per-flag |
 | `insync` | Insync + Dolphin plugin | `insync` |
-| `syncthing-workstation` | Peer-to-peer file sync (renamed from `syncthing`; the servers have a role by that name) | `syncthing` |
+| `syncthing` | Peer-to-peer file sync: the same role the servers use, as the user's own service, with the vault and the one-way Projects folder from host_vars | `syncthing` |
 | `dotfiles` | Clone dotfiles repo, GNU Stow deploy | — |
 | `workstation-services` | Enable all system + user systemd services (renamed from `services`) | per-flag |
 

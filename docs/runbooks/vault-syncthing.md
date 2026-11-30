@@ -14,7 +14,7 @@ what to do when something goes wrong.
 
 | Copy | Path | Runs as | Managed by |
 |---|---|---|---|
-| Laptop | `~/Vaults/<vault>` | `<admin>`, user service | by hand (step 3) |
+| Laptop | `~/Vaults/<vault>` | `<admin>`, user service | `roles/syncthing` since 2026-11-29 (was by hand, step 3) |
 | forge-hypervisor | `/bezapool/vault` (ZFS, snapshotted, restic offsite) | `vaultsync` | `roles/syncthing` |
 
 - **Ignored everywhere:** `.git` at any depth, `/.obsidian` and `/.trash` at
@@ -84,6 +84,8 @@ second pull request (step 4).
 Nothing syncs yet: the laptop has not been told about either server.
 
 ### 3. Pair the laptop (by hand)
+
+> **Since 2026-11-29 the laptop is configured by `roles/syncthing`** like the servers (ADR 0017): its device, folders, ignore files and options come from `syncthing_devices` and `ansible/inventory/host_vars/laptop/vars.yml`, applied with `ansible-playbook ansible/site.yml --limit laptop --tags syncthing`. The steps below are how it was first paired, kept as the record and for rebuilding a laptop without Ansible.
 
 Replace `<HYPERVISOR-ID>` and `<AGENTS-ID>` with the two IDs from step 2.
 Order matters twice. The ignore file must exist before the folder, or the

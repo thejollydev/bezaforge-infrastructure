@@ -224,8 +224,10 @@ syncthing_projects_ignore_patterns:
 # also what it listens on. `required: false` for the laptop, which is off or
 # away most of the day: the sync check only counts it while it is connected.
 syncthing_devices:
-  - name: workstation
-    id: QMHDJY4-EMFDOSG-3ILTR3D-LRT6252-3NS4QZ6-A2WMOR7-UROF2ZQ-LHNKKQP
+  # Named for its inventory host since ADR 0017 brought it under the role
+  # (it was `workstation`); its ID is in its host_vars like the others'.
+  - name: laptop
+    id: "{{ hostvars['laptop']['syncthing_device_id'] | default('') }}"
     addresses: [dynamic]
     required: false
   - name: forge-hypervisor
