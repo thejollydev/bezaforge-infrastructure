@@ -9,7 +9,7 @@
 
 # Where dumps land. Must be the NFS mount of bezapool/forge-ops-backup
 # (see forge-ops nfs_mounts in inventory/host_vars/forge-ops/vars.yml).
-backup_root: /mnt/bezapool/forge-ops-backup
+backup_root: /mnt/backuppool/forge-ops-backup
 
 # Number of local gzipped dumps to keep per service. Anything
 # older relies on sanoid snapshots for retention.

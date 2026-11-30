@@ -2,10 +2,10 @@
 # ============================================================
 # fileshare role defaults — Bucket B of ADR 0003
 #
-# One Samba share on forge-hypervisor serving:
-#   - /sharepool/files            general documents (ZFS, single-disk
-#                                 sharepool on the 2 TB Seagate)
-#   - /sharepool/files/GoogleDrive  a live read-WRITE rclone mount of
+# One Samba share serving (paths since the pool reshape, #1972; the
+# share was on the single-disk sharepool until then):
+#   - /bezapool/files             general documents (ZFS)
+#   - /bezapool/files/GoogleDrive   a live read-WRITE rclone mount of
 #                                 Google Drive (two-way, on-demand, no
 #                                 350 GB local copy)
 #
@@ -45,17 +45,16 @@ fileshare_ro_user: bezashare-ro
 fileshare_ro_uid: 1501
 
 # --- storage layout ---
-fileshare_zpool: sharepool                     # the single-disk 2 TB Seagate pool
-# Boot import is via `zfs-import@sharepool.service` (see tasks/main.yml).
+fileshare_zpool: bezapool
+# Boot import is via `zfs-import@<pool>.service` (see tasks/main.yml).
 # There is deliberately NO cachefile variable here: /etc/zfs/zpool.cache is
 # truncated to 0 bytes on every boot by PVE's own zfs-import@bezapool
 # import, so anything gated on it never fires (#560, 2026-07-30).
-# The dataset behind the share, and where it is mounted. After the pool
-# reshape (#1972) the share moves to bezapool, so a host sets all three.
+# The dataset behind the share, and where it is mounted.
 fileshare_dataset: "{{ fileshare_zpool }}/files"
-fileshare_root: /sharepool/files               # ZFS dataset (Samba share path)
-fileshare_drive_mountpoint: /sharepool/files/GoogleDrive
-fileshare_cache_dir: /sharepool/rclone-cache   # off the small boot disk
+fileshare_root: /bezapool/files                # ZFS dataset (Samba share path)
+fileshare_drive_mountpoint: /bezapool/files/GoogleDrive
+fileshare_cache_dir: /bezapool/rclone-cache    # off the small boot disk
 
 # --- per-OS names ---
 # The same share on Debian and Arch, under different names. Debian's are

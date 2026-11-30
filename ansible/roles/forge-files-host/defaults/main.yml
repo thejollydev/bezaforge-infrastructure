@@ -27,12 +27,12 @@ forge_files_ctid: 104
 # separate FUSE mount, and a plain bind shows only the empty directory
 # beneath it.
 #
-# The nightly Drive replica on bezapool is read-only in the container.
+# The Drive replica on backuppool is read-only in the container.
 # gdrive-replica.timer is its only writer, so nothing reached through File
 # Browser can change it, and it stays a clean copy to recover from.
 forge_files_mounts:
   - {host: "{{ fileshare_root }}", container: srv/files, options: "rbind,create=dir"}
-  - {host: /bezapool/gdrive, container: srv/gdrive-replica, options: "bind,ro,create=dir"}
+  - {host: /backuppool/gdrive, container: srv/gdrive-replica, options: "bind,ro,create=dir"}
   - {host: /bezapool/projects, container: srv/projects, options: "bind,ro,create=dir"}
 
 # The IDs passed through unchanged. Everything else keeps the standard

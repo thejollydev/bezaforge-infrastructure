@@ -34,10 +34,12 @@
 #           pins pruned copies; see FORGE-44 note below).
 # ------------------------------------------------------------
 sanoid_templates:
+  # The Drive copy is refreshed monthly since the reshape (#1972; Insync on
+  # forge-station is the live working copy), so one snapshot a month, a year.
   gdrive:
-    hourly: 24
-    daily: 14
-    weekly: 8
+    hourly: 0
+    daily: 0
+    weekly: 0
     monthly: 12
   forge_ops_backup:
     hourly: 0
@@ -72,7 +74,7 @@ sanoid_templates:
     daily: 14
     weekly: 8
     monthly: 12
-  # sharepool/files documents share (ADR 0003 Bucket B). Moderate doc
+  # The documents share (ADR 0003 Bucket B). Moderate doc
   # churn — no hourly; generous dailies/weeklies as the first safety
   # layer on a single-disk pool.
   share:
@@ -94,41 +96,28 @@ sanoid_templates:
 # a different template. (We're not using recursion today.)
 # ------------------------------------------------------------
 sanoid_datasets:
-  - dataset: "bezapool/gdrive"
+  # The pool layout after the reshape (#1972, the tower plan's step 6):
+  # backuppool, the 2 TB SSHD, holds copies of things that live somewhere
+  # else; bezapool, the two Reds striped, holds originals. Neither pool has
+  # redundancy, so snapshots are the undo and restic the other copy.
+  # Earlier rows (brizza-backup, forge-agents-backup, kopia, media,
+  # downloads, vzdump) left with their datasets; the commits that removed
+  # them say why.
+
+  # Monthly Drive copy (gdrive-replica), kept a year.
+  - dataset: "backuppool/gdrive"
     template: "gdrive"
     recursive: "no"
 
-  - dataset: "bezapool/forge-ops-backup"
+  - dataset: "backuppool/forge-ops-backup"
     template: "forge_ops_backup"
     recursive: "no"
 
-  # bezapool/brizza-backup REMOVED 2026-08-30 with the Brizza v1 teardown.
-  # ⚠️ Removing it here stops NEW snapshots; it does not delete the dataset
-  # or the snapshots already taken. Those hold the only history of Brizza's
-  # ~/.hermes beyond the source's own 14-day export prune, so destroying
-  # them is a separate, deliberate act — see the retirement PR's runbook.
-
-  # forge-erp ERPNext bench backups (FORGE-60/61/62, 2026-06-17). Small logical
-  # dumps pushed nightly from forge-ops (from the forge-erp VM until 2026-11-29)
-  # — safe to snapshot (NOT the vzdump trap; snapshots here EXTEND financial
-  # history past the 14-day local prune).
-  - dataset: "bezapool/forge-erp-backup"
+  # ERPNext bench backups, pushed nightly from forge-ops. Snapshots extend
+  # the financial history past the 14-day prune on forge-ops.
+  - dataset: "backuppool/forge-erp-backup"
     template: "forge_erp_backup"
     recursive: "no"
-
-  # bezapool/forge-agents-backup REMOVED 2026-10-21 with the agent team.
-  # The dataset and its snapshots are destroyed by hand after this deploys,
-  # never before: sanoid errors on a missing dataset.
-
-  # bezapool/downloads + bezapool/media datasets destroyed 2026-07-18 (#485)
-  # when the Jellyfin/Seedbox media stack was retired — sanoid rows removed
-  # with them (sanoid errors on a missing dataset).
-
-  # bezapool/vzdump intentionally NOT snapshotted (removed 2026-06-08, FORGE-44):
-  # it's a backup dataset (Proxmox VM images). Snapshotting backups pinned every
-  # daily backup the vzdump job pruned → 1.44 TB reclaimed when the old snapshots
-  # were destroyed. ADR 0001 correction: don't back up backups. Retention for
-  # vzdump = the backup job's own keep-daily=7.
 
   - dataset: "bezapool/vault"
     template: "vault"
@@ -136,20 +125,14 @@ sanoid_datasets:
 
   # The laptop's ~/Projects, received one way by Syncthing. A deletion on
   # the laptop deletes here too, so these snapshots are what make the copy
-  # a backup. Working trees change through the day but not by the hour.
+  # a backup.
   - dataset: "bezapool/projects"
     template: "share"
     recursive: "no"
 
-  # bezapool/kopia REMOVED 2026-11-29 with Kopia (ADR 0016).
-
-  # sharepool/files — documents share (ADR 0003 Bucket B, 2026-06-28).
-  # Single-disk pool (no redundancy) → snapshots are the first safety
-  # layer. The nested GoogleDrive/ is a FUSE mount (not ZFS), invisible
-  # to snapshots — only the real document files are captured (Drive's
-  # own master + trash cover the mounted side). Cross-pool replica +
-  # offsite: see sanoid_syncoid_replications below + restic-gcs sources.
-  - dataset: "sharepool/files"
+  # The documents share (ADR 0003 Bucket B), on bezapool since the reshape.
+  # The nested GoogleDrive/ is a FUSE mount, invisible to snapshots.
+  - dataset: "bezapool/files"
     template: "share"
     recursive: "no"
 
@@ -171,16 +154,15 @@ sanoid_datasets:
 # to sanoid_datasets above — it's a backup dataset; snapshotting
 # backups is the FORGE-44 trap. Its snapshot set mirrors the source's.
 # ------------------------------------------------------------
-sanoid_syncoid_replications:
-  # sharepool/files → bezapool: local replica of the single-disk
-  # documents share (ADR 0003 Bucket B). A Seagate death then costs
-  # at most one day of docs; restic→GCS carries the offsite copy.
-  - src: "sharepool/files"
-    dest: "bezapool/sharepool-backup"
+sanoid_syncoid_replications: []
+# The share's replica, sharepool/files → bezapool/sharepool-backup, ended
+# with the reshape (#1972): the share is on bezapool itself now, and with no
+# redundancy anywhere a second copy on the same disks buys nothing restic
+# does not already give.
 
 # Nightly at 03:15 — after sanoid's midnight/03:00 snapshot cycle has
 # settled, before restic→GCS fires at 04:00 (ordering parity with the
-# other backup legs, though restic reads the live sharepool path).
+# other backup legs). Unused while no replication is listed.
 sanoid_syncoid_schedule: "*-*-* 03:15:00"
 
 # ------------------------------------------------------------

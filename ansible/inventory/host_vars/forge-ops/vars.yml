@@ -92,9 +92,11 @@ dns_client_method: resolved
 # bezapool/media + bezapool/downloads mounts REMOVED 2026-07-18 (#485):
 # their only consumers were Jellyfin + Seedbox (retired); the datasets were
 # destroyed on the hypervisor and the exports retired with them.
+# forge-ops-backup moved to backuppool, the SSHD, in the pool reshape
+# (#1972). The mount point follows the pool's name.
 nfs_mounts:
-  - src: "10.10.10.10:/bezapool/forge-ops-backup"
-    path: "/mnt/bezapool/forge-ops-backup"
+  - src: "10.10.10.10:/backuppool/forge-ops-backup"
+    path: "/mnt/backuppool/forge-ops-backup"
   # bezapool/vault RO mount REMOVED 2026-06-09 (FORGE-49): its only
   # consumer was Cognee (retired 2026-06-09); the hypervisor export
   # stanza was retired with it.
@@ -108,6 +110,8 @@ nfs_mounts_retired:
   # vaultsync (also uid 1000, until #965 moved it to 900). The export
   # stanzas for 10.10.20.20 and 10.10.10.20 were removed with it.
   - /mnt/bezapool/gdrive
+  # Moved to /mnt/backuppool/forge-ops-backup with the pool reshape (#1972).
+  - /mnt/bezapool/forge-ops-backup
 
 # Compose projects taken down by roles/docker: containers, then the
 # directory under bezaforge_root and the data in it. An entry leaves this

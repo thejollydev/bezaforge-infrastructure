@@ -36,7 +36,7 @@ forge_erp_backup_retention_days: 14
 # ZFS path, and forge-erp isn't an NFS client anyway.
 forge_erp_backup_dest_host: 10.10.10.10
 forge_erp_backup_dest_user: root
-forge_erp_backup_dest_path: /bezapool/forge-erp-backup/backups
+forge_erp_backup_dest_path: /backuppool/forge-erp-backup/backups
 # Dedicated key, generated on first run; pubkey registered once on the
 # hypervisor root authorized_keys (from="10.10.20.50"-scoped). The play
 # prints the exact line to add.

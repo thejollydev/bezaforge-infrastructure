@@ -1,7 +1,7 @@
 ---
 # ============================================================
 # gdrive-replica role defaults — one-way Google Drive →
-# bezapool/gdrive mirror on forge-hypervisor
+# backuppool/gdrive mirror (bezapool/gdrive until the reshape, #1972)
 # (ADR 0002 D4 / FORGE-35 Phase 5, 2026-06-09)
 #
 # Replaces Insync (retired — ADR 0002): nothing writes Drive
@@ -12,8 +12,8 @@
 # round-trips; locally it's cheap. (Deviates from ADR 0002 D4's
 # original "timer on forge-brizza" wording — amended v1.4.)
 #
-# Recovery tiers: sanoid snapshots on bezapool/gdrive (24h/14d/
-# 8w/12m) catch anything a sync deletes; Drive's own trash is
+# Recovery tiers: sanoid snapshots of the copy (monthly, kept a
+# year) catch anything a sync deletes; Drive's own trash is
 # upstream of that.
 #
 # One-time prereqs (the admin, interactive):
@@ -34,7 +34,7 @@
 gdrive_replica_rclone_version: "1.74.3"
 # On Arch rclone comes from the official repository instead, unpinned.
 
-# The service account that owns bezapool/gdrive and bezapool/vault and
+# The service account that owns the Drive copy and bezapool/vault and
 # runs this replica and the hypervisor's Syncthing. It is named vaultsync
 # because the retired vault-sync role created it; this role has created it
 # since that role was retired (2026-09-13).
@@ -54,7 +54,7 @@ gdrive_replica_user_uid: 900
 
 # rclone remote name (inside the templated rclone.conf) + dest.
 gdrive_replica_remote: gdrive
-gdrive_replica_dest: /bezapool/gdrive
+gdrive_replica_dest: /backuppool/gdrive
 
 # Excludes — rclone filter syntax, applied on every sync.
 # Obsidian/** = the dead Drive-side vault copy (the vault is
@@ -67,11 +67,13 @@ gdrive_replica_excludes:
 # excluded paths are invisible to rclone sync, so it will never
 # delete them itself).
 gdrive_replica_prune_paths:
-  - /bezapool/gdrive/Obsidian
+  - /backuppool/gdrive/Obsidian
 
-# Nightly, between the backup jobs (vzdump 02:00, db-dumps 02:30,
-# rsync 02:45, restic 04:00). Persistent=true catches missed runs.
-gdrive_replica_schedule: "*-*-* 03:30:00"
+# Monthly since the pool reshape (#1972): Insync on forge-station is the
+# two-way working copy, and this one-way copy is the one a mistake in Drive
+# cannot reach for a month (the tower plan's "Google Drive"). 03:30 on the
+# 1st, between the backup jobs; Persistent=true catches a missed run.
+gdrive_replica_schedule: "*-*-01 03:30:00"
 
 # Tuning: --fast-list trades memory for far fewer Drive API list
 # calls (right call for a wide tree); transfer/checker counts are
@@ -79,8 +81,9 @@ gdrive_replica_schedule: "*-*-* 03:30:00"
 gdrive_replica_rclone_flags: "--fast-list --transfers 4 --checkers 8"
 
 # Uptime Kuma freshness heartbeat (FORGE-40 pattern) — set a push
-# monitor URL (vaulted) to alarm when the nightly sync stops
-# happening; empty = disabled. Monitor interval should be ~26h.
+# monitor URL (vaulted) to alarm when the sync stops happening; empty =
+# disabled. The monitor's interval has to cover the schedule: about 32
+# days for the monthly run.
 # The script pings only after a sync that succeeded, so a failed
 # run, a skipped run (held lock) and a timer that stops firing all
 # go quiet and turn the monitor down. Set on forge-hypervisor from

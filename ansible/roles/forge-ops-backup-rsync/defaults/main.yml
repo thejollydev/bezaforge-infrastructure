@@ -8,7 +8,7 @@
 
 # Sources + targets
 backup_source_root: "{{ bezaforge_root | default('/opt/bezaforge') }}"
-backup_dest_root: /mnt/bezapool/forge-ops-backup
+backup_dest_root: /mnt/backuppool/forge-ops-backup
 
 # When to fire — 15 min after db-dumps. systemd OnCalendar syntax.
 rsync_schedule: "*-*-* 02:45:00"

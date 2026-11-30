@@ -53,13 +53,16 @@ gcs_bucket: "{{ vault_gcs_bucket }}"
 # --- health-check expectations (health.yml) ---
 # sharepool is the one that silently failed to import after the 2026-07-25
 # reboot; listing it here is what makes health.yml catch a repeat.
+# Since the pool reshape (#1972), backuppool on the SSHD takes sharepool's
+# place, and is imported at boot by zfs-import@backuppool, enabled by hand
+# when the pool is created (docs/runbooks/pool-reshape.md).
 health_expected_zpools:
   - bezapool
-  - sharepool
+  - backuppool
 health_expected_mounts:
-  - {path: /sharepool/files, fstype: zfs}
+  - {path: /bezapool/files, fstype: zfs}
   - {path: /bezapool/vault, fstype: zfs}
-  - {path: /bezapool/forge-ops-backup, fstype: zfs}
+  - {path: /backuppool/forge-ops-backup, fstype: zfs}
   - {path: /bezapool/projects, fstype: zfs}
 
 # --- sata-lpm (#1101, 2026-09-09) ---
@@ -81,6 +84,13 @@ sata_lpm_manage: true
 # one-hour ceiling (timeouts 2026-11-08 and 2026-11-15). Leases had been
 # re-enabled by hand on 2026-09-14 when vault-sync was retired.
 nfs_server_manage: true
+# The export was a hand-kept line in /etc/exports until the pool reshape
+# (#1972) moved it to backuppool; the runbook removes that line.
+nfs_server_exports:
+  - path: /backuppool/forge-ops-backup
+    clients:
+      - "10.10.20.20(rw,sync,no_subtree_check,no_root_squash)"
+      - "10.10.10.20(rw,sync,no_subtree_check,no_root_squash)"
 
 # --- systemd-hygiene ---
 # openipmi.service can never start on this box. forge-hypervisor is an MSI
@@ -125,13 +135,13 @@ syncthing_check_insync_push_url: "{{ vault_syncthing_insync_push_url | default('
 syncthing_check_conflicts_push_url: "{{ vault_syncthing_conflicts_push_url | default('') }}"
 
 # --- gdrive-replica heartbeat (#1287) ---
-# The Uptime Kuma push monitor "Google Drive replica — nightly"
-# (Push, heartbeat interval 93600 s = 26 h). Runs start 03:30-03:35 and
-# have taken 10 s to 6 min, so 26 h leaves about two hours of slack
-# before one late night alarms. The push URL carries a Kuma token, so it
-# lives in vault.yml; until it is there the script is built without the
-# ping, as it always has been.
-gdrive_replica_heartbeat_url: "{{ vault_gdrive_replica_heartbeat_url | default('') }}"
+# Off since the pool reshape (#1972) made the copy monthly. The Uptime Kuma
+# push monitor "Google Drive replica — nightly" expects a ping every 26 h,
+# and a monthly run would need an interval of about 32 days; the reshape
+# runbook pauses the monitor. sanoid's monthly snapshot of backuppool/gdrive
+# is the record that a run happened. vault_gdrive_replica_heartbeat_url stays
+# in vault.yml for a monitor that fits the schedule.
+gdrive_replica_heartbeat_url: ""
 
 # --- pve-notifications (#1285) ---
 # The same Discord channel as the Grafana alerts. Read from forge-ops'
