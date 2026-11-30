@@ -1,0 +1,51 @@
+---
+# The shape of vault.yml, which holds this host's private values and is
+# committed only in encrypted form:
+#
+#   cp vault.yml.example vault.yml   # fill in, then:
+#   ansible-vault encrypt vault.yml
+#
+# Every value below is a placeholder. The storage values are the ones
+# forge-hypervisor's vault.yml holds today; they move here at the cut-over
+# (#1969), copied with ansible's VaultLib rather than through
+# `ansible-vault view`, which masks them.
+
+# The desktop user the playbook configures. Home is /home/<this>.
+vault_workstation_user: alice
+
+# Resolvers for the profiles in vault_networking_dns_connections, primary
+# first. The primary-DNS check fails back to the first entry.
+vault_networking_dns_servers:
+  - 192.0.2.53
+  - 192.0.2.54
+
+# Search domain for those profiles. Also the name the check resolves.
+vault_networking_dns_search: home.example
+
+# NetworkManager profiles that get the servers above, by connection name.
+vault_networking_dns_connections:
+  - name: "Wired connection 1"
+    ignore_auto_dns: true
+
+# --- storage (roles/restic-gcs) ---
+# The GCS project and bucket, the repository password, and the service
+# account's key, as JSON.
+vault_gcs_project_id: example-project
+vault_gcs_bucket: example-bucket
+vault_restic_password: change-me
+vault_gcs_credentials_json: '{"type": "service_account"}'
+
+# --- storage (roles/gdrive-replica) ---
+# The read-only OAuth client and token for the monthly Drive copy.
+vault_gdrive_replica_client_id: example.apps.googleusercontent.com
+vault_gdrive_replica_client_secret: change-me
+vault_gdrive_replica_token: '{"access_token": "placeholder"}'
+
+# --- storage (roles/fileshare) ---
+# The read-write OAuth client and token for the share's live Drive mount,
+# and the phone's read-only Samba login. The read-write login,
+# vault_fileshare_smb_password, is in group_vars/all, shared with forge-ai.
+vault_fileshare_drive_client_id: example.apps.googleusercontent.com
+vault_fileshare_drive_client_secret: change-me
+vault_fileshare_drive_token: '{"access_token": "placeholder"}'
+vault_fileshare_smb_ro_password: change-me

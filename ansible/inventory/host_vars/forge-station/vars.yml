@@ -7,7 +7,8 @@
 #
 # Written before the machine exists (#1975, #1970). Everything marked
 # "decide" or "unknown" below is a value to confirm at the cut-over (#1969).
-# Its ZFS storage is configured by the storage work (#1967), not here.
+# Its ZFS storage is at the end of this file (#1967; the storage play in
+# site.yml), written against the pool layout after the reshape (#1972).
 
 # Connection
 # It is managed over SSH, so there is no `ansible_connection: local` as on
@@ -67,7 +68,11 @@ displaylink: false     # laptop dock
 ios_tools: false       # the laptop's iPhone tooling, in laptop_hardware
 printing: true         # a replica of the laptop's desktop; CUPS finds the printer
 insync: true           # on both machines (plan step 10)
-syncthing: true        # ADR 0015
+# ADR 0015 runs Syncthing here, as the desktop user, with the shared home
+# folders. Off until #1974 gives it those folders, its device entry in
+# group_vars and its identity: on, the role stops at its assert, because
+# it has no folder to configure.
+syncthing: false
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true    # textfile collector only, as on the laptop; decide
 plymouth: false        # in laptop_hardware, which this machine is not in
@@ -120,3 +125,132 @@ ollama_models: []
 # no host firewall, so it listens on this machine only. To use it from the
 # laptop, tunnel it over SSH, or set 0.0.0.0 once a firewall rule limits it.
 comfyui_listen: 127.0.0.1
+
+# ------------------------------------------------------------
+# Storage (#1967): the storage play in site.yml
+# ------------------------------------------------------------
+# The two pools after the reshape (#1972), carried over from forge-hypervisor
+# and imported, never created, by roles/zfs:
+#   bezapool    the two 4 TB Reds, striped: originals (the share, the
+#               Insync folder for Google Drive, media)
+#   backuppool  the 2 TB SSHD: copies of things that live somewhere else
+#               (forge-ops' and ERPNext's backups, the monthly Drive copy)
+# Neither pool has redundancy (the plan's "What is accepted"): ZFS finds a
+# damaged file but cannot repair it, and its other copy restores it.
+zfs_pools:
+  - bezapool
+  - backuppool
+
+# The same two WD Reds whose links flapped under the kernel's default SATA
+# power policy on the hypervisor (#1101). The pin moves with the disks.
+sata_lpm_manage: true
+
+# forge-ops' nightly rsync of its data (roles/forge-ops-backup-rsync) lands
+# here over NFS, on its two addresses, as the hypervisor exports it today.
+# Leases off (the role's default), so the copies keep the source's times.
+# forge-ops' mount still names the hypervisor's address and bezapool's path:
+# the cut-over (#1969) points it here.
+nfs_server_manage: true
+nfs_server_exports:
+  - path: /backuppool/forge-ops-backup
+    clients:
+      - "10.10.20.20(rw,sync,no_subtree_check,no_root_squash)"
+      - "10.10.10.20(rw,sync,no_subtree_check,no_root_squash)"
+
+# The Samba share, moved off sharepool onto bezapool by the reshape. The
+# live Google Drive mount inside it stays as it is on the hypervisor.
+fileshare_zpool: bezapool
+fileshare_root: /bezapool/files
+fileshare_drive_mountpoint: /bezapool/files/GoogleDrive
+fileshare_cache_dir: /bezapool/rclone-cache
+
+# The one-way copy of Google Drive. Insync here is the two-way working copy,
+# so a deletion in Drive reaches it at once; this copy, on the backup pool,
+# monthly, is the one a mistake cannot reach for a month (the plan's
+# "Google Drive"). 03:30 on the 1st; Persistent=true catches a missed one.
+gdrive_replica_dest: /backuppool/gdrive
+gdrive_replica_prune_paths: []
+gdrive_replica_schedule: "*-*-01 03:30:00"
+# The Uptime Kuma push monitor's interval has to grow to about 32 days
+# before this is set, or a monthly run reads as a missed nightly one.
+gdrive_replica_heartbeat_url: ""
+
+# Snapshots. Monthly snapshots of the monthly Drive copy, so each run is
+# kept for a year; the other templates are the role's own. The Insync folder
+# is not snapshotted: the copy above is its undo. There are no syncoid
+# replicas: the share's replica lived on bezapool because the share was on
+# the single-disk sharepool, and it is on bezapool now, with restic as its
+# other copy.
+sanoid_templates:
+  gdrive_monthly:
+    hourly: 0
+    daily: 0
+    weekly: 0
+    monthly: 12
+  forge_ops_backup:
+    hourly: 0
+    daily: 7
+    weekly: 4
+    monthly: 6
+  forge_erp_backup:
+    hourly: 0
+    daily: 14
+    weekly: 8
+    monthly: 12
+    yearly: 3
+  vault:
+    hourly: 24
+    daily: 14
+    weekly: 8
+    monthly: 12
+  share:
+    hourly: 0
+    daily: 14
+    weekly: 8
+    monthly: 6
+sanoid_datasets:
+  - dataset: backuppool/gdrive
+    template: gdrive_monthly
+    recursive: "no"
+  - dataset: backuppool/forge-ops-backup
+    template: forge_ops_backup
+    recursive: "no"
+  - dataset: backuppool/forge-erp-backup
+    template: forge_erp_backup
+    recursive: "no"
+  - dataset: bezapool/files
+    template: share
+    recursive: "no"
+  # The vault's copy and the laptop's one-way Projects copy come over with
+  # bezapool and keep their snapshots until #1974 settles where they live.
+  - dataset: bezapool/vault
+    template: vault
+    recursive: "no"
+  - dataset: bezapool/projects
+    template: share
+    recursive: "no"
+sanoid_syncoid_replications: []
+
+# The off-site copy to GCS (ADR 0016). The same repository and bucket as
+# the hypervisor's job, so ERPNext's and forge-ops' history carries on.
+gcs_project_id: "{{ vault_gcs_project_id }}"
+gcs_bucket: "{{ vault_gcs_bucket }}"
+# restic groups snapshots by host and paths. This set of paths is not the
+# hypervisor's, so a new group starts whatever this is called; the
+# machine's own name is the honest one. The forge-hypervisor group stops
+# growing and keeps its last kept snapshots until they are forgotten by hand.
+restic_hostname: forge-station
+restic_backup_sources:
+  - /backuppool/forge-ops-backup
+  - /backuppool/forge-erp-backup
+  - /bezapool/files
+  # The vault's bezapool copy, as on the hypervisor, until #1974 moves the
+  # vault into this machine's home.
+  - /bezapool/vault
+  # ADR 0016's one list (~/Projects, ~/Vaults, ~/Life and the rest) joins
+  # here with #1974, which creates those folders by Syncthing. Not before:
+  # restic exits non-zero on a source that does not exist, and the job
+  # reports that as a failed backup. ADR 0016 also asks for it to be read
+  # from a snapshot, which waits on the home filesystem's choice.
+restic_backup_excludes:
+  - /bezapool/files/GoogleDrive
