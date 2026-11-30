@@ -42,8 +42,14 @@ fi
 # 2. Prune by policy
 # ------------------------------------------------------------
 echo "==> restic forget --keep-daily {{ restic_keep_daily }} --keep-weekly {{ restic_keep_weekly }} --keep-monthly {{ restic_keep_monthly }} --keep-yearly {{ restic_keep_yearly }}"
+# The repository is one history, whichever machine wrote it and whatever
+# folders it held. restic's default groups by host and paths, so every
+# change to restic_backup_sources, and a rename of the host, left the old
+# group out of retention for good: 8 such groups held 69 snapshots by
+# 2026-11-30. --group-by '' applies the policy to all of them together,
+# and no --host filter, so the old name's snapshots age out with the rest.
 if ! restic forget \
-    --host "{{ restic_hostname }}" \
+    --group-by '' \
     --tag forge-ops-backup \
     --keep-daily {{ restic_keep_daily }} \
     --keep-weekly {{ restic_keep_weekly }} \
@@ -55,6 +61,6 @@ if ! restic forget \
 fi
 
 echo "==> restic snapshots (post-backup state)"
-restic snapshots --host "{{ restic_hostname }}" --tag forge-ops-backup --compact
+restic snapshots --tag forge-ops-backup --compact
 
 echo "Backup completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)."

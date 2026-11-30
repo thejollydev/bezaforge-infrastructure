@@ -235,10 +235,8 @@ sanoid_syncoid_replications: []
 # the hypervisor's job, so ERPNext's and forge-ops' history carries on.
 gcs_project_id: "{{ vault_gcs_project_id }}"
 gcs_bucket: "{{ vault_gcs_bucket }}"
-# restic groups snapshots by host and paths. This set of paths is not the
-# hypervisor's, so a new group starts whatever this is called; the
-# machine's own name is the honest one. The forge-hypervisor group stops
-# growing and keeps its last kept snapshots until they are forgotten by hand.
+# The machine's own name. Retention treats the repository as one history
+# (roles/restic-gcs), so forge-hypervisor's snapshots age out with the rest.
 restic_hostname: forge-station
 restic_backup_sources:
   - /backuppool/forge-ops-backup
