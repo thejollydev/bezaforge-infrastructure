@@ -18,7 +18,7 @@ set -uo pipefail
 rc=0
 {% for repl in sanoid_syncoid_replications %}
 echo "==> syncoid {{ repl.src }} -> {{ repl.dest }} ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
-if ! /usr/sbin/syncoid \
+if ! {{ sanoid_bin_dir }}/syncoid \
     --no-sync-snap \
     --delete-target-snapshots \
     "{{ repl.src }}" "{{ repl.dest }}"; then

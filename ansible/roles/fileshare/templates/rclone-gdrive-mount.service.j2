@@ -27,7 +27,7 @@ ExecStart=/usr/bin/rclone mount {{ fileshare_drive_remote }}: {{ fileshare_drive
   --drive-export-formats {{ fileshare_drive_export_formats }} \
   {{ fileshare_mount_flags | replace('\n', ' ') }} \
   --log-level INFO
-ExecStop=/bin/fusermount -uz {{ fileshare_drive_mountpoint }}
+ExecStop={{ fileshare_fusermount }} -uz {{ fileshare_drive_mountpoint }}
 Restart=always
 RestartSec=10
 

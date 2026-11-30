@@ -14,3 +14,34 @@
     sysctl_file: /etc/sysctl.d/60-nfs-server.conf
     sysctl_set: true
     reload: true
+
+- name: Install the NFS server (Arch)
+  community.general.pacman:
+    name: "{{ nfs_server_arch_packages }}"
+    state: present
+  when:
+    - nfs_server_manage | bool
+    - ansible_facts['os_family'] == 'Archlinux'
+
+- name: Deploy the managed exports
+  ansible.builtin.template:
+    src: exports.j2
+    dest: "{{ nfs_server_exports_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: re-export nfs
+  when:
+    - nfs_server_manage | bool
+    - nfs_server_exports | length > 0
+
+# Skipped in check mode, where the package install is only simulated.
+- name: Enable + start the NFS server (Arch)
+  ansible.builtin.systemd:
+    name: "{{ nfs_server_service }}"
+    enabled: true
+    state: started
+  when:
+    - nfs_server_manage | bool
+    - ansible_facts['os_family'] == 'Archlinux'
+    - not ansible_check_mode

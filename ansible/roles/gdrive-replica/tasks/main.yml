@@ -7,6 +7,15 @@
 - name: Install pinned upstream rclone .deb {{ gdrive_replica_rclone_version }}
   ansible.builtin.apt:
     deb: "https://downloads.rclone.org/v{{ gdrive_replica_rclone_version }}/rclone-v{{ gdrive_replica_rclone_version }}-linux-amd64.deb"
+  when: ansible_facts['os_family'] == 'Debian'
+
+# Arch's rclone tracks upstream releases, so the pin above is Debian's
+# only. flock, logger and curl, which the script uses, are in Arch's base.
+- name: Install rclone (Arch)
+  community.general.pacman:
+    name: rclone
+    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Ensure the replica service group exists
   # Pinned with the user (#965): left implicit, a fresh host's group would
@@ -87,9 +96,13 @@
 # (journalctl -fu gdrive-replica.service): it re-lists the whole
 # Drive and replaces Insync's .gdsheet link stubs with real
 # exported files, which can take a while.
+#
+# On Arch a first check run only simulates the unit files, so systemd
+# cannot see the timer yet. Debian's check runs are unchanged.
 - name: Enable and start the nightly timer
   ansible.builtin.systemd:
     name: gdrive-replica.timer
     enabled: true
     state: started
     daemon_reload: true
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')

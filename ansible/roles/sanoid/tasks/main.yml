@@ -17,6 +17,23 @@
     name: sanoid
     state: present
     update_cache: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install sanoid's dependencies from the official repositories (Arch)
+  community.general.pacman:
+    name: "{{ sanoid_arch_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
+
+# makepkg refuses to run as root, so the build runs as the connecting user,
+# as roles/apps-aur does; paru calls pacman through sudo to install it.
+- name: Install sanoid from the AUR (Arch)
+  become: false
+  kewlfft.aur.aur:
+    name: "{{ sanoid_aur_packages }}"
+    state: present
+    use: "{{ sanoid_aur_helper }}"
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Ensure /etc/sanoid exists
   ansible.builtin.file:
@@ -93,16 +110,30 @@
     state: started
   when: not ansible_check_mode
 
+# On Arch a first check run only simulates the AUR install, so the unit
+# does not exist yet. Debian's check runs are unchanged.
 - name: Ensure sanoid.timer is enabled and running
   ansible.builtin.systemd:
     name: sanoid.timer
     enabled: true
     state: started
+  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
 # ------------------------------------------------------------
 # Scrub liveness metric (#956) — see defaults for why this exists
 # and why the cadence itself stays with Debian's stock cron.
 # ------------------------------------------------------------
+
+# Debian's prometheus-node-exporter package creates the textfile
+# directory. On Arch nothing may have yet when this role runs.
+- name: Ensure the node exporter textfile directory exists (Arch)
+  ansible.builtin.file:
+    path: "{{ sanoid_scrub_metric_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Deploy the zpool scrub metric script
   ansible.builtin.template:

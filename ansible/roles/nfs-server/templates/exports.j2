@@ -1,0 +1,6 @@
+# {{ ansible_managed }}
+# NFS exports managed by roles/nfs-server (nfs_server_exports). Exports
+# kept by hand go in /etc/exports, never here.
+{% for export in nfs_server_exports %}
+{{ export.path }} {{ export.clients | join(' ') }}
+{% endfor %}

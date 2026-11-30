@@ -1,0 +1,14 @@
+---
+- name: reload systemd (zfs)
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: refresh pacman databases (zfs)
+  community.general.pacman:
+    update_cache: true
+
+# -N imports a pool without mounting it; this mounts every dataset of the
+# pools just imported, as zfs-mount.service does at boot.
+- name: mount zfs datasets
+  ansible.builtin.command: zfs mount -a
+  changed_when: true
