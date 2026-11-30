@@ -107,8 +107,8 @@ gcs_project_id: ""
 gcs_bucket: ""
 restic_repository: "gs:{{ gcs_bucket }}:/"
 
-# Hostname tag — embedded in each snapshot's metadata. `restic forget`
-# prunes by it, so a host that takes over this job decides whether to keep
-# the old name, and with it the existing snapshot history's retention, or
-# start a new series under its own.
+# Hostname — embedded in each snapshot's metadata, and nothing more.
+# Retention ignores it (`forget --group-by ''`), so a host that takes over
+# this job uses its own name and the snapshots under the old one age out
+# with the rest of the history.
 restic_hostname: "forge-hypervisor"
