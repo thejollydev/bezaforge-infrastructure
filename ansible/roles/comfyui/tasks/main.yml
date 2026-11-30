@@ -7,6 +7,11 @@
 # under its own user. Runs after roles/rocm (GPU groups) and
 # roles/ollama (the other tenant of the card).
 #
+# Runs on Ubuntu (forge-ai) and on Arch (forge-station). Only the
+# prerequisite packages and the UFW rule differ: uv, the interpreter, the
+# PyTorch ROCm wheels and the service are the same on both, and the wheels
+# carry their own ROCm runtime, so this role needs no /opt/rocm.
+#
 # Idempotency:
 #   - uv installs only when the binary is not at the pinned version
 #   - git checkouts only move when the pinned version changes
@@ -31,6 +36,15 @@
     state: present
     update_cache: true
     cache_valid_time: 3600
+  when: ansible_facts['os_family'] == 'Debian'
+
+# Arch (forge-station): the same three tools. Python itself comes from uv
+# below, so the system's own interpreter (3.14 on Arch) does not matter.
+- name: Install ComfyUI prerequisites (Arch)
+  community.general.pacman:
+    name: "{{ comfyui_arch_packages }}"
+    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Create the comfyui service user
   ansible.builtin.user:
@@ -230,7 +244,9 @@
     proto: tcp
     comment: "comfyui (managed by ansible/roles/comfyui)"
   loop: "{{ comfyui_ufw_allow_from }}"
-  when: comfyui_ufw_allow_from | length > 0
+  when:
+    - comfyui_manage_ufw | bool
+    - comfyui_ufw_allow_from | length > 0
 
 # Validation, not configuration: ComfyUI falls back to the CPU silently when
 # torch cannot reach the GPU, and every job then takes minutes. Fail the run

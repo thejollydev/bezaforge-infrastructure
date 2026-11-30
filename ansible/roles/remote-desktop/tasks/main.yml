@@ -1,0 +1,100 @@
+---
+# ============================================================
+# remote-desktop role — KRdp, with autologin and a lock screen, on Arch
+#
+# Line- and key-managed files and an enabled user unit, so a second run
+# changes nothing. Only the [Autologin] section of the display manager's file
+# and the listed KRdp keys are touched; the rest of both files stays.
+# ============================================================
+
+- name: Install KRdp
+  community.general.pacman:
+    name: "{{ remote_desktop_packages }}"
+    state: present
+
+# ------------------------------------------------------------
+# Autologin and lock
+# ------------------------------------------------------------
+
+- name: Set the Plasma Login Manager autologin user
+  community.general.ini_file:
+    path: "{{ remote_desktop_dm_config }}"
+    section: Autologin
+    option: User
+    value: "{{ remote_desktop_autologin_user }}"
+    owner: root
+    group: root
+    mode: "0644"
+    no_extra_spaces: true
+  when: remote_desktop_autologin | bool
+
+- name: Set the Plasma Login Manager autologin session
+  community.general.ini_file:
+    path: "{{ remote_desktop_dm_config }}"
+    section: Autologin
+    option: Session
+    value: "{{ remote_desktop_autologin_session }}"
+    owner: root
+    group: root
+    mode: "0644"
+    no_extra_spaces: true
+  when: remote_desktop_autologin | bool
+
+- name: Create the autostart directory
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.config/autostart"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  when: remote_desktop_lock_on_login | bool
+
+- name: Lock the session after an autologin
+  ansible.builtin.copy:
+    dest: "{{ workstation_home }}/.config/autostart/lock-session.desktop"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+    content: |
+      [Desktop Entry]
+      Type=Application
+      Name=Lock the session after autologin
+      Comment=Managed by the remote-desktop role
+      Exec=loginctl lock-session
+      X-KDE-autostart-phase=2
+  when: remote_desktop_lock_on_login | bool
+
+# ------------------------------------------------------------
+# KRdp
+# ------------------------------------------------------------
+
+- name: Create the KDE configuration directory
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.config"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+
+- name: Configure the KRdp server
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/krdpserverrc"
+    section: General
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+    no_extra_spaces: true
+  loop: "{{ remote_desktop_krdp_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+# Enabled, not started: it needs the Plasma session, which the autologin
+# above provides at the next boot.
+- name: Enable the KRdp user service
+  become: false
+  ansible.builtin.systemd:
+    name: "{{ remote_desktop_krdp_unit }}"
+    enabled: true
+    scope: user

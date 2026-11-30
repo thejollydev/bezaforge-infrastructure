@@ -1,0 +1,5 @@
+---
+# CPU microcode package: intel-ucode for an Intel CPU, amd-ucode for an AMD
+# one. The default is the laptop's; a machine with another CPU sets it in
+# its host_vars.
+base_microcode_package: intel-ucode

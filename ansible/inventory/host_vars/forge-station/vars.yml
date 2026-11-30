@@ -1,0 +1,122 @@
+---
+# forge-station: today's tower (forge-hypervisor) reinstalled as bare-metal
+# Arch Linux. A second workstation that replicates the laptop (same desktop,
+# development tools and dotfiles), plus gaming and local AI on the RX 7900 XT.
+# Plan: Tower becomes the gaming, AI and storage machine, steps 8 and 10.
+# ADR 0017 says which groups it is in (inventory/hosts.yml).
+#
+# Written before the machine exists (#1975, #1970). Everything marked
+# "decide" or "unknown" below is a value to confirm at the cut-over (#1969).
+# Its ZFS storage is configured by the storage work (#1967), not here.
+
+# Connection
+# It is managed over SSH, so there is no `ansible_connection: local` as on
+# the laptop. `ansible_host` is not set: the address is decided at the
+# cut-over (#1969). Set it there, beside ansible_user.
+ansible_user: "{{ workstation_user }}"
+
+# Machine identity. The name is the infrastructure's own, like forge-ops, so
+# it is not private and needs no vault entry.
+hostname: forge-station
+timezone: America/Detroit
+locale: en_US.UTF-8
+console_font: ter-v24n               # as on the laptop; the screen is a large one
+console_font_package: terminus-font  # the package that ships it
+
+# Private values come from vault.yml beside this file, which is encrypted
+# with ansible-vault and is not in the tree yet. The names it must define
+# are listed in the report of #1975; the laptop's vault.yml.example shows
+# the shape. --syntax-check and --list-tasks do not need the vault.
+workstation_user: "{{ vault_workstation_user }}"
+workstation_home: "/home/{{ workstation_user }}"
+
+# DNS on the home network (roles/networking). Same keys as the laptop, with
+# this machine's own values: its wired connection profile is not the
+# laptop's Wi-Fi and VPN ones.
+networking_dns_servers: "{{ vault_networking_dns_servers }}"
+networking_dns_search: "{{ vault_networking_dns_search }}"
+networking_dns_connections: "{{ vault_networking_dns_connections }}"
+
+# Kernels. ZFS goes on an LTS kernel to keep up with Arch (the plan's
+# "What is accepted"), so this is the LTS pair and nothing newer. The
+# storage work may add a second kernel if it wants a fallback.
+kernels:
+  - linux-lts
+  - linux-lts-headers
+
+# CPU microcode. The tower has a Ryzen 7 5800X, not the laptop's Intel
+# (architecture page); roles/base installs intel-ucode unless told otherwise.
+base_microcode_package: amd-ucode
+
+# Feature flags. Every one the laptop's roles read must be here, because an
+# undefined flag is a hard failure at the `when:` that tests it.
+ai_tools: true
+writing_check: true
+gpu_nvidia: false      # AMD card; the nvidia group is not this machine's
+hyprland: false        # KDE only, as the plan says "the same desktop"
+# Bluetooth and Wi-Fi: unknown. The board is the X570 TOMAHAWK WIFI, which
+# has both, and #1970 mentions the DualSense pairing the hypervisor had, so
+# Bluetooth is likely. Left false until someone has looked at the running
+# machine. Note that the `bluetooth` role is in the laptop_hardware group
+# (ADR 0017's map), which this machine is not in: turning the flag on here
+# would enable a bluetooth service nothing installed. Move the role to a
+# group first.
+bluetooth: false
+wifi: false            # unknown, see above; false skips the regulatory-domain tasks
+displaylink: false     # laptop dock
+ios_tools: false       # the laptop's iPhone tooling, in laptop_hardware
+printing: true         # a replica of the laptop's desktop; CUPS finds the printer
+insync: true           # on both machines (plan step 10)
+syncthing: true        # ADR 0015
+winboat: false         # laptop only until chosen otherwise (ADR 0017)
+node_exporter: true    # textfile collector only, as on the laptop; decide
+plymouth: false        # in laptop_hardware, which this machine is not in
+# Whether the root is btrfs with snapper, as on the laptop, or something
+# else, is an open choice (ADR 0016). False does nothing; true makes
+# the base role create a snapper configuration for /, which fails on any
+# other filesystem. Decide at the install.
+btrfs: false
+
+# Bootloader. GRUB as on the laptop, a guess: the installer is not chosen.
+# The roles configure GRUB and never run grub-install (see POST-INSTALL.md).
+# No other operating system is installed here.
+bootloader: grub
+grub_default_kernel: linux-lts   # top entry in the menu
+grub_cmdline_default: "zswap.enabled=0"
+grub_os_prober: false
+
+# Dotfiles stow packages: the laptop's list. Packages that differ per machine
+# are added here as they appear (ADR 0017, point 6).
+dotfiles_packages:
+  - zsh
+  - git
+  - starship
+  - kitty
+  - zellij
+  - nvim
+  - claude
+  - systemd
+  - bin
+  - writing-check
+# Stowed with --no-folding, as on the laptop: only the files in the package
+# are linked, never a directory.
+dotfiles_packages_no_folding:
+  - gemini
+
+# ------------------------------------------------------------
+# Local AI (roles/ollama, roles/comfyui)
+# ------------------------------------------------------------
+# Ollama comes from the Arch repositories (the ROCm build), not the release
+# bundles. How long an idle model stays in VRAM: the role's 24h default
+# is for a server with nothing else on the card. This machine plays games
+# on the same card, so a model leaves it five minutes after its last
+# request (upstream's default). Decide; set 0 to unload at once.
+ollama_keep_alive: 5m
+# The models to keep are not chosen yet; Open WebUI on forge-ops will ask for
+# what it needs (#1970). The API listens on every interface, as it must for
+# that, and nothing on this machine filters it (see roles/gaming).
+ollama_models: []
+# ComfyUI has no authentication and runs custom nodes, and this machine has
+# no host firewall, so it listens on this machine only. To use it from the
+# laptop, tunnel it over SSH, or set 0.0.0.0 once a firewall rule limits it.
+comfyui_listen: 127.0.0.1

@@ -321,6 +321,18 @@
     - role: gpu-nvidia
       tags: gpu-nvidia
 
+# Before the roles that use the card: Steam's 32-bit Vulkan libraries and
+# Ollama's ROCm build both expect this stack to be installed already.
+- name: Workstations, AMD GPU
+  hosts: amd_gpu
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: gpu-amd
+      tags: gpu-amd
+
 - name: Workstations, laptop hardware
   hosts: laptop_hardware
   become: true
@@ -383,6 +395,45 @@
       when: syncthing | bool
     - role: dotfiles
       tags: dotfiles
+
+# KRdp, with autologin and a lock screen. After the desktop play, which
+# installs Plasma and the login manager it configures.
+- name: Workstations, remote desktop
+  hosts: remote_desktop
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: remote-desktop
+      tags: remote-desktop
+
+# Local AI on the AMD card (forge-station): Ollama and ComfyUI, after gpu-amd.
+- name: Workstations, inference
+  hosts: inference
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: ollama
+      tags: ollama
+    # After ollama: the two share the card, and Ollama's keep-alive is what
+    # gives the VRAM back between requests.
+    - role: comfyui
+      tags: comfyui
+
+# Games and game streaming (forge-station), after gpu-amd for the 32-bit
+# Vulkan drivers Steam needs and after the desktop for its user session.
+- name: Workstations, gaming
+  hosts: gaming
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: gaming
+      tags: gaming
 
 # WinBoat (Microsoft 365 in a Windows container): its own group, so only the
 # machines that should run it are in it.

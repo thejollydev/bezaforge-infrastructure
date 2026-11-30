@@ -1,0 +1,82 @@
+---
+# ============================================================
+# gaming role defaults
+#
+# Steam, Proton, gamemode and Sunshine game streaming on an Arch workstation
+# (ADR 0017: `gaming` group; plan step 8, #1970). Runs after gpu-amd, which
+# installs the Vulkan drivers Steam needs (a different driver in the same
+# `vulkan-driver` slot would make pacman ask which one to use).
+#
+# Package names were checked against the Arch sync databases on 2026-11-29:
+# steam (multilib), gamemode and lib32-gamemode, gamescope, mangohud and
+# lib32-mangohud, protontricks. Sunshine is not in the official repositories;
+# the AUR has `sunshine` (built from source, maintained by LizardByte) and
+# `sunshine-bin`.
+# ============================================================
+
+# Steam is in multilib, which roles/base enables. It pulls in steam-devices,
+# the udev rules for controllers (DualSense included). Steam downloads and
+# runs Proton itself (Steam Play), so no Proton package is needed here.
+gaming_packages:
+  - steam
+  - gamemode
+  - lib32-gamemode
+  - gamescope
+  - mangohud
+  - lib32-mangohud
+  - protontricks
+
+# Community Proton builds (Proton-GE) and other AUR extras go here. Empty:
+# Elden Ring with EAC runs under Valve's Proton on the laptop already.
+gaming_aur_packages: []
+
+# The `gamemode` group (made by the package) lets a user's games raise their
+# own priority through gamemoded without a password prompt.
+gaming_gamemode_group: gamemode
+gaming_users:
+  - "{{ workstation_user }}"
+
+# ------------------------------------------------------------
+# Sunshine: game streaming to the TV (Moonlight is the client)
+# ------------------------------------------------------------
+# Built from the AUR through paru, so it follows the paru review settings of
+# roles/base. `sunshine` compiles from source and takes a while; set
+# gaming_sunshine_package to `sunshine-bin` for the prebuilt one.
+# The package sets the capture capability on the binary and installs the
+# udev rules for virtual input (/dev/uinput, /dev/uhid) itself.
+gaming_sunshine: true
+gaming_sunshine_package: sunshine
+
+# Sunshine runs as the user's systemd user service. It is enabled, and
+# starts at the next login: a user service needs the user's session, which
+# the first run may not have yet (roles/remote-desktop sets up the
+# autologin that gives it one).
+gaming_sunshine_service: sunshine
+
+# ~/.config/sunshine/sunshine.conf is plain `key = value`. Only the keys
+# listed here are managed, so what is changed in Sunshine's web UI stays.
+# `encoder = vaapi` is the AMD path (Mesa's VA-API, through gpu-amd). The
+# keys are from LizardByte's configuration documentation; check them against
+# the first stream, which has not been made yet. The web UI (HTTPS on the
+# base port plus 1) is where the admin password is set and the Moonlight
+# client is paired with its PIN; neither is automated.
+gaming_sunshine_config:
+  encoder: vaapi
+
+# ------------------------------------------------------------
+# Firewall: notes only, nothing is changed here
+# ------------------------------------------------------------
+# forge-station runs no host firewall (the laptop does not either), and
+# this role neither installs one nor opens ports. The plan's intent
+# (#1975) is to open the streaming and remote-desktop ports on the LAN
+# and WireGuard only, once a firewall is chosen. What would need opening:
+#   Sunshine (default base port 47989, from LizardByte's documentation):
+#     TCP 47984, 47989, 47990 (web UI), 48010; UDP 47998, 47999, 48000,
+#     48002, 48010
+#   KRdp (roles/remote-desktop): TCP 3389
+#   Ollama (roles/ollama): TCP 11434, which listens on every interface so
+#     Open WebUI on forge-ops can reach it
+# Until then, these ports answer to anything that can reach the machine, and
+# the home network's VLAN rules are the only gate. Sunshine asks for a PIN
+# when a client pairs and for an admin password in its web UI; Ollama asks
+# for nothing.

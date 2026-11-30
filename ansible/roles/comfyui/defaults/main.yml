@@ -73,6 +73,17 @@ comfyui_custom_nodes:
 # gate, because ComfyUI has no authentication.
 comfyui_listen: 0.0.0.0
 comfyui_port: 8188
+# The packages the role needs on Arch (git for the checkouts, curl for uv,
+# acl for the become-user tasks). The Ubuntu list is in tasks/main.yml.
+comfyui_arch_packages:
+  - git
+  - curl
+  - acl
+# UFW belongs to the Debian hosts. The Arch workstations run no host
+# firewall yet, so there nothing is opened; a machine that must be reached
+# from elsewhere sets comfyui_listen in host_vars and filters it by other
+# means (see roles/gaming).
+comfyui_manage_ufw: "{{ ansible_facts['os_family'] == 'Debian' }}"
 comfyui_ufw_allow_from:
   - 10.10.40.99  # the workstation over WiFi, where imagegen runs (matches roles/ollama)
 
