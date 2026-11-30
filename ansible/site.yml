@@ -276,12 +276,14 @@
       tags: always
 
 # ------------------------------------------------------------
-# Workstations (ADR 0017): machines the admin works at, today the laptop.
+# Workstations (ADR 0017): machines the admin works at, the laptop and
+# forge-station.
 #
 # Roles are grouped by capability, and a machine gets every group it is in
 # (inventory/hosts.yml). The plays run in this order because later roles
-# use what earlier ones installed: the Arch base first, drivers and
-# hardware next, then development tools and the desktop, and
+# use what earlier ones installed: the Arch base first, then storage, which
+# needs its kernel, drivers and hardware next, then development tools and
+# the desktop, and
 # workstation-services last, since it enables units every other role
 # installs. Run one machine with `--limit laptop`.
 #
@@ -310,6 +312,37 @@
       tags: networking
     - role: aur-audit
       tags: aur-audit
+
+# The storage pools and their jobs (#1967). Right after the Arch base, which
+# installs the LTS kernel ZFS is built for, and before the desktop, because
+# Insync's Drive folder is on bezapool. sata-lpm before anything that does
+# I/O against the pools, and zfs before every role that uses them, as in the
+# hypervisor's play.
+- name: Workstations, storage
+  hosts: storage
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: sata-lpm
+      tags: sata-lpm
+    - role: zfs
+      tags: zfs
+    - role: nfs-server
+      tags: nfs-server
+    - role: sanoid
+      tags: sanoid
+    - role: restic-gcs
+      tags: restic-gcs
+    # Creates vaultsync, the user it runs as.
+    - role: gdrive-replica
+      tags: gdrive-replica
+    - role: fileshare
+      tags: fileshare
+    # Last, as in every server play (#671): it stamps the roles that ran.
+    - role: deploy-stamp
+      tags: always
 
 - name: Workstations, NVIDIA GPU
   hosts: nvidia
