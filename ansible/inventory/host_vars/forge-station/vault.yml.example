@@ -27,6 +27,12 @@ vault_networking_dns_connections:
   - name: "Wired connection 1"
     ignore_auto_dns: true
 
+# --- storage (roles/mail-relay) ---
+# The relay account and its app password: the same values as
+# forge-hypervisor's and forge-edge's.
+vault_mail_relay_user: relay@example.com
+vault_mail_relay_password: change-me
+
 # --- storage (roles/restic-gcs) ---
 # The GCS project and bucket, the repository password, and the service
 # account's key, as JSON.

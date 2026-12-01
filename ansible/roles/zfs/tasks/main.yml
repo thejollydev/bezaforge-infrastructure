@@ -218,6 +218,24 @@
 - name: Flush handlers (mount the datasets of pools just imported)
   ansible.builtin.meta: flush_handlers
 
+# --- event mail ------------------------------------------------------
+# A pool fault is mail on the hypervisor today, through its relay (#1620).
+# The same here, once zfs_zed_email is set.
+- name: Mail ZFS events
+  when: zfs_zed_email | length > 0
+  block:
+    - name: Install the mail command ZED sends with
+      community.general.pacman:
+        name: s-nail
+        state: present
+
+    - name: Point ZED's mail at {{ zfs_zed_email }}
+      ansible.builtin.lineinfile:
+        path: /etc/zfs/zed.d/zed.rc
+        regexp: '^#?\s*ZED_EMAIL_ADDR='
+        line: 'ZED_EMAIL_ADDR="{{ zfs_zed_email }}"'
+      notify: restart zed (zfs)
+
 # --- scrubs ----------------------------------------------------------
 - name: Schedule a scrub of each pool
   ansible.builtin.systemd:

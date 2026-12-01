@@ -384,6 +384,10 @@
   roles:
     - role: sata-lpm
       tags: sata-lpm
+    # Before zfs, so the mail ZED sends has somewhere to go. Each host
+    # sends its own mail; the hypervisor did the same.
+    - role: mail-relay
+      tags: mail-relay
     - role: zfs
       tags: zfs
     - role: nfs-server

@@ -19,6 +19,7 @@ ansible_user: "{{ workstation_user }}"
 # Machine identity. The name is the infrastructure's own, like forge-ops, so
 # it is not private and needs no vault entry.
 hostname: forge-station
+domain: bezaforge.dev
 timezone: America/Detroit
 locale: en_US.UTF-8
 console_font: ter-v24n               # as on the laptop; the screen is a large one
@@ -140,6 +141,15 @@ comfyui_listen: 127.0.0.1
 zfs_pools:
   - bezapool
   - backuppool
+
+# Root's mail (roles/mail-relay), which brings ZED's pool mail with it.
+# The relay account is the one forge-hypervisor and forge-edge use. The
+# hypervisor sends its own ZFS mail until the wipe; each host sends its
+# own, and nothing on the network relays through another.
+mail_relay_user: "{{ vault_mail_relay_user }}"
+mail_relay_password: "{{ vault_mail_relay_password }}"
+mail_relay_root_alias: "{{ bezaforge_admin_email }}"
+zfs_zed_email: root
 
 # The same two WD Reds whose links flapped under the kernel's default SATA
 # power policy on the hypervisor (#1101). The pin moves with the disks.

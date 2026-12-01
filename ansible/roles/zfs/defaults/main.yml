@@ -51,6 +51,16 @@ zfs_arc_max_bytes: 8589934592  # 8 GiB
 zfs_scrub_schedule: monthly
 
 # ------------------------------------------------------------
+# Event mail
+# ------------------------------------------------------------
+# Where ZED, the ZFS event daemon, mails a faulted disk, a failed scrub or
+# a degraded pool. Proxmox sets "root" on the hypervisor; the Arch package
+# leaves it unset, which sends nothing. '' leaves zed.rc alone. Set it
+# only on a host that can send mail (roles/mail-relay), since ZED hands
+# the message to `mail`, which s-nail installs.
+zfs_zed_email: ""
+
+# ------------------------------------------------------------
 # Packages (Arch)
 # ------------------------------------------------------------
 # The kernel ZFS is built for. An LTS kernel moves slowly enough that

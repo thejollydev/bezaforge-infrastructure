@@ -12,3 +12,11 @@
 - name: mount zfs datasets
   ansible.builtin.command: zfs mount -a
   changed_when: true
+
+# Only once ZED is running: before the module loads it is not, and the
+# boot starts it with the new settings.
+- name: restart zed (zfs)
+  ansible.builtin.systemd:
+    name: zfs-zed.service
+    state: restarted
+  when: zfs_module_available.rc == 0
