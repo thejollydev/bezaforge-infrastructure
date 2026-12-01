@@ -76,11 +76,12 @@ syncthing: false
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true    # textfile collector only, as on the laptop; decide
 plymouth: false        # in laptop_hardware, which this machine is not in
-# Whether the root is btrfs with snapper, as on the laptop, or something
-# else, is an open choice (ADR 0016). False does nothing; true makes
-# the base role create a snapper configuration for /, which fails on any
-# other filesystem. Decide at the install.
-btrfs: false
+# btrfs with snapper for the NVMe, root and home, as on the laptop (Joseph,
+# 2026-12-01; the point ADR 0016 left open). ZFS is for the pools only. The
+# base role creates snapper's root config, and a home config when /home is
+# its own subvolume, so install with separate @ and @home subvolumes and
+# /boot inside @, as on the laptop (POST-INSTALL.md).
+btrfs: true
 
 # Bootloader. GRUB as on the laptop, a guess: the installer is not chosen.
 # The roles configure GRUB and never run grub-install (see POST-INSTALL.md).

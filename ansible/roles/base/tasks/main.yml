@@ -368,6 +368,25 @@
     creates: /etc/snapper/configs/root
   when: btrfs | bool
 
+# /home too, when it is a subvolume of its own: snapshots are the undo for
+# the home folders (ADR 0016), and a root snapshot does not include a
+# separate subvolume. The laptop's was made by hand before this task
+# existed; `creates` leaves it alone.
+- name: Check whether /home is a btrfs subvolume of its own
+  ansible.builtin.command:
+    cmd: btrfs subvolume show /home
+  register: base_home_subvolume
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: btrfs | bool
+
+- name: Create the snapper configuration for /home
+  ansible.builtin.command:
+    cmd: snapper -c home create-config /home
+    creates: /etc/snapper/configs/home
+  when: btrfs | bool and base_home_subvolume.rc == 0
+
 # ------------------------------------------------------------
 # zram swap
 # ------------------------------------------------------------
