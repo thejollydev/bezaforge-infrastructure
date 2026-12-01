@@ -67,12 +67,12 @@ resource "proxmox_virtual_environment_container" "forge_files" {
     hostname = "forge-files"
 
     # The same two internal-aware resolvers every guest uses
-    # (roles/dns-client's defaults): AdGuard on forge-ops, then the
-    # hypervisor's dnsmasq backstop. Proxmox writes these into the
+    # (roles/dns-client's defaults): AdGuard on forge-ops, then the dnsmasq
+    # backstop on forge-edge (#1966). Proxmox writes these into the
     # container's resolv.conf, which is why this host runs no dns-client.
     dns {
       domain  = "bezaforge.dev"
-      servers = ["10.10.20.20", "10.10.10.10"]
+      servers = ["10.10.20.20", "10.10.10.30"]
     }
 
     ip_config {

@@ -8,7 +8,7 @@ Ad-hoc automation scripts for BezaForge infrastructure management.
 
 | Script | What it is | Deployed by |
 |---|---|---|
-| `dns-parity-check.sh` | Asserts AdGuard and dnsmasq answer internal names identically (#638/#649) | `roles/dnsmasq` copies it verbatim to forge-hypervisor |
+| `dns-parity-check.sh` | Asserts AdGuard and dnsmasq answer internal names identically (#638/#649) | `roles/dnsmasq` copies it verbatim to forge-edge |
 | `deploy-drift-check.py` | Reports roles merged to `main` but never deployed (#671) | `roles/monitoring` copies it verbatim to forge-ops |
 | `check-alert-rules.py` | Validates the Grafana alert provisioning file — it is excluded from both linters, so this is its only check (#671) | not deployed — runs in CI and by hand |
 | `grafana-export-dashboards.sh` | Captures every live Grafana dashboard into the repo; remaps the reserved `General` folder that broke provisioning for 3 months (#659) | not deployed — run by hand before touching dashboards |

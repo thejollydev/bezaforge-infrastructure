@@ -18,8 +18,9 @@
 # ------------------------------------------------------------
 # Both entries KNOW the internal zone. That is the whole design:
 #   10.10.20.20 — AdGuard on forge-ops. Primary. Ad-blocking + DoH upstream.
-#   10.10.10.10 — dnsmasq on forge-hypervisor (roles/dnsmasq). Secondary,
-#                 serves the same bezaforge.dev wildcard.
+#   10.10.10.30 — dnsmasq on forge-edge (roles/dnsmasq). Secondary,
+#                 serves the same bezaforge.dev wildcard. It was on
+#                 forge-hypervisor (10.10.10.10) until #1966 moved it.
 #
 # ⚠️ NEVER add a public resolver to this list. Two servers in one scope
 # means the public one can be asked for *.bezaforge.dev, and NXDOMAIN is a
@@ -30,7 +31,7 @@
 # internal-aware.
 dns_client_servers:
   - 10.10.20.20
-  - 10.10.10.10
+  - 10.10.10.30
 
 dns_client_search_domains:
   - bezaforge.dev
@@ -46,8 +47,9 @@ dns_client_search_domains:
 #              the link, so nameservers go in a netplan drop-in and end up
 #              LINK-scoped. This role then leaves DNS= out of resolved.conf
 #              entirely, so the host has exactly ONE scope.
-#   resolved — Debian bare metal (forge-ops). No netplan; systemd-resolved's
-#              global config is the native place, so DNS= goes there.
+#   resolved — Debian bare metal (forge-ops, forge-edge). No netplan;
+#              systemd-resolved's global config is the native place, so
+#              DNS= goes there.
 #
 # Either way the invariant is the same and it is the point of the ticket:
 # ONE scope per host, holding BOTH internal-aware servers. Mixed scopes

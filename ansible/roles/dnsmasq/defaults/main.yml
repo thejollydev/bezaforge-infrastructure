@@ -6,13 +6,13 @@
 # This role binds :53 on a host; it must never fire somewhere it wasn't
 # deliberately enabled, even if someone later adds the role to another play.
 #
-# Currently enabled on forge-hypervisor only (host_vars/forge-hypervisor).
+# Currently enabled on forge-edge only (host_vars/forge-edge).
 #
-# WHY THE HYPERVISOR: it is the only host that is not downstream of the
-# thing being protected. AdGuard is a container on forge-ops, so any
-# secondary living on forge-ops dies with it. forge-hypervisor also
-# already refuses to depend on AdGuard for its own resolution (see
-# the /etc/hosts pins this role manages), so it is the natural home.
+# WHY FORGE-EDGE: it is not downstream of the thing being protected.
+# AdGuard is a container on forge-ops, so any secondary living on forge-ops
+# dies with it. forge-edge is its own small machine, a guest of nothing, so
+# it stays up when forge-ops or any other host goes down. It took this over
+# from forge-hypervisor (#1966), which becomes a gaming workstation.
 
 dnsmasq_manage: false
 
@@ -92,8 +92,9 @@ dnsmasq_internal_target: "{{ bezaforge_dns_default_target }}"
 # been caught by `dnsmasq --test`, because both were valid dnsmasq syntax:
 #   1. `{#- ... -#}` — the leading dash strips the newline BEFORE the tag,
 #      which glued the first host-record onto the end of the preceding
-#      comment line. The record was commented out; forge-hypervisor would
-#      have fallen through to the wildcard and answered 10.10.20.20.
+#      comment line. The record was commented out; that host (then
+#      forge-hypervisor) would have fallen through to the wildcard and
+#      answered 10.10.20.20.
 #   2. Plain braces, but the comment TEXT quoted Jinja comment syntax —
 #      and Jinja comments do not nest, so the inner closing brace ended the
 #      comment early and dumped the rest into the rendered file.
@@ -132,17 +133,18 @@ dnsmasq_upstreams:
 # ------------------------------------------------------------
 # Addresses, NOT interface names. `interface=` plus a VLAN-aware bridge
 # is ambiguous about which addresses actually get bound; listen-address
-# is explicit. 127.0.0.1 is required for the host's OWN resolution
-# (its resolv.conf points here), 10.10.10.10 serves the fleet.
+# is explicit. 127.0.0.1 answers the host's own local queries; the host's
+# management address (10.10.10.30 on forge-edge) serves the fleet, and is
+# the address roles/dns-client lists second everywhere.
 #
-# ⚠️ This binding is the ONLY thing scoping exposure. forge-hypervisor
-# has no host firewall: ufw is not installed, /etc/pve/firewall/*.fw do
-# not exist, and iptables INPUT is policy ACCEPT with an empty chain
-# (verified 2026-08-08). Containment is this list plus gateway ACL rule 4
-# (Deny The Bunker -> Management), nothing else.
+# ⚠️ This binding and the gateway's ACLs are what scope exposure. UFW on
+# forge-edge (roles/common) opens port 53 to every source, as it does for
+# AdGuard on forge-ops, so it does not narrow this. The gateway denies The
+# Bunker -> Management except the rule "Bunker to secondary DNS", which
+# must name this host's address (docs/services.md).
 dnsmasq_listen_addresses:
   - 127.0.0.1
-  - 10.10.10.10
+  - "{{ management_ip }}"
 
 dnsmasq_cache_size: 1000
 
@@ -158,8 +160,8 @@ dnsmasq_conf_file: /etc/dnsmasq.d/bezaforge.conf
 # is the part that makes a DIVERGENCE REPORT ITSELF rather than wait to be
 # discovered during an outage.
 #
-# WHY ON THE HYPERVISOR: same reasoning as the resolver itself. The check
-# must survive the failure it watches for, and it needs no AdGuard
+# WHY ON THE RESOLVER'S HOST: same reasoning as the resolver itself. The
+# check must survive the failure it watches for, and it needs no AdGuard
 # credential — it compares ANSWERS, from outside both config systems.
 #
 # ⚠️ WHAT THIS DOES AND DOES NOT CATCH — state it plainly, because a check
@@ -172,7 +174,7 @@ dnsmasq_conf_file: /etc/dnsmasq.d/bezaforge.conf
 #             which set-compares AdGuard's whole live table against
 #             bezaforge_dns_rewrites and prints "unmanaged extras" — but
 #             only when Ansible runs. Closing it here would mean putting an
-#             AdGuard credential on the hypervisor, coupling the watchdog to
+#             AdGuard credential on this host, coupling the watchdog to
 #             the auth of the thing it watches. Not worth it.
 dnsmasq_parity_monitor: true
 

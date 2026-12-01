@@ -49,7 +49,7 @@
 | OS | Debian 13 Trixie |
 | Role | Docker host — all production services |
 
-## Spare node
+## Edge node (planned)
 
 | Component | Spec |
 |-----------|------|
@@ -57,8 +57,9 @@
 | CPU | Intel i5-8500T |
 | RAM | 16GB DDR4 |
 | Storage | 256GB NVMe, wiped |
-| OS | None |
-| State | **Idle hardware, powered off.** Still racked and cabled; its NIC holds a link for Wake-on-LAN while off, so a lit port does not mean it is running |
+| OS | Debian 13 Trixie, **planned: not installed yet** |
+| Role | Planned (#1966): the fleet's secondary DNS resolver, the watch that reports the service host going down, and the relay for root's mail. All three move here from the hypervisor before it becomes a workstation |
+| State | **Idle hardware, powered off, until the install.** Still racked and cabled; its NIC holds a link for Wake-on-LAN while off, so a lit port does not mean it is running |
 | History | Hosted an agent team on bare metal until 2026-10-21, and before that was planned as a Kubernetes worker that was never used |
 
 ## Desktop

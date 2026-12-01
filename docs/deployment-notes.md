@@ -127,7 +127,7 @@ AdGuard   10.10.20.20:53      (tcp + udp)   <- compose binds this IP explicitly
 resolved  127.0.0.53:53, 127.0.0.54:53      <- stub listeners only
 ```
 
-`systemd-resolved` is `active` and `enabled` on forge-ops and must stay that way. `roles/dns-client` configures resolved there to give the host its own resolution (primary AdGuard `10.10.20.20`, secondary dnsmasq `10.10.10.10`) and to emit the `bezaforge_dns_primary_in_use` metric behind the "DNS Not Using Primary" alert. Disabling it removes both.
+`systemd-resolved` is `active` and `enabled` on forge-ops and must stay that way. `roles/dns-client` configures resolved there to give the host its own resolution (primary AdGuard `10.10.20.20`, secondary dnsmasq on forge-edge `10.10.10.30`) and to emit the `bezaforge_dns_primary_in_use` metric behind the "DNS Not Using Primary" alert. Disabling it removes both.
 
 If something *does* fail to bind :53, the cause is a listener on `0.0.0.0:53`, not resolved. Check with `ss -lntup | grep ':53 '`.
 

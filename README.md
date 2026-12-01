@@ -50,7 +50,7 @@ Five VLANs on a TP-Link Omada SDN stack. There is no switch: every host cables s
 | Development | Reserved | Home Wi-Fi |
 
 - **The gateway's ACLs are a deny-list on a default-allow policy.** The last column is the deny-list, and a group of admin devices is allowed everywhere. WireGuard clients arrive on their own tunnel subnet with management access. Isolation behind the gateway is enforced on the hosts as well: UFW denies inbound by default on the service host, and a Docker-aware firewall source-restricts the two ports published outside the reverse proxy.
-- **DNS is split-horizon with two resolvers built from one list.** AdGuard Home on the service host answers first and dnsmasq on the hypervisor second. Both are rendered from a single list in Ansible, and a parity check every 15 minutes alerts if they ever disagree. Clients never get a public resolver, because NXDOMAIN from one would stop them falling back.
+- **DNS is split-horizon with two resolvers built from one list.** AdGuard Home on the service host answers first and dnsmasq second, on a small edge node of its own so that it shares no hardware with the service host. Both are rendered from a single list in Ansible, and a parity check every 15 minutes alerts if they ever disagree. Clients never get a public resolver, because NXDOMAIN from one would stop them falling back.
 - **TLS everywhere, with nothing published.** Traefik gets each service its own certificate from Let's Encrypt by DNS-01 through Cloudflare, so internal services get valid certificates without being reachable from the internet. The only public name is the WireGuard endpoint, kept on the dynamic WAN address by a Cloudflare DDNS container.
 
 ---

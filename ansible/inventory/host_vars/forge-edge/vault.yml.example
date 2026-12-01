@@ -1,0 +1,19 @@
+---
+# The shape of vault.yml, which holds this host's private values and is
+# committed only in encrypted form:
+#
+#   cp vault.yml.example vault.yml   # fill in, then:
+#   ansible-vault encrypt vault.yml
+#
+# Every value below is a placeholder. The real ones are the values of the
+# same names in forge-hypervisor's vault.yml.
+#
+# Nothing else forge-edge uses is vaulted here: the admin account and its
+# email address come from group_vars/all, and host-watch's Discord webhook
+# is read from forge-ops.
+
+# --- mail-relay (#1620) ---
+# The Google account root's mail is sent through, and that account's app
+# password.
+vault_mail_relay_user: relay@example.com
+vault_mail_relay_password: change-me

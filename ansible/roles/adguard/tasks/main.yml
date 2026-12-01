@@ -17,7 +17,7 @@
 #             `bezaforge_dns_rewrites` through the control API (#649).
 #             They are managed because they are the one piece with a
 #             correctness invariant shared with a SECOND machine:
-#             dnsmasq on forge-hypervisor must answer identically (#638).
+#             dnsmasq on forge-edge must answer identically (#638).
 #   MANAGED   Query log retention (adguard_querylog_interval).
 #   MANAGED   Blocklists — reconciled from `adguard_blocklists` through
 #             the control API (#964). Promoted out of UNMANAGED after the

@@ -20,23 +20,13 @@ domain: bezaforge.dev
 zfs_pool: bezapool
 
 # ------------------------------------------------------------
-# Secondary internal resolver (roles/dnsmasq, #638)
+# Secondary internal resolver, host-watch and mail-relay
 # ------------------------------------------------------------
-# Enabled 2026-08-08. AdGuard on forge-ops is primary DNS for the whole
-# fleet and is a CONTAINER — `docker compose restart` there takes DNS for
-# every VLAN with it. The fallback the repo claimed to have (roles/common's
-# FallbackDNS=1.1.1.1) was provably inert: resolved.conf(5) only consults
-# FallbackDNS when no other DNS server information is known, and DNS= is set.
-#
-# This host is the right home for the secondary because it is the only one
-# NOT downstream of the failure, and it already refuses to depend on AdGuard
-# for its own resolution (see the /etc/hosts pins in roles/dnsmasq).
-#
-# Reachability confirmed 2026-08-08 against the live Omada gateway ACL
-# (8 rules, read from the controller — the vault doc listed 7): nothing
-# denies Production(20) or AI(50) to Management(10), the gateway default is
-# Permit, and every rule is protocol "All", so UDP/53 is covered.
-dnsmasq_manage: true
+# Moved to forge-edge (#1966) with their variables, so none of them depends
+# on the machine that becomes forge-station. dnsmasq_manage, host_watch_*
+# and mail_relay_* now live in host_vars/forge-edge/vars.yml. This host's
+# vault.yml still holds vault_mail_relay_user and vault_mail_relay_password
+# until the wipe; nothing here reads them any more.
 
 # ------------------------------------------------------------
 # restic-gcs role config
@@ -137,19 +127,3 @@ gdrive_replica_heartbeat_url: "{{ vault_gdrive_replica_heartbeat_url | default('
 # The same Discord channel as the Grafana alerts. Read from forge-ops'
 # vaulted value rather than copied, so one rotation covers both.
 pve_notifications_discord_webhook_url: "{{ hostvars['forge-ops'].grafana_discord_webhook_url }}"
-
-# --- mail-relay (#1620) ---
-# An app password on a Google account that is not the one that receives this
-# mail. Both values are in vault.yml, because this repository is public.
-mail_relay_user: "{{ vault_mail_relay_user }}"
-mail_relay_password: "{{ vault_mail_relay_password }}"
-
-# --- host-watch (#1398) ---
-# This host watches forge-ops, because nothing on forge-ops can report that
-# forge-ops is gone. Ping, and a DNS question to AdGuard, once a minute; a
-# message in the same Discord channel after three failures in a row.
-host_watch_targets:
-  - name: forge-ops
-    address: 10.10.20.20
-    dns_name: bezaforge.dev
-host_watch_discord_webhook_url: "{{ hostvars['forge-ops'].grafana_discord_webhook_url }}"

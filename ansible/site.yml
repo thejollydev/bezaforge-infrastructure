@@ -1,7 +1,7 @@
 ---
 # ============================================================
-# BezaForge Infrastructure — forge-hypervisor + forge-ops +
-# forge-ai + forge-files
+# BezaForge Infrastructure — forge-hypervisor + forge-edge +
+# forge-ops + forge-ai + forge-files
 # ============================================================
 
 - name: Configure BezaForge hypervisor
@@ -21,11 +21,11 @@
     # Until this, they went only to mail-to-root, which nothing reads.
     - role: pve-notifications
       tags: pve-notifications
-    # Mail to root through an authenticated relay (#1620), because Google
-    # refuses it direct from the home WAN address. vzdump reports and zed
-    # use it.
-    - role: mail-relay
-      tags: mail-relay
+    # mail-relay, dnsmasq and host-watch moved to forge-edge (#1966), so
+    # none of them depends on the machine that becomes forge-station. What
+    # they left behind here keeps running, unmanaged, until the wipe; the
+    # cut-over (docs/runbooks/forge-edge.md) stops the resolver and the watch.
+
     # Pins SATA LPM to max_performance (#1101): the kernel's
     # med_power_with_dipm default flapped the bezapool WD Reds' links for
     # months across three misdiagnosed incidents (#92, #955, #1101). Early
@@ -37,18 +37,6 @@
     # source's file times on bezapool (see the role's defaults).
     - role: nfs-server
       tags: nfs-server
-    # Secondary internal resolver (#638). Opt-in via dnsmasq_manage. Early
-    # in the play because everything after it may need to resolve a name,
-    # and because this host is the fleet's DNS backstop when AdGuard (a
-    # container on forge-ops) is down.
-    - role: dnsmasq
-      tags: dnsmasq
-    # Posts to Discord when forge-ops stops answering (#1398). Here, not on
-    # forge-ops, because everything that watches the fleet runs on forge-ops
-    # and dies with it. After dnsmasq, which is what lets this host resolve
-    # discord.com while AdGuard is the thing that is down.
-    - role: host-watch
-      tags: host-watch
     - role: sanoid
       tags: sanoid
     - role: restic-gcs
@@ -86,6 +74,75 @@
     # stamp roles before they had run. scripts/deploy-drift-check.py and
     # the "Deploy Drift" alert turn those stamps into a merged-but-never-
     # deployed warning, so that "merged" stops standing in for "shipped".
+    - role: deploy-stamp
+      tags: always
+
+# forge-edge (#1966): the M920Q, Debian 13 on bare metal. It runs the small
+# services that must outlive the machines they back up or watch. It runs
+# before the Docker hosts' play so that, in a fleet update, the secondary
+# resolver is already configured when AdGuard on forge-ops is redeployed.
+- name: Configure BezaForge edge hosts
+  hosts: edge_hosts
+  become: true
+
+  roles:
+    # Security-pocket auto-patching (never auto-reboots). Full upgrades are
+    # a deliberate pass via update.yml.
+    - role: unattended-upgrades
+      tags: unattended-upgrades
+    # Masks units that can never succeed on the host (opt-in per host_vars),
+    # so the #552 failed-unit alert only ever fires on real failures.
+    - role: systemd-hygiene
+      tags: systemd-hygiene
+    # /etc/network/interfaces (#628), as on forge-ops: restores the address
+    # on a rebuild and never restarts networking. Opt-in, and off here until
+    # the installed machine's interface name is known (see host_vars).
+    - role: network
+      tags: network
+    # Resolver config (#638), before `common` and everything after it, since
+    # any later role may need to resolve a name. AdGuard first and this
+    # host's own dnsmasq second, the same list as every other server.
+    - role: dns-client
+      tags: dns-client
+    # Read-only journal/log access for the admin user (#638 session). This
+    # host logs in as the admin user, like forge-ops.
+    - role: admin-access
+      tags: admin-access
+    # Which installed kernel GRUB boots by default (#1398). Empty here, as
+    # on forge-ops; there so a suspect kernel can be held without a change
+    # to this play.
+    - role: kernel-pin
+      tags: kernel-pin
+    # Packages, SSH hardening, UFW default-deny. UFW already opens port 53
+    # to every network, which dnsmasq below needs.
+    - role: common
+      tags: common
+    - role: fail2ban
+      tags: fail2ban
+    # Metrics for Prometheus: host-down, failed units, disk, and the
+    # textfile metrics dns-client, dnsmasq and deploy-stamp write. Debian's
+    # exporter, as on forge-files; forge-ops runs its exporter as a
+    # container in the monitoring stack, which this host does not have.
+    - role: node-exporter
+      tags: node-exporter
+    # Mail to root through an authenticated relay (#1620), because Google
+    # refuses it direct from the home WAN address.
+    - role: mail-relay
+      tags: mail-relay
+    # Secondary internal resolver (#638). Opt-in via dnsmasq_manage. Early
+    # among the services because host-watch after it may need to resolve a
+    # name, and because this host is the fleet's DNS backstop when AdGuard
+    # (a container on forge-ops) is down.
+    - role: dnsmasq
+      tags: dnsmasq
+    # Posts to Discord when forge-ops stops answering (#1398). Here, not on
+    # forge-ops, because everything that watches the fleet runs on forge-ops
+    # and dies with it. After dnsmasq, which is what lets this host resolve
+    # discord.com while AdGuard is the thing that is down.
+    - role: host-watch
+      tags: host-watch
+    # Deploy stamp — must stay LAST, `tags: always` (#671). See the
+    # hypervisor play above for why.
     - role: deploy-stamp
       tags: always
 

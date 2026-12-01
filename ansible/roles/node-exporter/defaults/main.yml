@@ -9,6 +9,11 @@
 #
 # The container has no UFW, so port 9100 is limited with its own
 # nftables table instead, as roles/filebrowser does for its port.
+#
+# forge-edge (#1966) runs it too, beside UFW from roles/common. The two
+# filter independently and a connection must pass both, so 9100 there
+# answers Prometheus's address only: UFW alone would also let the
+# management network in. Stricter than UFW, never looser.
 
 node_exporter_port: 9100
 

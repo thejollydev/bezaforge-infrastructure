@@ -5,7 +5,7 @@
 #
 # WHY THIS EXISTS
 # ---------------
-# AdGuard (forge-ops) is primary DNS; dnsmasq (forge-hypervisor) is the
+# AdGuard (forge-ops) is primary DNS; dnsmasq (forge-edge) is the
 # secondary that answers when AdGuard does not. Both hold the internal
 # bezaforge.dev zone, and BOTH ARE HAND-MAINTAINED — AdGuard's rewrites are
 # set in its web UI and are not Ansible-managed (see roles/adguard), while
@@ -35,7 +35,7 @@
 # USAGE
 #   scripts/dns-parity-check.sh              # default primary/secondary
 #   scripts/dns-parity-check.sh -v           # print every name, not just failures
-#   PRIMARY=10.10.20.20 SECONDARY=10.10.10.10 scripts/dns-parity-check.sh
+#   PRIMARY=10.10.20.20 SECONDARY=10.10.10.30 scripts/dns-parity-check.sh
 #
 # EXIT CODES
 #   0  every name agrees
@@ -46,7 +46,7 @@
 set -uo pipefail
 
 PRIMARY="${PRIMARY:-10.10.20.20}"     # AdGuard on forge-ops
-SECONDARY="${SECONDARY:-10.10.10.10}" # dnsmasq on forge-hypervisor
+SECONDARY="${SECONDARY:-10.10.10.30}" # dnsmasq on forge-edge (#1966)
 DOMAIN="${DOMAIN:-bezaforge.dev}"
 RETRIES="${RETRIES:-3}"
 VERBOSE=0
@@ -62,7 +62,7 @@ VERBOSE=0
 #              the general case rather than the list having replaced it
 NAMES=(
   # host records (explicit on both sides)
-  forge-hypervisor forge-ops forge-ops-mgmt omada
+  forge-hypervisor forge-edge forge-ops forge-ops-mgmt omada
   forge-ai forge-erp forge-dev
   # service names (wildcard -> Traefik)
   home traefik grafana git pm docs books erp netbox uptime langfuse
@@ -126,7 +126,7 @@ echo "checked=${checked}  mismatches=${mismatches}  unanswered=${unanswered}"
 if [ "$unanswered" -gt 0 ]; then
   echo "RESULT: INVALID — a resolver did not answer. This is NOT a pass."
   echo "  Check both are up before reading anything into the comparison:"
-  echo "    systemctl status dnsmasq            # on forge-hypervisor"
+  echo "    systemctl status dnsmasq            # on forge-edge"
   echo "    docker ps --filter name=adguard     # on forge-ops"
   exit 2
 fi

@@ -53,10 +53,9 @@ server=/{{ rec.domain }}/#
 # Traefik on forge-ops, matching AdGuard's `*.bezaforge.dev` rewrite.
 address=/{{ dnsmasq_internal_domain }}/{{ dnsmasq_internal_target }}
 
-# Do not read /etc/hosts. The hypervisor's /etc/hosts carries
-# forge-hypervisor.{{ dnsmasq_internal_domain }} -> {{ management_ip }}, but AdGuard's
-# wildcard answers that same name with {{ dnsmasq_internal_target }}. Serving
-# /etc/hosts here would make one name resolve differently depending on which
+# Do not read /etc/hosts. It holds whatever the installer and other roles
+# wrote for this host's own use, and none of that is in AdGuard's table.
+# Serving it here would make a name resolve differently depending on which
 # resolver answered — the exact class of bug this ticket exists to remove.
 # The pins still work for the HOST's own lookups: nsswitch consults files
 # before dns, so /etc/hosts is read before this resolver is ever consulted.
@@ -66,8 +65,9 @@ no-hosts
 # Upstreams for everything else
 # ------------------------------------------------------------
 # no-resolv is load-bearing: without it dnsmasq reads /etc/resolv.conf,
-# which on this host points AT dnsmasq itself once #638 is applied — a
-# query loop. Upstreams must be stated explicitly.
+# which on this host leads back to dnsmasq itself (resolved's second server
+# is this host's own address) — a query loop. Upstreams must be stated
+# explicitly.
 no-resolv
 {% for up in dnsmasq_upstreams %}
 server={{ up }}
