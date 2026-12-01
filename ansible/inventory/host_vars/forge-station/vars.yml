@@ -76,7 +76,7 @@ syncthing: false
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true    # textfile collector only, as on the laptop; decide
 plymouth: false        # in laptop_hardware, which this machine is not in
-# btrfs with snapper for the NVMe, root and home, as on the laptop (Joseph,
+# btrfs with snapper for the NVMe, root and home, as on the laptop (chosen
 # 2026-12-01; the point ADR 0016 left open). ZFS is for the pools only. The
 # base role creates snapper's root config, and a home config when /home is
 # its own subvolume, so install with separate @ and @home subvolumes and
