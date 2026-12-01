@@ -63,16 +63,17 @@
 #   2. the VMs (forge-ai) — freshly booted after step 1. forge-erp came
 #      here until ERPNext moved to forge-ops (#1965); it is out of the
 #      inventory, stopped, until it is decommissioned.
-#      forge-files (CTID 104, the File Browser container) comes here too,
-#      in its own play: it logs in as root, with no sudo to become through.
-#      A hypervisor reboot restarts it with everything else; reboot it on
-#      its own with `pct reboot 104` on the hypervisor.
+#      (forge-files, CT 104, the File Browser container, came here until
+#      File Browser moved to forge-ops, #1968.)
 #      (forge-agents, bare metal, came here until it was retired on
 #      2026-10-21.)
 #
 #   3. forge-ops LAST — it runs AdGuard, which is DNS for EVERY VLAN. While
 #      forge-ops is down nothing else can resolve deb.debian.org, so no other
 #      host may be mid-apt. It also carries Traefik and every service.
+#      File Browser there reads its sources over NFS from the hypervisor
+#      (hard mounts), so while the hypervisor reboots in step 1 its pages
+#      hang, and they come back with the hypervisor.
 #
 # site.yml then runs in its own order, with forge-ops second. That is safe
 # where a reboot is not: a redeployed AdGuard container is back in seconds,
@@ -175,16 +176,6 @@
     - os-update
   tags: [update, vms]
 
-# The File Browser container. become: false because ansible_user is root
-# here, as on the hypervisor, and the container has no sudo to become with.
-- name: Update forge-files
-  hosts: files_hosts
-  become: false
-  gather_facts: true
-  roles:
-    - os-update
-  tags: [update, vms]
-
 - name: Update forge-ops (last — it is DNS + Traefik for the whole fleet)
   hosts: forge-ops
   become: true
@@ -205,10 +196,8 @@
     fleet_update: true
 
 # forge-hypervisor is left out: it runs no dns-client — it IS the secondary.
-# forge-files too: Proxmox writes its resolv.conf, so it runs no dns-client
-# and has no primary-DNS check to run.
 - name: Put every host back on the primary resolver
-  hosts: all:!hypervisor_hosts:!files_hosts:!workstations
+  hosts: all:!hypervisor_hosts:!workstations
   become: true
   gather_facts: false
   tasks:

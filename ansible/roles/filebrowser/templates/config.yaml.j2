@@ -1,17 +1,22 @@
 # {{ ansible_managed }}
-# File Browser Quantum {{ filebrowser_version }}. Key reference: the
+# File Browser Quantum, the version in docker-compose.yml. Key reference: the
 # release's frontend/public/config.generated.yaml.
 http:
-  port: {{ filebrowser_port }}
+  # The image's own health check asks port 80, so File Browser listens there.
+  # Nothing publishes it on the host: Traefik reaches it over bezaforge-net.
+  port: 80
   listen: "0.0.0.0"
   externalUrl: "{{ filebrowser_external_url }}"
-  # Safe only because nftables lets nothing but Traefik reach the port.
+  # The port is reachable only from containers on bezaforge-net, Traefik
+  # among them, and not from the network. CT 104 limited it to Traefik's
+  # address with nftables; a published-port-free container needs no rule.
   trustProxyHeaders: true
 
 server:
   database:
-    path: "{{ filebrowser_state_dir }}/data/filebrowser.sqlite"
-  cacheDir: "{{ filebrowser_state_dir }}/cache"
+    # The same as FILEBROWSER_DATABASE_PATH in docker-compose.yml.
+    path: "/home/filebrowser/data/filebrowser.sqlite"
+  cacheDir: "/home/filebrowser/cache"
   cacheDirCleanup: true
   disableUpdateCheck: true
   filesystem:
@@ -19,13 +24,20 @@ server:
     createFilePermission: "664"
     createDirectoryPermission: "775"
   sources:
-    - path: "{{ filebrowser_share_path }}"
-      name: files
+{% for source in filebrowser_sources %}
+    - path: "{{ source.path }}"
+      name: {{ source.name }}
       config:
         defaultEnabled: true
+{% if source.writable %}
         # The template every new login's scope starts from: view and
-        # download only. The owner's login gets write access once, by hand,
-        # in Settings → User management (docs/runbooks/forge-files.md).
+        # download only. The owner's login has write access on top, given
+        # once by hand in Settings → User management and kept in the
+        # database (docs/runbooks/filebrowser-on-forge-ops.md).
+{% else %}
+        # Mounted read-only, so these permissions are all any login gets
+        # here, the owner's included.
+{% endif %}
         defaultPermissions:
           view: true
           download: true
@@ -33,46 +45,22 @@ server:
           create: false
           delete: false
           configured: true
+{% if source.name == 'files' %}
         rules:
-          # The live Google Drive mount: browsable, but never indexed.
-          # Indexing walks every folder, and walking 470 GB of Drive
-          # through rclone would page the whole Drive through its API.
+          # The live Google Drive mount is a separate FUSE mount inside the
+          # share on the file server, and NFS does not export it: here the
+          # folder is the empty directory underneath it, and a file put in
+          # it would be hidden on the server for as long as rclone is
+          # mounted. So it is left out of the listing altogether. The
+          # drive-replica source is the Drive copy File Browser shows.
           - folderPath: "/GoogleDrive"
-            viewable: true
-    # The nightly copy of Google Drive on bezapool, for getting back a
-    # file that was deleted or changed in Drive. Mounted read-only, so the
-    # same view-and-download permissions apply to every login, the owner's
-    # included. It is local ZFS, not the Drive API, so indexing it is safe.
-    - path: "{{ filebrowser_gdrive_replica_path }}"
-      name: drive-replica
-      config:
-        defaultEnabled: true
-        defaultPermissions:
-          view: true
-          download: true
-          modify: false
-          create: false
-          delete: false
-          configured: true
-    # The laptop's ~/Projects, received one way by Syncthing, without its
-    # secrets or build output (syncthing_projects_ignore_patterns).
-    # Read-only like the replica.
-    - path: "{{ filebrowser_projects_path }}"
-      name: projects
-      config:
-        defaultEnabled: true
-        defaultPermissions:
-          view: true
-          download: true
-          modify: false
-          create: false
-          delete: false
-          configured: true
+{% endif %}
+{% endfor %}
 
 auth:
   adminUsername: "{{ filebrowser_admin_user }}"
-  # adminPassword comes from FILEBROWSER_ADMIN_PASSWORD in the service's
-  # environment file, not from here.
+  # adminPassword comes from FILEBROWSER_ADMIN_PASSWORD in the container's
+  # environment (.env beside docker-compose.yml), not from here.
   methods:
     password:
       enabled: true

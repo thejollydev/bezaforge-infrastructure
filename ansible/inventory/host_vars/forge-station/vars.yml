@@ -156,6 +156,21 @@ nfs_server_exports:
     clients:
       - "10.10.20.20(rw,sync,no_subtree_check,no_root_squash)"
       - "10.10.10.20(rw,sync,no_subtree_check,no_root_squash)"
+  # File Browser's three sources on forge-ops (#1968), the same exports as
+  # forge-hypervisor's at these paths; its host_vars say why each is what
+  # it is. forge-ops' filebrowser_nfs_* values point here at the cut-over.
+  - path: /bezapool/files
+    clients:
+      - "10.10.20.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+      - "10.10.10.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+  - path: /backuppool/gdrive
+    clients:
+      - "10.10.20.20(ro,sync,no_subtree_check)"
+      - "10.10.10.20(ro,sync,no_subtree_check)"
+  - path: /bezapool/projects
+    clients:
+      - "10.10.20.20(ro,sync,no_subtree_check)"
+      - "10.10.10.20(ro,sync,no_subtree_check)"
 
 # The Samba share, moved off sharepool onto bezapool by the reshape. The
 # live Google Drive mount inside it stays as it is on the hypervisor.

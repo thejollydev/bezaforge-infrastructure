@@ -6,203 +6,173 @@
     that:
       - vault_filebrowser_admin_password is defined
       - vault_filebrowser_admin_password | length >= 12
+      # .env single-quotes it (templates/env.j2), and a single quote
+      # cannot be carried inside that quoting.
+      - "\"'\" not in vault_filebrowser_admin_password"
+      - '"\n" not in vault_filebrowser_admin_password'
       - vault_filebrowser_phone_password is defined
       - vault_filebrowser_phone_password | length >= 12
     fail_msg: >-
-      The File Browser passwords are missing or shorter than 12 characters.
-      Add them with scripts/filebrowser-vault-setup.py (see its docstring).
+      The File Browser passwords are missing from host_vars/forge-ops/vault.yml,
+      shorter than 12 characters, or the owner's contains a single quote or a
+      newline. Set them with scripts/filebrowser-vault-setup.py (see its
+      docstring).
     quiet: true
-
-# nftables for the port's firewall. ffmpeg is what File Browser runs for
-# video thumbnails and previews; without it, videos still play and
-# download but show no preview. Recommends are left out: they are desktop
-# and audio-server packages a headless container never uses.
-- name: Install the firewall tool and ffmpeg
-  ansible.builtin.apt:
-    name:
-      - nftables
-      - ffmpeg
-    state: present
-    install_recommends: false
-    update_cache: true
-    cache_valid_time: 3600
-  # File Browser looks for ffmpeg once, at start.
-  notify: restart filebrowser
+  no_log: true
 
 # ------------------------------------------------------------
-# The service user — the share's owner, IDs passed through from the host
+# The sources: NFS mounts, or nothing starts
 # ------------------------------------------------------------
-- name: Create the share owner's group
-  ansible.builtin.group:
-    name: "{{ filebrowser_user }}"
-    gid: "{{ filebrowser_gid }}"
+# roles/common mounts them from nfs_mounts, and roles/docker's drop-in holds
+# docker.service until they are up at boot. A source outside nfs_mounts
+# would have neither, so it is refused here.
+- name: Require every source to be one of this host's NFS mounts
+  ansible.builtin.assert:
+    that:
+      - item.host_path in (nfs_mounts | default([]) | map(attribute='path') | list)
+    fail_msg: >-
+      {{ item.host_path }} (source {{ item.name }}) is not in nfs_mounts in
+      host_vars/{{ inventory_hostname }}. Add it there, with the server's
+      export, so roles/common mounts it and Docker waits for it at boot.
+    quiet: true
+  loop: "{{ filebrowser_sources }}"
+  loop_control:
+    label: "{{ item.name }}"
 
-- name: Create the share owner's account
-  ansible.builtin.user:
-    name: "{{ filebrowser_user }}"
-    uid: "{{ filebrowser_uid }}"
-    group: "{{ filebrowser_user }}"
-    shell: /usr/sbin/nologin
-    create_home: false
-    home: "{{ filebrowser_state_dir }}"
-    system: false
-
-# The mounts are what this host is for. If one is missing, File Browser
-# would serve an empty directory and the phone would see nothing, so stop
-# here instead (roles/forge-files-host puts it in place).
-- name: Read the bind mounts
+# If one is not mounted, File Browser would serve an empty directory and
+# the phone would see nothing, so stop here. The container's entry point
+# (require-nfs.sh) makes the same check every time it starts.
+- name: Read the filesystem type at each source's mount point
   ansible.builtin.command:
-    cmd: "findmnt -n {{ item }}"
-  loop:
-    - "{{ filebrowser_share_path }}"
-    - "{{ filebrowser_gdrive_replica_path }}"
-    - "{{ filebrowser_projects_path }}"
-  register: filebrowser_share_mount
+    argv: [findmnt, -no, FSTYPE, --mountpoint, "{{ item.host_path }}"]
+  loop: "{{ filebrowser_sources }}"
+  loop_control:
+    label: "{{ item.host_path }}"
+  register: filebrowser_source_mounts
   changed_when: false
   failed_when: false
+  check_mode: false
 
-- name: Require all of them to be mounted
+- name: Require all of them to be NFS
   ansible.builtin.assert:
-    that: item.rc == 0
+    that: item.stdout | trim in ['nfs', 'nfs4']
     fail_msg: >-
-      {{ item.item }} is not a mount. Run site.yml
-      --tags forge-files-host against forge-hypervisor, which adds the bind
-      mounts and restarts this container.
+      {{ item.item.host_path }} is {{ (item.stdout | trim) or 'not a mount' }},
+      not NFS. Check that the file server exports it to this host (its
+      nfs_server_exports, deployed with --tags nfs-server) and run this host's
+      play with --tags common, which mounts it.
     quiet: true
-  loop: "{{ filebrowser_share_mount.results }}"
+  loop: "{{ filebrowser_source_mounts.results }}"
   loop_control:
-    label: "{{ item.item }}"
+    label: "{{ item.item.host_path }}"
 
 # ------------------------------------------------------------
-# The program
+# The project directory
 # ------------------------------------------------------------
-- name: Install File Browser {{ filebrowser_version }}
-  ansible.builtin.get_url:
-    url: "{{ filebrowser_url }}"
-    dest: /usr/local/bin/filebrowser
-    checksum: "sha256:{{ filebrowser_sha256 }}"
-    owner: root
-    group: root
+- name: Create File Browser's project directory
+  ansible.builtin.file:
+    path: "{{ filebrowser_dir }}"
+    state: directory
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
     mode: "0755"
-  notify: restart filebrowser
 
-- name: Create File Browser's state directories
+# Written by the container's user, which has no name on this host.
+- name: Create File Browser's data and cache directories
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ filebrowser_user }}"
-    group: "{{ filebrowser_user }}"
+    owner: "{{ filebrowser_uid }}"
+    group: "{{ filebrowser_gid }}"
     mode: "0750"
   loop:
-    - "{{ filebrowser_state_dir }}"
-    - "{{ filebrowser_state_dir }}/data"
-    - "{{ filebrowser_state_dir }}/cache"
+    - "{{ filebrowser_dir }}/data"
+    - "{{ filebrowser_cache_dir }}"
 
-- name: Create File Browser's config directory
-  ansible.builtin.file:
-    path: "{{ filebrowser_config_dir }}"
-    state: directory
-    owner: root
-    group: "{{ filebrowser_user }}"
-    mode: "0750"
+- name: Read the free space under the cache
+  ansible.builtin.command:
+    argv: [df, --output=avail, -BG, "{{ filebrowser_cache_dir }}"]
+  register: filebrowser_cache_df
+  changed_when: false
+  check_mode: false
 
+- name: Require room for the cache
+  ansible.builtin.assert:
+    that:
+      - (filebrowser_cache_df.stdout_lines | last | trim | regex_replace('G$', '') | int) >= filebrowser_cache_min_free_gb
+    fail_msg: >-
+      {{ filebrowser_cache_dir }} has
+      {{ filebrowser_cache_df.stdout_lines | last | trim }} free, under the
+      {{ filebrowser_cache_min_free_gb }} GB File Browser wants for previews
+      and zip downloads. Make room, or set filebrowser_cache_dir to a disk
+      that has it.
+    quiet: true
+
+# The container's user reads it, so its group is the share owner's.
 - name: Write File Browser's config
   ansible.builtin.template:
     src: config.yaml.j2
-    dest: "{{ filebrowser_config_dir }}/config.yaml"
-    owner: root
-    group: "{{ filebrowser_user }}"
+    dest: "{{ filebrowser_dir }}/config.yaml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ filebrowser_gid }}"
     mode: "0640"
-  notify: restart filebrowser
+  register: filebrowser_config
 
-# systemd reads this as root before dropping to the service user, so the
-# user itself never needs to read it.
-- name: Write the admin password for the service
-  ansible.builtin.copy:
-    # Double-quoted, with backslash and quote escaped: systemd's quoting
-    # rules for environment files, so any character survives intact.
-    content: >-
-      FILEBROWSER_ADMIN_PASSWORD="{{ filebrowser_admin_password
-      | replace('\\', '\\\\') | replace('"', '\\"') }}"
-    dest: "{{ filebrowser_config_dir }}/env"
-    owner: root
-    group: root
+- name: Write the entry point that checks the mounts
+  ansible.builtin.template:
+    src: require-nfs.sh.j2
+    dest: "{{ filebrowser_dir }}/require-nfs.sh"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0644"
+  register: filebrowser_entrypoint
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ filebrowser_dir }}/docker-compose.yml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0644"
+
+- name: Write the admin password for compose
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ filebrowser_dir }}/.env"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
     mode: "0600"
   no_log: true
-  notify: restart filebrowser
 
 # ------------------------------------------------------------
-# Firewall: the port is for Traefik only
+# The container
 # ------------------------------------------------------------
-- name: Create the nftables drop-in directory
-  ansible.builtin.file:
-    path: /etc/nftables.d
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Write the File Browser firewall rule
-  ansible.builtin.template:
-    src: nftables-filebrowser.nft.j2
-    dest: /etc/nftables.d/filebrowser.nft
-    owner: root
-    group: root
-    mode: "0644"
-    validate: /usr/sbin/nft -c -f %s
-  notify: reload filebrowser firewall
-
-- name: Install the units
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "/etc/systemd/system/{{ item }}"
-    owner: root
-    group: root
-    mode: "0644"
-  loop:
-    - filebrowser-firewall.service
-    - filebrowser.service
-  notify: restart filebrowser
-
-- name: Start the firewall rule, and keep it on at boot
-  ansible.builtin.systemd_service:
-    name: filebrowser-firewall
-    state: started
-    enabled: true
-    daemon_reload: true
-
-# Apply a changed rule, and a changed program or config, before the
-# phone's login below: that step needs a database the service has already
-# created, and a service that is running the current config.
-- name: Apply pending firewall and service changes
-  ansible.builtin.meta: flush_handlers
-
-- name: Start File Browser, and keep it on at boot
-  ansible.builtin.systemd_service:
-    name: filebrowser
-    state: started
-    enabled: true
-    daemon_reload: true
-
-# On a first deploy this is also the wait for File Browser to create its
-# database and the admin login.
-- name: Wait for File Browser to answer
-  ansible.builtin.wait_for:
-    port: "{{ filebrowser_port }}"
-    host: 127.0.0.1
-    timeout: 60
+# Compose recreates the container when the compose file or the password
+# changes. config.yaml and require-nfs.sh are files it mounts, which it does
+# not compare, so a change to either recreates it here. `wait` holds until
+# the image's health check passes; on a first deploy that is also the wait
+# for File Browser to create its database and the admin login.
+- name: Start File Browser
+  community.docker.docker_compose_v2:
+    project_src: "{{ filebrowser_dir }}"
+    state: present
+    remove_orphans: true
+    recreate: "{{ 'always' if (filebrowser_config is changed or filebrowser_entrypoint is changed) else 'auto' }}"
+    wait: true
+    wait_timeout: 120
 
 # ------------------------------------------------------------
 # The phone's login
 # ------------------------------------------------------------
 # File Browser can create a user only from its CLI, and only while the
-# service is stopped (one process per database). So this runs only when
-# the phone's password in the vault has changed, which it detects from a
-# hash kept beside the database. The first deploy creates the user, and
-# rotating the password in the vault is all a later change takes.
+# server is stopped (one process per database). So this runs only when the
+# phone's password in the vault has changed, which it detects from a hash
+# kept beside the database. The first deploy creates the user, and rotating
+# the password in the vault is all a later change takes. The CLI runs in a
+# one-off container from the same compose service, with the same mounts.
 - name: Read the hash of the phone password last applied
   ansible.builtin.slurp:
-    src: "{{ filebrowser_state_dir }}/data/.phone-password.sha256"
+    src: "{{ filebrowser_dir }}/data/.phone-password.sha256"
   register: filebrowser_phone_applied
   failed_when: false
 
@@ -213,43 +183,49 @@
     != (filebrowser_phone_password | hash('sha256'))
   block:
     - name: Stop File Browser to change a login
-      ansible.builtin.systemd_service:
-        name: filebrowser
+      community.docker.docker_compose_v2:
+        project_src: "{{ filebrowser_dir }}"
+        services:
+          - filebrowser
         state: stopped
-      failed_when: false
 
-    # The CLI creates the user when absent and resets the password when
-    # present. Its scope takes the source's defaultPermissions: view and
-    # download only.
+    # Creates the user when absent and resets the password when present.
+    # Its scope takes the source's defaultPermissions: view and download.
     - name: Create or update the phone's login
       ansible.builtin.command:
         argv:
-          - runuser
-          - -u
-          - "{{ filebrowser_user }}"
-          - --
-          - /usr/local/bin/filebrowser
+          - docker
+          - compose
+          - --project-directory
+          - "{{ filebrowser_dir }}"
+          - run
+          - --rm
+          - --no-deps
+          - -T
+          - filebrowser
           - user
           - set
           - "{{ filebrowser_phone_user }}"
           - --password
           - -c
-          - "{{ filebrowser_config_dir }}/config.yaml"
+          - /config/config.yaml
         stdin: "{{ filebrowser_phone_password }}"
-        chdir: "{{ filebrowser_state_dir }}"
       no_log: true
       changed_when: true
 
     - name: Record the phone password as applied
       ansible.builtin.copy:
         content: "{{ filebrowser_phone_password | hash('sha256') }}\n"
-        dest: "{{ filebrowser_state_dir }}/data/.phone-password.sha256"
-        owner: "{{ filebrowser_user }}"
-        group: "{{ filebrowser_user }}"
+        dest: "{{ filebrowser_dir }}/data/.phone-password.sha256"
+        owner: "{{ filebrowser_uid }}"
+        group: "{{ filebrowser_gid }}"
         mode: "0600"
       no_log: true
 
-- name: Start File Browser again after a login change
-  ansible.builtin.systemd_service:
-    name: filebrowser
-    state: started
+  always:
+    - name: Start File Browser again after a login change
+      community.docker.docker_compose_v2:
+        project_src: "{{ filebrowser_dir }}"
+        state: present
+        wait: true
+        wait_timeout: 120

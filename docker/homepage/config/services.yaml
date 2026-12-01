@@ -80,6 +80,7 @@
         siteMonitor: https://erp.bezaforge.dev
     - File Browser:
         # View and download from the file share, from a browser or the phone.
+        # A container on forge-ops since #1968, so it has no host tile.
         href: https://files.bezaforge.dev
         description: The file share · view and download
         icon: filebrowser.png
@@ -152,11 +153,6 @@
         description: 10.10.50.10 · VMID 101 · Ubuntu · GPU · Ollama
         icon: ollama.png
         ping: 10.10.50.10
-    - forge-files:
-        href: https://files.bezaforge.dev
-        description: 10.10.20.60 · CT 104 · Debian · File Browser
-        icon: filebrowser.png
-        ping: 10.10.20.60
 
 - External:
     - GitHub:
