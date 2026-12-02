@@ -83,8 +83,8 @@ workstation_firewall_samba_sources:
 # ------------------------------------------------------------
 # From the home network and WireGuard only.
 #
-# >>> THE TV'S NETWORK IS NOT KNOWN YET. If the TV (Moonlight) is not on
-# >>> 10.10.40.0/24, add its subnet here, or Sunshine will refuse it.
+# The living-room TV (Moonlight) is on 10.10.40.0/24, The Bunker (VLAN 40),
+# per the vault's architecture page (switch port 8) and terraform/vms.tf.
 workstation_firewall_streaming_sources:
   - 10.10.40.0/24   # home client VLAN
   - 10.10.99.0/24   # WireGuard
