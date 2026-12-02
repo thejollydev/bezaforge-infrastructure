@@ -47,8 +47,8 @@ workstation_firewall_full_access_sources:
 # Lemonade replaces Ollama as the inference engine. The port is Lemonade's
 # documented default; it is confirmed when Lemonade is built (#1970). Open
 # WebUI on forge-ops calls it, from either of forge-ops' addresses.
-# Ollama's own port (11434) is not opened here: Ollama is being replaced.
-workstation_firewall_lemonade_port: 13305
+# Ollama's port (11434) is not opened: Lemonade replaced Ollama here.
+workstation_firewall_lemonade_port: "{{ lemonade_port | default(13305) }}"
 workstation_firewall_lemonade_sources:
   - 10.10.20.20   # forge-ops, production VLAN
   - 10.10.10.20   # forge-ops, management VLAN

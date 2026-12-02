@@ -1,0 +1,62 @@
+---
+# See defaults/main.yml.
+
+- name: Install Lemonade
+  community.general.pacman:
+    name: "{{ lemonade_packages }}"
+    state: present
+
+# The package creates the user through sysusers.d; it needs the card.
+- name: Give the lemonade user the GPU
+  ansible.builtin.user:
+    name: lemonade
+    groups: "{{ lemonade_gpu_groups }}"
+    append: true
+  notify: Restart lemond
+
+# Started before the settings are written, so its state directory exists.
+- name: Start Lemonade at boot
+  ansible.builtin.systemd_service:
+    name: lemond
+    enabled: true
+    state: started
+
+- name: Check whether Lemonade has a settings file yet
+  ansible.builtin.stat:
+    path: "{{ lemonade_config_path }}"
+  register: lemonade_config_stat
+
+- name: Read Lemonade's settings
+  ansible.builtin.slurp:
+    src: "{{ lemonade_config_path }}"
+  register: lemonade_config_raw
+  when: lemonade_config_stat.stat.exists
+
+# Merge rather than template: Lemonade and `lemonade config set` write the
+# same file, and only the keys in lemonade_settings are this role's.
+- name: Merge this role's settings into Lemonade's
+  ansible.builtin.set_fact:
+    lemonade_config_current: "{{ _current }}"
+    lemonade_config_merged: "{{ _current | combine(lemonade_settings, {'port': lemonade_port | int}, recursive=true) }}"
+  vars:
+    _current: >-
+      {{ (lemonade_config_raw.content | b64decode | from_json)
+         if lemonade_config_stat.stat.exists else {} }}
+
+- name: Write Lemonade's settings
+  ansible.builtin.copy:
+    content: "{{ lemonade_config_merged | to_nice_json(indent=2) }}\n"
+    dest: "{{ lemonade_config_path }}"
+    owner: lemonade
+    group: lemonade
+    mode: "0640"
+  when: lemonade_config_merged != lemonade_config_current
+  notify: Restart lemond
+
+- name: Apply a settings change before checking the port
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for Lemonade to answer on its port
+  ansible.builtin.wait_for:
+    port: "{{ lemonade_port }}"
+    timeout: 60

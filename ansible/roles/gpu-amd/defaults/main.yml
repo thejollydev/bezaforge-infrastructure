@@ -56,8 +56,8 @@ gpu_amd_groups:
   - render
   - video
 
-# Accounts that get the groups. The service users of Ollama and ComfyUI join
-# them in their own roles.
+# Accounts that get the groups. The service users of Lemonade and ComfyUI
+# join them in their own roles.
 gpu_amd_users:
   - "{{ workstation_user }}"
 

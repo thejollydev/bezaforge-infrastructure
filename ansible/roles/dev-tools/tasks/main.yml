@@ -33,7 +33,6 @@
       - tokei
       - bind
       - dbeaver
-      - ollama
       - jq
       - glow
       - pandoc-cli
@@ -68,6 +67,14 @@
 # ------------------------------------------------------------
 # Global npm packages
 # ------------------------------------------------------------
+
+# Ollama is replaced by Lemonade on forge-station (#1970); the workstations'
+# own copy was unused. Removed 2026-12-01.
+- name: Remove retired packages
+  community.general.pacman:
+    name:
+      - ollama
+    state: absent
 
 # Removed 2026-09-25: Gemini CLI (retired for personal accounts) and
 # obsidian-http-mcp (no agent uses it). Codex is installed by ai-tools.
