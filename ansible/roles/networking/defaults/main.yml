@@ -101,3 +101,25 @@ networking_dns_failback: true
 # primary is not repeated inside this window, so it shows up as an alert
 # instead of resolved restarting every two minutes.
 networking_dns_failback_backoff: 1800
+
+# ------------------------------------------------------------
+# WireGuard profile
+# ------------------------------------------------------------
+# The VPN home, as a NetworkManager profile switched on and off from the
+# tray icon, never on its own (autoconnect off). Empty: no profile. A host
+# that wants one sets the dict in host_vars, keys and all:
+#   name                  the profile's name in NetworkManager and the tray.
+#                         To have roles/networking give it the home DNS, list
+#                         the same name in networking_dns_connections with
+#                         ignore_auto_dns: false.
+#   interface             the interface it creates
+#   address               this machine's tunnel address, with its prefix
+#   private_key           this machine's key (vault)
+#   peer_public_key       the gateway's public key
+#   endpoint              host:port of the gateway's WireGuard server
+#   allowed_ips           the networks routed through the tunnel
+#   persistent_keepalive  seconds; keeps NAT on the way open
+# The profile is written whole from these values, so a change made in the
+# NetworkManager settings is put back on the next run. The UUID is derived
+# from the name, so renaming it makes a new profile and leaves the old one.
+networking_wireguard: {}
