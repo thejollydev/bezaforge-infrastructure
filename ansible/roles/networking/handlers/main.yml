@@ -17,3 +17,10 @@
   ansible.builtin.systemd:
     name: NetworkManager
     state: reloaded
+
+# Re-reads the profiles on disk (the WireGuard keyfile). A connected tunnel
+# keeps its old settings until it is next switched on.
+- name: Reload NetworkManager connections
+  ansible.builtin.command:
+    cmd: nmcli connection reload
+  changed_when: true
