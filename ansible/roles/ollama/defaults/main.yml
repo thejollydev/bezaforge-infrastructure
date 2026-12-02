@@ -170,9 +170,10 @@ ollama_models_fail_on_error: false
 # role already pins UFW defaults; this just adds the per-source
 # allow rules. Empty list → no UFW changes.
 #
-# UFW belongs to the Debian hosts (roles/common). The Arch workstations run
-# no host firewall yet, so nothing is opened or closed there; see the
-# firewall notes in roles/gaming. Set this to true on a host that has UFW.
+# UFW belongs to the Debian hosts (roles/common), so this is off on Arch.
+# forge-station's UFW comes from roles/workstation-firewall, which does not
+# open 11434: it opens the port of Lemonade, which replaces Ollama there.
+# Set this to true on a host whose UFW should open Ollama's port.
 ollama_manage_ufw: "{{ ansible_facts['os_family'] == 'Debian' }}"
 ollama_ufw_allow_from:
   - 10.10.50.0/24   # AI VLAN (forge-brizza)

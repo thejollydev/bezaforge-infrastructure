@@ -66,17 +66,14 @@ gaming_sunshine_config:
 # ------------------------------------------------------------
 # Firewall: notes only, nothing is changed here
 # ------------------------------------------------------------
-# forge-station runs no host firewall (the laptop does not either), and
-# this role neither installs one nor opens ports. The plan's intent
-# (#1975) is to open the streaming and remote-desktop ports on the LAN
-# and WireGuard only, once a firewall is chosen. What would need opening:
+# This role neither installs a firewall nor opens ports. forge-station's
+# host firewall is roles/workstation-firewall (UFW, `firewall: true`), which
+# opens these to the home network and WireGuard only
+# (workstation_firewall_streaming_sources), and allows the laptop everything:
 #   Sunshine (default base port 47989, from LizardByte's documentation):
 #     TCP 47984, 47989, 47990 (web UI), 48010; UDP 47998, 47999, 48000,
 #     48002, 48010
 #   KRdp (roles/remote-desktop): TCP 3389
-#   Ollama (roles/ollama): TCP 11434, which listens on every interface so
-#     Open WebUI on forge-ops can reach it
-# Until then, these ports answer to anything that can reach the machine, and
-# the home network's VLAN rules are the only gate. Sunshine asks for a PIN
-# when a client pairs and for an admin password in its web UI; Ollama asks
-# for nothing.
+# A changed Sunshine base port, or KRdp port, has to be changed there too.
+# The laptop runs no host firewall. Sunshine asks for a PIN when a client
+# pairs and for an admin password in its web UI.

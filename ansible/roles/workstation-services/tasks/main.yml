@@ -44,9 +44,10 @@
 # Textfile collector ONLY. The exporter is there so a Prometheus server on
 # the home network can read one metric, bezaforge_dns_primary_in_use,
 # written by roles/networking. It listens on :9100 on every network this
-# laptop joins and there is no host firewall, so every other collector
+# laptop joins and the laptop has no host firewall, so every other collector
 # (CPU, disks, mounts, network interfaces) is off: on café WiFi it serves
-# nothing but that metric. The directory must match
+# nothing but that metric. (forge-station's roles/workstation-firewall
+# limits 9100 to Prometheus as well.) The directory must match
 # networking_dns_monitor_metric_file in roles/networking.
 - name: Restrict prometheus-node-exporter to the textfile collector
   ansible.builtin.copy:
