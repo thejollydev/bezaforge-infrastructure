@@ -95,6 +95,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `insync` | Insync + Dolphin plugin | `insync` |
 | `syncthing` | Peer-to-peer file sync: the same role the servers use, as the user's own service, with the vault and the one-way Projects folder from host_vars | `syncthing` |
 | `dotfiles` | Clone dotfiles repo, GNU Stow deploy | — |
+| `workstation-firewall` | UFW, default deny incoming: everything from the admin laptop and the management VLAN, then per service (Lemonade, NFS, Samba, Sunshine, KRdp, node_exporter) from its own sources, each only on a host that runs it. Allow rules go in before UFW is enabled, so a run over SSH keeps its session. Docker-published ports bypass it (see the role's defaults). On forge-station; the laptop has none | `firewall` |
 | `workstation-services` | Enable all system + user systemd services (renamed from `services`) | per-flag |
 
 ## Host Variables
@@ -109,6 +110,7 @@ bluetooth: false
 wifi: false
 printing: true
 insync: true
+firewall: false
 ```
 
 No duplicate roles, no separate playbooks — variables drive the differences.

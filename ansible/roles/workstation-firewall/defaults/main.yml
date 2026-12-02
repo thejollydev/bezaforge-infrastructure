@@ -1,0 +1,116 @@
+---
+# ============================================================
+# workstation-firewall role defaults
+#
+# UFW on an Arch workstation, the same tool and the same module
+# (community.general.ufw) as the servers' firewall in roles/common.
+# Default deny incoming, allow outgoing, and an allow rule for each source
+# that has a reason to reach the machine. Gated on the host flag `firewall`
+# (site.yml), which every workstation's host_vars must define: forge-station
+# runs it, the laptop does not.
+#
+# Each service rule below is applied only on a host that runs the service,
+# told by its inventory group (inventory/hosts.yml) or its host flag, so the
+# role stays correct for any workstation that turns it on.
+#
+# DOCKER. roles/dev-tools installs Docker, and a port a container publishes
+# is NOT filtered by these rules: Docker writes its own nat and FORWARD
+# rules, and that traffic never passes UFW's INPUT chain (the hole
+# roles/docker-firewall closes on the servers, #963). On a workstation, do
+# not publish a container port on 0.0.0.0; bind it to 127.0.0.1. The
+# servers' roles/docker-firewall is not applied here: it installs with apt
+# and is built around the servers' published ports. If a container on a
+# workstation ever has to be reachable from another machine, port that role
+# to Arch rather than relying on UFW.
+# ============================================================
+
+# ------------------------------------------------------------
+# Allowed everything
+# ------------------------------------------------------------
+# The admin laptop (Home WiFi and WireGuard): the same pair the servers
+# allow SSH from, in group_vars/all. The laptop is allowed everything, which
+# covers SSH (this machine is managed over SSH from it), Syncthing (22000
+# tcp/udp, 21027 udp, only ever with the laptop), Lemonade, KRdp, Sunshine
+# and Samba from the laptop.
+workstation_firewall_admin_sources: "{{ common_admin_ssh_sources }}"
+
+# The management VLAN, allowed everything as on the servers (roles/common).
+# Note that forge-ops' management address (10.10.10.20) is inside it, so
+# every rule below that names 10.10.10.20 is already covered by this one;
+# those entries are kept so each service's sources read whole.
+workstation_firewall_full_access_sources:
+  - 10.10.10.0/24
+
+# ------------------------------------------------------------
+# Inference API (Lemonade): hosts in the `inference` group
+# ------------------------------------------------------------
+# Lemonade replaces Ollama as the inference engine. The port is Lemonade's
+# documented default; it is confirmed when Lemonade is built (#1970). Open
+# WebUI on forge-ops calls it, from either of forge-ops' addresses.
+# Ollama's own port (11434) is not opened here: Ollama is being replaced.
+workstation_firewall_lemonade_port: 13305
+workstation_firewall_lemonade_sources:
+  - 10.10.20.20   # forge-ops, production VLAN
+  - 10.10.10.20   # forge-ops, management VLAN
+
+# ------------------------------------------------------------
+# NFS: hosts in the `storage` group
+# ------------------------------------------------------------
+# forge-station exports forge-ops' backup target to forge-ops
+# (nfs_server_exports in its host_vars, roles/nfs-server). NFSv4 needs
+# only tcp/2049; NFSv3's rpcbind and mountd are not opened.
+workstation_firewall_nfs_sources:
+  - 10.10.20.20   # forge-ops, production VLAN
+  - 10.10.10.20   # forge-ops, management VLAN
+
+# ------------------------------------------------------------
+# Samba: hosts in the `storage` group (roles/fileshare)
+# ------------------------------------------------------------
+# 445 is SMB over TCP; 139 is SMB over NetBIOS, for older clients. The
+# role's smb.conf `hosts allow` (fileshare_allowed_networks) still applies
+# on top of this.
+workstation_firewall_samba_tcp_ports:
+  - '445'
+  - '139'
+workstation_firewall_samba_sources:
+  - 10.10.40.0/24   # home client VLAN
+  - 10.10.99.0/24   # WireGuard
+  - 10.10.10.0/24   # management VLAN
+
+# ------------------------------------------------------------
+# Streaming and remote desktop: Sunshine (`gaming` group) and
+# KRdp (`remote_desktop` group)
+# ------------------------------------------------------------
+# From the home network and WireGuard only.
+#
+# >>> THE TV'S NETWORK IS NOT KNOWN YET. If the TV (Moonlight) is not on
+# >>> 10.10.40.0/24, add its subnet here, or Sunshine will refuse it.
+workstation_firewall_streaming_sources:
+  - 10.10.40.0/24   # home client VLAN
+  - 10.10.99.0/24   # WireGuard
+
+# Sunshine at its default base port 47989 (roles/gaming), from LizardByte's
+# documentation. 47990 is its web UI, where pairing and the admin password
+# are done.
+workstation_firewall_sunshine_tcp_ports:
+  - '47984'
+  - '47989'
+  - '47990'
+  - '48010'
+workstation_firewall_sunshine_udp_ports:
+  - '47998'
+  - '47999'
+  - '48000'
+  - '48002'
+  - '48010'
+
+# KRdp's port. Keep in step with remote_desktop_krdp_port in
+# roles/remote-desktop.
+workstation_firewall_krdp_port: '3389'
+
+# ------------------------------------------------------------
+# node_exporter: hosts with `node_exporter: true`
+# ------------------------------------------------------------
+# Prometheus on forge-ops scrapes from its VLAN-20 address, which the
+# management VLAN rule does not cover (group_vars/all).
+workstation_firewall_node_exporter_sources: "{{ common_monitoring_sources }}"

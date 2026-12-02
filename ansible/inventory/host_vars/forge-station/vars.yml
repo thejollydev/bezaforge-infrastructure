@@ -75,6 +75,7 @@ insync: true           # on both machines (plan step 10)
 syncthing: false
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true    # textfile collector only, as on the laptop; decide
+firewall: true         # UFW from the first run (roles/workstation-firewall)
 plymouth: false        # in laptop_hardware, which this machine is not in
 # Whether the root is btrfs with snapper, as on the laptop, or something
 # else, is an open choice (ADR 0016). False does nothing; true makes
@@ -119,11 +120,15 @@ dotfiles_packages_no_folding:
 ollama_keep_alive: 5m
 # The models to keep are not chosen yet; Open WebUI on forge-ops will ask for
 # what it needs (#1970). The API listens on every interface, as it must for
-# that, and nothing on this machine filters it (see roles/gaming).
+# that. The host firewall (roles/workstation-firewall) does not open
+# Ollama's port 11434: it opens Lemonade's, which replaces Ollama. Until
+# then only the laptop and the management VLAN, which may reach everything
+# here, can call Ollama.
 ollama_models: []
-# ComfyUI has no authentication and runs custom nodes, and this machine has
-# no host firewall, so it listens on this machine only. To use it from the
-# laptop, tunnel it over SSH, or set 0.0.0.0 once a firewall rule limits it.
+# ComfyUI has no authentication and runs custom nodes, so it listens on this
+# machine only. To use it from the laptop, tunnel it over SSH. On 0.0.0.0
+# the host firewall would let the laptop and the whole management VLAN reach
+# it (both are allowed everything), and nothing else.
 comfyui_listen: 127.0.0.1
 
 # ------------------------------------------------------------

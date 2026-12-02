@@ -310,6 +310,12 @@
       tags: base
     - role: networking
       tags: networking
+    # UFW (forge-station; the laptop has `firewall: false`). Here, in the
+    # first play, so the machine is filtered from its first run, before the
+    # later plays start Samba, NFS, Sunshine and the inference API.
+    - role: workstation-firewall
+      tags: workstation-firewall
+      when: firewall | bool
     - role: aur-audit
       tags: aur-audit
 

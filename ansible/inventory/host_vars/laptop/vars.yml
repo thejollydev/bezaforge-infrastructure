@@ -42,6 +42,7 @@ insync: true
 syncthing: true
 winboat: true
 node_exporter: true   # textfile collector only, for the primary-DNS metric
+firewall: false       # no host firewall here; roles/workstation-firewall is off
 plymouth: true
 btrfs: true
 
