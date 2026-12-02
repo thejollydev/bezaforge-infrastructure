@@ -59,15 +59,13 @@ ai_tools: true
 writing_check: true
 gpu_nvidia: false      # AMD card; the nvidia group is not this machine's
 hyprland: false        # KDE only, as the plan says "the same desktop"
-# Bluetooth and Wi-Fi: unknown. The board is the X570 TOMAHAWK WIFI, which
-# has both, and #1970 mentions the DualSense pairing the hypervisor had, so
-# Bluetooth is likely. Left false until someone has looked at the running
-# machine. Note that the `bluetooth` role is in the laptop_hardware group
-# (ADR 0017's map), which this machine is not in: turning the flag on here
-# would enable a bluetooth service nothing installed. Move the role to a
-# group first.
-bluetooth: false
-wifi: false            # unknown, see above; false skips the regulatory-domain tasks
+# Bluetooth and Wi-Fi: the board's onboard Intel AX200 has both (the vault's
+# architecture page). Bluetooth pairs the DualSense directly, which #103 found
+# gives about 125 input reports a second against about 12 through the TV.
+# The tower is wired, so Wi-Fi stays off; false skips the regulatory-domain
+# tasks. The bluetooth role runs in the Arch base play, for every workstation.
+bluetooth: true
+wifi: false
 displaylink: false     # laptop dock
 ios_tools: false       # the laptop's iPhone tooling, in laptop_hardware
 printing: true         # a replica of the laptop's desktop; CUPS finds the printer

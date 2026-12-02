@@ -282,6 +282,10 @@
       when: firewall | bool
     - role: aur-audit
       tags: aur-audit
+    # Every Arch workstation, gated on its `bluetooth` flag: the laptop and
+    # forge-station (the DualSense) both use it. Was in laptop hardware.
+    - role: bluetooth
+      tags: bluetooth
 
 # The storage pools and their jobs (#1967). Right after the Arch base, which
 # installs the LTS kernel ZFS is built for, and before the desktop, because
@@ -343,8 +347,6 @@
   pre_tasks:
     - *workstation_fleet_update_guard
   roles:
-    - role: bluetooth
-      tags: bluetooth
     - role: hardware
       tags: hardware
 
