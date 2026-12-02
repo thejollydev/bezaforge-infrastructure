@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Bring back NFS mounts whose server was down
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nfs-remount
+TimeoutStartSec=10min

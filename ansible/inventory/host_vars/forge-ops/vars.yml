@@ -92,21 +92,28 @@ dns_client_method: resolved
 # bezapool/media + bezapool/downloads mounts REMOVED 2026-07-18 (#485):
 # their only consumers were Jellyfin + Seedbox (retired); the datasets were
 # destroyed on the hypervisor and the exports retired with them.
+# Every mount gives up at boot after x-systemd.mount-timeout if its server
+# is down, and Docker starts anyway; roles/common's nfs-remount timer mounts
+# it when the server is back and restarts restart_container, if set.
 nfs_mounts:
   - src: "10.10.10.10:/bezapool/forge-ops-backup"
     path: "/mnt/bezapool/forge-ops-backup"
+    opts: "defaults,_netdev,nofail,x-systemd.mount-timeout=30"
   # File Browser's three sources (roles/filebrowser, #1968). Hard mounts
   # too: a stalled server makes File Browser's pages hang until it is back,
   # and never lets a write half-land. The server and paths are the
   # filebrowser_nfs_* values below.
   - src: "{{ filebrowser_nfs_server }}:{{ filebrowser_nfs_exports.files }}"
     path: "{{ filebrowser_mount_root }}/files"
+    restart_container: filebrowser
     opts: "{{ filebrowser_nfs_opts }},rw"
   - src: "{{ filebrowser_nfs_server }}:{{ filebrowser_nfs_exports.gdrive }}"
     path: "{{ filebrowser_mount_root }}/gdrive"
+    restart_container: filebrowser
     opts: "{{ filebrowser_nfs_opts }},ro"
   - src: "{{ filebrowser_nfs_server }}:{{ filebrowser_nfs_exports.projects }}"
     path: "{{ filebrowser_mount_root }}/projects"
+    restart_container: filebrowser
     opts: "{{ filebrowser_nfs_opts }},ro"
   # bezapool/vault RO mount REMOVED 2026-06-09 (FORGE-49): its only
   # consumer was Cognee (retired 2026-06-09); the hypervisor export
@@ -147,15 +154,15 @@ filebrowser_nfs_exports:
   gdrive: /bezapool/gdrive
   projects: /bezapool/projects
 
-# Where the three are mounted here. No hyphens: roles/docker turns each path
-# into a .mount unit name by swapping slashes for hyphens, which is only
-# right for a path without any.
+# Where the three are mounted here.
 filebrowser_mount_root: /mnt/filebrowser
 # NFS 4.1, not the 4.2 the backup mount negotiates: 4.2's extended-attribute
 # cache is where this host's kernel faulted on 2026-10-06 (kernel-pin below,
 # #1398), and File Browser needs nothing 4.2 adds. Nothing on these mounts is
 # run or honoured as a device or setuid file.
-filebrowser_nfs_opts: "defaults,_netdev,nofail,nfsvers=4.1,nosuid,nodev,noexec"
+# x-systemd.mount-timeout: with the server down (forge-station off), boot
+# gives up on the mount after 30 seconds instead of holding Docker for it.
+filebrowser_nfs_opts: "defaults,_netdev,nofail,x-systemd.mount-timeout=30,nfsvers=4.1,nosuid,nodev,noexec"
 
 # Compose projects taken down by roles/docker: containers, then the
 # directory under bezaforge_root and the data in it. An entry leaves this

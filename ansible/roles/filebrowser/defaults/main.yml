@@ -12,8 +12,10 @@
 # becomes a workstation. docs/runbooks/filebrowser-on-forge-ops.md.
 #
 # Its three sources are NFS mounts on this host, which roles/common makes
-# from nfs_mounts in host_vars/forge-ops, so docker.service waits for them
-# at boot (roles/docker's wait-for-NFS drop-in). The server and its export
+# from nfs_mounts in host_vars/forge-ops. Docker is ordered after them at
+# boot but does not need them (roles/docker's drop-in): with the server
+# down, File Browser alone stays down, and roles/common's nfs-remount timer
+# restarts it once they are back. The server and its export
 # paths are variables there, because the server moves from forge-hypervisor
 # to forge-station at the cut-over (#1969).
 #

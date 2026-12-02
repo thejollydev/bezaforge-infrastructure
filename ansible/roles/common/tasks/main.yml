@@ -359,6 +359,39 @@
   loop: "{{ nfs_mounts }}"
   when: nfs_client | bool
 
+# A mount whose server is down at boot gives up after its
+# x-systemd.mount-timeout and is never tried again; Docker no longer waits
+# for it (roles/docker's drop-in wants, not requires, the mounts). This
+# timer tries each missing mount every five minutes and restarts the
+# container that needs it (an nfs_mounts item's restart_container) once it
+# is back, so forge-ops runs with forge-station off and recovers when it
+# returns.
+- name: Install the NFS remount script
+  ansible.builtin.template:
+    src: nfs-remount.sh.j2
+    dest: /usr/local/sbin/nfs-remount
+    mode: '0755'
+  when: nfs_client | bool
+
+- name: Install the NFS remount service and timer
+  ansible.builtin.template:
+    src: "nfs-remount.{{ item }}.j2"
+    dest: "/etc/systemd/system/nfs-remount.{{ item }}"
+    mode: '0644'
+  loop:
+    - service
+    - timer
+  when: nfs_client | bool
+  register: common_nfs_remount_units
+
+- name: Start the NFS remount timer
+  ansible.builtin.systemd_service:
+    name: nfs-remount.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ common_nfs_remount_units is changed }}"
+  when: nfs_client | bool
+
 # A mount dropped from nfs_mounts would otherwise stay in fstab and stay
 # mounted — the mount module only acts on what it is given. Retiring one
 # used to be a hand step (#485); nfs_mounts_retired makes it part of the

@@ -18,9 +18,12 @@ How the pieces fit:
   (`nfs_server_exports` in its host_vars, `roles/nfs-server`). The share is
   the one read-write export, and it squashes every user from forge-ops to the
   share's owner, `bezashare` (1500:1500). The other two are read-only.
-- forge-ops mounts them from `nfs_mounts` (`roles/common`), and Docker waits
-  for them at boot (`roles/docker`'s wait-for-NFS drop-in), as it already
-  does for the backup mount. The server and paths are the `filebrowser_nfs_*`
+- forge-ops mounts them from `nfs_mounts` (`roles/common`). Docker is
+  ordered after them at boot but does not require them (`roles/docker`'s
+  drop-in), so with the file server off the rest of forge-ops still starts.
+  Each mount gives up after 30 seconds, and `roles/common`'s `nfs-remount`
+  timer tries again every five minutes, restarting File Browser once its
+  sources are back. The server and paths are the `filebrowser_nfs_*`
   values in `host_vars/forge-ops/vars.yml`.
 - `roles/filebrowser` runs the `filebrowser` compose project in
   `/opt/bezaforge/filebrowser`, as 1500:1500, behind Traefik by its labels.
@@ -99,8 +102,8 @@ creates both logins, and you give the owner's login write access once by hand
 
 ## 3. Deploy forge-ops
 
-**This restarts Docker on forge-ops**, because the wait-for-NFS drop-in gains
-the three mounts. Every container restarts, AdGuard and Traefik included; for
+**This restarts Docker on forge-ops**, because its NFS drop-in gains the
+three mounts. Every container restarts, AdGuard and Traefik included; for
 that minute the fleet resolves through the secondary (dnsmasq). Pick a quiet
 moment.
 
