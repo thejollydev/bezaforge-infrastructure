@@ -95,6 +95,19 @@ dns_client_method: resolved
 nfs_mounts:
   - src: "10.10.10.10:/bezapool/forge-ops-backup"
     path: "/mnt/bezapool/forge-ops-backup"
+  # File Browser's three sources (roles/filebrowser, #1968). Hard mounts
+  # too: a stalled server makes File Browser's pages hang until it is back,
+  # and never lets a write half-land. The server and paths are the
+  # filebrowser_nfs_* values below.
+  - src: "{{ filebrowser_nfs_server }}:{{ filebrowser_nfs_exports.files }}"
+    path: "{{ filebrowser_mount_root }}/files"
+    opts: "{{ filebrowser_nfs_opts }},rw"
+  - src: "{{ filebrowser_nfs_server }}:{{ filebrowser_nfs_exports.gdrive }}"
+    path: "{{ filebrowser_mount_root }}/gdrive"
+    opts: "{{ filebrowser_nfs_opts }},ro"
+  - src: "{{ filebrowser_nfs_server }}:{{ filebrowser_nfs_exports.projects }}"
+    path: "{{ filebrowser_mount_root }}/projects"
+    opts: "{{ filebrowser_nfs_opts }},ro"
   # bezapool/vault RO mount REMOVED 2026-06-09 (FORGE-49): its only
   # consumer was Cognee (retired 2026-06-09); the hypervisor export
   # stanza was retired with it.
@@ -108,6 +121,41 @@ nfs_mounts_retired:
   # vaultsync (also uid 1000, until #965 moved it to 900). The export
   # stanzas for 10.10.20.20 and 10.10.10.20 were removed with it.
   - /mnt/bezapool/gdrive
+
+# ------------------------------------------------------------
+# File Browser (roles/filebrowser), files.bezaforge.dev
+# ------------------------------------------------------------
+# Moved here from forge-files, CT 104 on the hypervisor, by #1968:
+# docs/runbooks/filebrowser-on-forge-ops.md. Its passwords are
+# vault_filebrowser_admin_password and vault_filebrowser_phone_password in
+# this host's vault.yml (scripts/filebrowser-vault-setup.py).
+filebrowser_manage: true
+
+# The file server and its three exports. forge-hypervisor serves them until
+# the cut-over (#1969); then forge-station does, from the reshaped pools, and
+# these four values change together, in the same change that sets
+# forge-station's address:
+#   filebrowser_nfs_server: <forge-station's address>
+#   files:    /bezapool/files
+#   gdrive:   /backuppool/gdrive
+#   projects: /bezapool/projects
+# Each server lists the same paths in its nfs_server_exports, for this host's
+# two addresses only, with the share squashed to its owner (1500).
+filebrowser_nfs_server: 10.10.10.10
+filebrowser_nfs_exports:
+  files: /sharepool/files
+  gdrive: /bezapool/gdrive
+  projects: /bezapool/projects
+
+# Where the three are mounted here. No hyphens: roles/docker turns each path
+# into a .mount unit name by swapping slashes for hyphens, which is only
+# right for a path without any.
+filebrowser_mount_root: /mnt/filebrowser
+# NFS 4.1, not the 4.2 the backup mount negotiates: 4.2's extended-attribute
+# cache is where this host's kernel faulted on 2026-10-06 (kernel-pin below,
+# #1398), and File Browser needs nothing 4.2 adds. Nothing on these mounts is
+# run or honoured as a device or setuid file.
+filebrowser_nfs_opts: "defaults,_netdev,nofail,nfsvers=4.1,nosuid,nodev,noexec"
 
 # Compose projects taken down by roles/docker: containers, then the
 # directory under bezaforge_root and the data in it. An entry leaves this
@@ -229,6 +277,12 @@ systemd_masked_units:
 # --- health-check expectations (health.yml) ---
 # The services that, if down, mean the fleet is degraded: DNS, ingress,
 # the work tracker, and the monitoring pipeline.
+# File Browser's sources. If one is missing, File Browser refuses to start
+# (its require-nfs.sh), and this says why.
+health_expected_mounts:
+  - {path: /mnt/filebrowser/files, fstype: nfs4}
+  - {path: /mnt/filebrowser/gdrive, fstype: nfs4}
+  - {path: /mnt/filebrowser/projects, fstype: nfs4}
 health_expected_containers:
   - adguard
   - traefik

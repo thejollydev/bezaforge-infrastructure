@@ -69,7 +69,6 @@
     mode: '0644'
   loop:
     - bezacore-office.yml
-    - files.yml
 
 # The ERP route is a template: its backend moves from forge-erp to a
 # container on this host (#1965), and the variable says which.
@@ -87,6 +86,9 @@
 # remove the retired route explicitly — Traefik hot-reloads it away.
 # brizza-dash.yml joins it 2026-08-30: forge-brizza was retired with
 # Brizza v1, so the route pointed at a host that no longer answers.
+# files.yml joins it with #1968: File Browser moved from forge-files to a
+# container on this host, routed by its own labels (roles/filebrowser). Two
+# routers for one host name would leave Traefik to pick between them.
 - name: Remove retired off-box routes
   ansible.builtin.file:
     path: "{{ bezaforge_root }}/traefik/config/dynamic/{{ item }}"
@@ -94,6 +96,7 @@
   loop:
     - studio.yml
     - brizza-dash.yml
+    - files.yml
 
 # ------------------------------------------------------------
 # SSL certificate storage

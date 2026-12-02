@@ -1,0 +1,45 @@
+# {{ ansible_managed }}
+# File Browser Quantum (roles/filebrowser). The values that are secret are in
+# .env beside this file; the config is config.yaml beside it.
+networks:
+  bezaforge-net:
+    external: true
+
+services:
+  filebrowser:
+    # The full image, not -slim: it carries ffmpeg and ffprobe, which File
+    # Browser uses for video thumbnails and previews.
+    image: gtstef/filebrowser:2.0.2-stable@sha256:de2b4c4d18485ea202ab2cdada5bd25d8f0b8ed071712c8216a67194c31285ae
+    container_name: filebrowser
+    restart: unless-stopped
+    # The share's owner. The image's own user (1000) would also end up as
+    # 1500 on the share, which squashes every client user to it, but running
+    # as the owner keeps the data directory and the share in one ownership.
+    user: "{{ filebrowser_uid }}:{{ filebrowser_gid }}"
+    # require-nfs.sh refuses to start File Browser unless every source is an
+    # NFS mount, then hands over to it with these arguments.
+    entrypoint: ["/bin/sh", "/usr/local/bin/require-nfs.sh"]
+    command: ["-c", "/config/config.yaml"]
+    environment:
+      - FILEBROWSER_CONFIG=/config/config.yaml
+      # The image sets its own; this matches server.database.path in config.yaml.
+      - FILEBROWSER_DATABASE_PATH=/home/filebrowser/data/filebrowser.sqlite
+      - FILEBROWSER_ADMIN_PASSWORD=${FILEBROWSER_ADMIN_PASSWORD}
+    volumes:
+      - {{ filebrowser_dir }}/config.yaml:/config/config.yaml:ro
+      - {{ filebrowser_dir }}/require-nfs.sh:/usr/local/bin/require-nfs.sh:ro
+      - {{ filebrowser_dir }}/data:/home/filebrowser/data
+      - {{ filebrowser_cache_dir }}:/home/filebrowser/cache
+{% for source in filebrowser_sources %}
+      - {{ source.host_path }}:{{ source.path }}:{{ 'rw' if source.writable else 'ro' }}
+{% endfor %}
+    networks:
+      - bezaforge-net
+    # No ports: Traefik reaches it over bezaforge-net, and nothing else on
+    # the network can.
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.filebrowser.rule=Host(`files.{{ domain }}`)"
+      - "traefik.http.routers.filebrowser.entrypoints=websecure"
+      - "traefik.http.routers.filebrowser.tls.certresolver=letsencrypt"
+      - "traefik.http.services.filebrowser.loadbalancer.server.port=80"
