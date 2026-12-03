@@ -1,7 +1,12 @@
 # Managed by Ansible — docker role
-# Holds docker.service until NFS mounts are active so containers
-# don't bind-mount empty mountpoints when started before NFS comes up.
+# Orders docker.service after the NFS mounts, so a container that uses one
+# finds it mounted when the server is up. Wants=, not Requires=: if a server
+# is down (forge-station off), its mount fails after x-systemd.mount-timeout
+# and Docker starts anyway, so AdGuard, Traefik and the rest do not wait on
+# it. A container that needs a mount checks for it itself (File Browser's
+# require-nfs.sh), and roles/common's nfs-remount timer brings the mount
+# back once the server is.
 [Unit]
-RequiresMountsFor={% for m in nfs_mounts %}{{ m.path }}{% if not loop.last %} {% endif %}{% endfor %}
+Wants={% for m in nfs_mounts %}{{ m.path | regex_replace('^/', '') | replace('-', '\\x2d') | replace('/', '-') }}.mount{% if not loop.last %} {% endif %}{% endfor %}
 
-After={% for m in nfs_mounts %}{{ m.path | regex_replace('^/', '') | replace('/', '-') }}.mount{% if not loop.last %} {% endif %}{% endfor %}
+After={% for m in nfs_mounts %}{{ m.path | regex_replace('^/', '') | replace('-', '\\x2d') | replace('/', '-') }}.mount{% if not loop.last %} {% endif %}{% endfor %}

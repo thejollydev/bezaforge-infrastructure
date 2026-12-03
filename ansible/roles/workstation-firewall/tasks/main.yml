@@ -1,0 +1,132 @@
+---
+# ============================================================
+# workstation-firewall role: UFW on an Arch workstation
+#
+# The house pattern from roles/common: defaults first, then the allow
+# rules, then enable. Every allow rule, the laptop's above all, is in place
+# before UFW is enabled, so a run over SSH from the laptop never shuts
+# itself out. Sources and ports are in defaults/main.yml.
+# ============================================================
+
+- name: Install ufw
+  community.general.pacman:
+    name: ufw
+    state: present
+
+# The rules below are what keep SSH open once the default turns to deny.
+# Stop before enabling anything if neither source list has an entry.
+- name: Check that the firewall will still let the admin in
+  ansible.builtin.assert:
+    that:
+      - (workstation_firewall_admin_sources | length) + (workstation_firewall_full_access_sources | length) > 0
+    fail_msg: >-
+      workstation_firewall_admin_sources and
+      workstation_firewall_full_access_sources are both empty. Enabling UFW
+      would shut out the SSH session this playbook runs over.
+    quiet: true
+
+- name: Set UFW default deny incoming
+  community.general.ufw:
+    direction: incoming
+    default: deny
+
+- name: Set UFW default allow outgoing
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+
+# ------------------------------------------------------------
+# Allowed everything: the laptop and the management VLAN
+# ------------------------------------------------------------
+- name: Allow everything from the admin laptop (WiFi + WireGuard)
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+  loop: "{{ workstation_firewall_admin_sources }}"
+
+- name: Allow everything from the management VLAN
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+  loop: "{{ workstation_firewall_full_access_sources }}"
+
+# ------------------------------------------------------------
+# Services, each on the hosts that run it
+# ------------------------------------------------------------
+- name: Allow the Lemonade API from forge-ops
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: "{{ workstation_firewall_lemonade_port | string }}"
+    proto: tcp
+  loop: "{{ workstation_firewall_lemonade_sources }}"
+  when: "'inference' in group_names"
+
+- name: Allow NFS from forge-ops
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: '2049'
+    proto: tcp
+  loop: "{{ workstation_firewall_nfs_sources }}"
+  when: "'storage' in group_names"
+
+- name: Allow Samba from the home network, WireGuard and management
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.0 }}"
+    port: "{{ item.1 }}"
+    proto: tcp
+  loop: "{{ workstation_firewall_samba_sources | product(workstation_firewall_samba_tcp_ports) | list }}"
+  when: "'storage' in group_names"
+
+- name: Allow Sunshine TCP from the home network and WireGuard
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.0 }}"
+    port: "{{ item.1 }}"
+    proto: tcp
+  loop: "{{ workstation_firewall_streaming_sources | product(workstation_firewall_sunshine_tcp_ports) | list }}"
+  when: "'gaming' in group_names"
+
+- name: Allow Sunshine UDP from the home network and WireGuard
+  community.general.ufw:
+    rule: allow
+    src: "{{ item.0 }}"
+    port: "{{ item.1 }}"
+    proto: udp
+  loop: "{{ workstation_firewall_streaming_sources | product(workstation_firewall_sunshine_udp_ports) | list }}"
+  when: "'gaming' in group_names"
+
+- name: Allow KRdp from the home network and WireGuard
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: "{{ workstation_firewall_krdp_port | string }}"
+    proto: tcp
+  loop: "{{ workstation_firewall_streaming_sources }}"
+  when: "'remote_desktop' in group_names"
+
+- name: Allow the Prometheus node_exporter scrape
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: '9100'
+    proto: tcp
+  loop: "{{ workstation_firewall_node_exporter_sources }}"
+  when: node_exporter | bool
+
+# ------------------------------------------------------------
+# Enable, last
+# ------------------------------------------------------------
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+
+# On Arch, `ufw enable` loads the rules now but nothing loads them at boot
+# unless ufw.service is enabled.
+- name: Enable ufw.service at boot
+  ansible.builtin.systemd_service:
+    name: ufw
+    enabled: true
+    state: started

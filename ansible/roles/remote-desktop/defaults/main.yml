@@ -58,5 +58,6 @@ remote_desktop_krdp_settings:
 # the next login.
 remote_desktop_krdp_unit: app-org.kde.krdpserver.service
 
-# Firewall: none is changed. TCP 3389 needs opening on the LAN and
-# WireGuard only, once a firewall exists (see roles/gaming).
+# Firewall: none is changed here. roles/workstation-firewall opens the KRdp
+# port to the home network and WireGuard (workstation_firewall_krdp_port;
+# keep it in step with remote_desktop_krdp_port).

@@ -29,6 +29,12 @@ backup_services:
       # Watched drop-folder; files are moved into library/ after import.
       # config/ (app.db, settings) + library/ (metadata.db + books) → bezapool.
       - "ingest/"
+  - name: filebrowser
+    # data/ is File Browser's database: its logins, the owner's write
+    # access, share links. The cache is previews and zips, rebuilt on demand.
+    # The files themselves are on the file server, which has its own copies.
+    excludes:
+      - "cache/"
   - name: gitea
   - name: grafana
   # harbor removed 2026-05-17 (retired — see ROADMAP carryover #8)

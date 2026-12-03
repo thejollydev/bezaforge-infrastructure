@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Brings back an NFS mount whose server was down: at boot, a mount gives up
+# after x-systemd.mount-timeout and nothing tries it again. For each mount
+# in nfs_mounts that is not mounted, start its .mount unit. When it comes
+# up, restart the container that needs it (restart_container), because a
+# container that has been failing waits longer each time before Docker
+# tries it again. A server still down fails here quietly, every run.
+set -u
+
+declare -A restart=()
+{% for m in nfs_mounts %}
+path={{ m.path | quote }}
+if ! mountpoint -q "$path"; then
+  unit=$(systemd-escape --path --suffix=mount "$path")
+  if timeout 60 systemctl start "$unit" 2>/dev/null && mountpoint -q "$path"; then
+    echo "nfs-remount: mounted $path"
+{% if m.restart_container is defined %}
+    restart[{{ m.restart_container | quote }}]=1
+{% endif %}
+  else
+    echo "nfs-remount: $path still not mounted (server down?)"
+  fi
+fi
+{% endfor %}
+
+for c in "${!restart[@]}"; do
+  if docker container inspect "$c" >/dev/null 2>&1; then
+    docker restart "$c" >/dev/null && echo "nfs-remount: restarted $c"
+  fi
+done
+exit 0

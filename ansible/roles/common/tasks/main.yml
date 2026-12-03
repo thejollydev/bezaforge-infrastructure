@@ -172,16 +172,16 @@
     port: '22'
     proto: tcp
 
-# The admin laptop SSHes from outside the mgmt VLAN (Home WiFi +
-# WireGuard). Without these the common role would lock it out the moment
-# it enables UFW on a host that doesn't already have these rules hand-added
-# (forge-ai). Sources defined in group_vars/all (common_admin_ssh_sources).
-- name: Allow SSH from admin sources (laptop — WiFi + WireGuard)
+# The admin laptop works from outside the mgmt VLAN (Home WiFi +
+# WireGuard). It and forge-station are the two main machines and reach
+# everything, as the mgmt VLAN (where forge-station is) already does below.
+# Without this the common role would lock the laptop out the moment it
+# enables UFW on a host that doesn't already have the rule hand-added.
+# Sources in group_vars/all (common_admin_ssh_sources; once SSH only).
+- name: Allow full access from admin sources (laptop — WiFi + WireGuard)
   community.general.ufw:
     rule: allow
     src: "{{ item }}"
-    port: '22'
-    proto: tcp
   loop: "{{ common_admin_ssh_sources | default([]) }}"
 
 # Prometheus (forge-ops) scrapes node_exporter on tcp/9100 from its
@@ -357,6 +357,39 @@
     opts: "{{ item.opts | default('defaults,_netdev,nofail') }}"
     state: mounted
   loop: "{{ nfs_mounts }}"
+  when: nfs_client | bool
+
+# A mount whose server is down at boot gives up after its
+# x-systemd.mount-timeout and is never tried again; Docker no longer waits
+# for it (roles/docker's drop-in wants, not requires, the mounts). This
+# timer tries each missing mount every five minutes and restarts the
+# container that needs it (an nfs_mounts item's restart_container) once it
+# is back, so forge-ops runs with forge-station off and recovers when it
+# returns.
+- name: Install the NFS remount script
+  ansible.builtin.template:
+    src: nfs-remount.sh.j2
+    dest: /usr/local/sbin/nfs-remount
+    mode: '0755'
+  when: nfs_client | bool
+
+- name: Install the NFS remount service and timer
+  ansible.builtin.template:
+    src: "nfs-remount.{{ item }}.j2"
+    dest: "/etc/systemd/system/nfs-remount.{{ item }}"
+    mode: '0644'
+  loop:
+    - service
+    - timer
+  when: nfs_client | bool
+  register: common_nfs_remount_units
+
+- name: Start the NFS remount timer
+  ansible.builtin.systemd_service:
+    name: nfs-remount.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ common_nfs_remount_units is changed }}"
   when: nfs_client | bool
 
 # A mount dropped from nfs_mounts would otherwise stay in fstab and stay

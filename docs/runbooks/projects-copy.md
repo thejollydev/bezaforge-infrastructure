@@ -9,7 +9,7 @@ or pushed yet, and sanoid's snapshots let you go back to an earlier day.
 |---|---|---|---|
 | Laptop | `~/Projects` | send-only | by hand (step 4) |
 | forge-hypervisor | `/bezapool/projects` (ZFS, snapshotted) | receive-only | `roles/syncthing` (`syncthing_extra_folders`) |
-| forge-files | `/srv/projects`, a read-only bind mount | — | `roles/forge-files-host`, `roles/filebrowser` |
+| forge-ops | `/mnt/filebrowser/projects`, a read-only NFS mount, `/srv/projects` in File Browser's container | — | `roles/nfs-server` (the export), `roles/common` (the mount), `roles/filebrowser` |
 
 - **What stays on the laptop:** secrets (`.env` files, Terraform state and
   `.tfvars`, `.terraform`, keys, `settings.local.json`), build output and
@@ -46,18 +46,20 @@ errors on a dataset that does not exist, so this comes first.
 
 ### 2. The hypervisor side
 
-Adds the receive-only folder, its snapshots, and the read-only bind mount
-into forge-files. The `forge-files-host` tag restarts the container when the
-mounts change.
+Adds the receive-only folder, its snapshots, and the read-only NFS export
+to forge-ops.
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-hypervisor --tags syncthing,sanoid,forge-files-host --ask-vault-pass
+cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-hypervisor --tags syncthing,sanoid,nfs-server --ask-vault-pass
 ```
 
 ### 3. File Browser
 
+Mounts the export on forge-ops and starts File Browser with it
+(`docs/runbooks/filebrowser-on-forge-ops.md`).
+
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-files --tags filebrowser --ask-vault-pass
+cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-ops --tags common,docker,filebrowser --ask-become-pass --ask-vault-pass
 ```
 
 ### 4. The laptop side (by hand)
