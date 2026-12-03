@@ -413,7 +413,9 @@
     - role: remote-desktop
       tags: remote-desktop
 
-# Local AI on the AMD card (forge-station): Ollama and ComfyUI, after gpu-amd.
+# Local AI on the AMD card (forge-station): Lemonade and ComfyUI, after gpu-amd.
+# Lemonade replaces Ollama here (#1970); roles/ollama stays only for forge-ai
+# until that VM is retired with Proxmox (#1971).
 - name: Workstations, inference
   hosts: inference
   become: true
@@ -421,10 +423,10 @@
   pre_tasks:
     - *workstation_fleet_update_guard
   roles:
-    - role: ollama
-      tags: ollama
-    # After ollama: the two share the card, and Ollama's keep-alive is what
-    # gives the VRAM back between requests.
+    - role: lemonade
+      tags: lemonade
+    # After lemonade: the two share the card, and Lemonade's auto_evict is
+    # what gives the VRAM back between requests.
     - role: comfyui
       tags: comfyui
 

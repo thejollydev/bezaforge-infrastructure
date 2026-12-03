@@ -3,7 +3,7 @@
 # AI coding CLIs and desktop agents
 # ------------------------------------------------------------
 # Covers: Antigravity CLI (agy) · Antigravity 2.0 · Antigravity IDE · ChatGPT
-# desktop · OpenCode · Codex CLI · Never4gA.
+# desktop · OpenCode · Codex CLI · Never4gA · Goose · Cherry Studio.
 #
 # ⚠️ INSTALL-IF-ABSENT, NEVER CONVERGE-TO-VERSION.
 # Every tool here ships a self-updater. If these tasks asserted the pinned
@@ -313,6 +313,23 @@
   become: false
   kewlfft.aur.aur:
     name: opencode-desktop
+    state: present
+    use: paru
+
+# ------------------------------------------------------------
+# Local-model desktop apps (#1970)
+# ------------------------------------------------------------
+# Goose: the agent that runs on local models alone, with its own desktop
+# app. Cherry Studio: a desktop chat client. Both point at Lemonade on
+# forge-station (port 13305, OpenAI-style API); that is set in each app,
+# not here. AUR -bin packages of the projects' own release builds, so
+# aur-audit watches them like the rest.
+- name: Install Goose and Cherry Studio
+  become: false
+  kewlfft.aur.aur:
+    name:
+      - goose-desktop-bin
+      - cherry-studio-bin
     state: present
     use: paru
 

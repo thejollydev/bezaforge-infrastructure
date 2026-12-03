@@ -113,21 +113,14 @@ dotfiles_packages_no_folding:
   - gemini
 
 # ------------------------------------------------------------
-# Local AI (roles/ollama, roles/comfyui)
+# Local AI (roles/lemonade, roles/comfyui)
 # ------------------------------------------------------------
-# Ollama comes from the Arch repositories (the ROCm build), not the release
-# bundles. How long an idle model stays in VRAM: the role's 24h default
-# is for a server with nothing else on the card. This machine plays games
-# on the same card, so a model leaves it five minutes after its last
-# request (upstream's default). Decide; set 0 to unload at once.
-ollama_keep_alive: 5m
-# The models to keep are not chosen yet; Open WebUI on forge-ops will ask for
-# what it needs (#1970). The API listens on every interface, as it must for
-# that. The host firewall (roles/workstation-firewall) does not open
-# Ollama's port 11434: it opens Lemonade's, which replaces Ollama. Until
-# then only the laptop and the management VLAN, which may reach everything
-# here, can call Ollama.
-ollama_models: []
+# Lemonade replaces Ollama (#1970); its settings are the role's defaults:
+# every interface on port 13305, one model at a time, unloaded by idle time
+# and GPU memory pressure so games get the card (auto_evict), and the
+# llama.cpp backend left to Lemonade until #1970 benchmarks Vulkan against
+# ROCm. The host firewall (roles/workstation-firewall) lets forge-ops and the
+# laptop reach the port. Which models to keep is chosen when it runs.
 # ComfyUI has no authentication and runs custom nodes, so it listens on this
 # machine only. To use it from the laptop, tunnel it over SSH. On 0.0.0.0
 # the host firewall would let the laptop and the whole management VLAN reach
