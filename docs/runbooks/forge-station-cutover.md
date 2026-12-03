@@ -118,8 +118,19 @@ Run it a second time. It should report `changed=0`.
 ## 6. Bring forge-ops up to date
 
 ```bash
-ansible-playbook ansible/site.yml --limit forge-ops --tags monitoring,services --ask-become-pass --ask-vault-pass
+ansible-playbook ansible/site.yml --limit forge-ops --tags adguard,monitoring,services --ask-become-pass --ask-vault-pass
+ansible-playbook ansible/site.yml --limit forge-edge --tags dnsmasq --ask-become-pass --ask-vault-pass
 ```
+
+- `adguard` and `dnsmasq` rename the DNS record: `forge-hypervisor.bezaforge.dev`
+  becomes `forge-station.bezaforge.dev`, still `10.10.10.10`, and
+  `forge-ai.bezaforge.dev` goes. dnsmasq is rewritten whole. AdGuard only
+  adds what is missing and reports the extras: check that the report names
+  exactly those two old records, then remove them:
+
+  ```bash
+  ansible-playbook ansible/site.yml --limit forge-ops --tags adguard -e adguard_rewrites_prune=true --ask-become-pass --ask-vault-pass
+  ```
 
 - `monitoring` replaces the hypervisor's and forge-ai's scrape jobs with
   forge-station's, left out of Host Down because it may be off, and drops the
@@ -136,7 +147,9 @@ forge-ops' NFS mounts come back by themselves within five minutes
 
 ## 7. Check it
 
-- `ssh <you>@10.10.10.10 'sudo zpool status; sudo ufw status; snapper list-configs'`:
+- `getent hosts forge-station` answers `10.10.10.10`, and
+  `scripts/dns-parity-check.sh` reports the two resolvers agree.
+- `ssh <you>@forge-station 'sudo zpool status; sudo ufw status; snapper list-configs'`:
   both pools `ONLINE`; ufw active; `root` and `home` configs.
 - On forge-ops, `mount | grep nfs` lists the backup mount and File
   Browser's three, and `https://files.bezaforge.dev` shows the share, the
