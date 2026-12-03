@@ -23,8 +23,14 @@ Commands run from the repository on the laptop unless they say otherwise.
 - A USB stick with the **Debian 13 netinst** image, written with
   `sudo dd if=debian-13.*-amd64-netinst.iso of=/dev/sdX bs=4M status=progress oflag=sync`
   (check `sdX` with `lsblk` first: `dd` overwrites whatever it is given).
-- A monitor and keyboard on the M920Q. It is in U13, cabled to router port 4,
-  whose untagged network is management.
+- A monitor and keyboard on the M920Q. It is in U13, cabled to router port 4.
+- **Router port 4 on the management network.** Its profile is still AI
+  (VLAN 50) from forge-agents (the vault's architecture page, port map). In
+  the Omada controller, set port 4's profile to the one whose untagged
+  network is Management (10), as port 3's is for the hypervisor. Otherwise
+  `10.10.10.30` has no route.
+- The machine has no operating system: it was wiped when forge-agents was
+  retired on 2026-10-21 (ADR 0018).
 - The mail-relay app password. It is in forge-hypervisor's `vault.yml`, as
   `vault_mail_relay_user` and `vault_mail_relay_password`.
 
