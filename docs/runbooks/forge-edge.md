@@ -60,8 +60,20 @@ ssh -t root@10.10.10.10 /root/netboot-debian.sh --mac e8:6a:64:c5:f5:21 \
 ```
 
 It also takes the `dns-` lines out and installs the key, so part 3's
-`ssh-copy-id` is already done. The BIOS settings in part 1 still need a
-keyboard, once.
+`ssh-copy-id` is already done.
+
+Part 1's BIOS settings then need no keyboard either: the kernel's `think-lmi`
+driver exposes them, and no BIOS password is set.
+
+```bash
+ssh <admin>@10.10.10.30
+cd "/sys/class/firmware-attributes/thinklmi/attributes"
+sudo cat "After Power Loss/current_value" "Wake on LAN/current_value" "Intel(R) Manageability Control/current_value"
+echo "Power On" | sudo tee "After Power Loss/current_value"
+```
+
+The M920Q has AMT hardware (Intel(R) Manageability Control, and an AMT
+serial-over-LAN device at `00:16.3`), not provisioned.
 
 From the stick, the text installer (**Install**, not Graphical install).
 
