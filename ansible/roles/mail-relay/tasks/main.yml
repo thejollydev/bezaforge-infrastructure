@@ -16,6 +16,11 @@
 # configure: Debian installs no mail server by default. The role installs
 # one, and points root's mail at the admin with an alias instead of
 # Proxmox's /root/.forward.
+#
+# On forge-station (Arch), which takes over the pools and so their ZFS mail
+# at the cut-over (#1969), the same: Postfix is installed and root aliased.
+# Arch's Postfix has no Berkeley DB, so its maps are lmdb, and its aliases
+# are in /etc/postfix/aliases rather than /etc/aliases.
 
 - name: Assert the relay account is set
   ansible.builtin.assert:
@@ -28,34 +33,52 @@
     quiet: true
   no_log: true
 
+- name: Choose the map type and aliases file for this system
+  ansible.builtin.set_fact:
+    mail_relay_map_type: "{{ 'lmdb' if ansible_facts['os_family'] == 'Archlinux' else 'hash' }}"
+    mail_relay_map_suffix: "{{ 'lmdb' if ansible_facts['os_family'] == 'Archlinux' else 'db' }}"
+    mail_relay_aliases_path: >-
+      {{ '/etc/postfix/aliases' if ansible_facts['os_family'] == 'Archlinux' else '/etc/aliases' }}
+
 # The answers apt would otherwise ask for. Read only when Postfix is first
 # installed; an installed Postfix keeps its own main.cf, and the tasks below
 # change only the lines they name.
-- name: Preseed Postfix's install questions
-  ansible.builtin.debconf:
-    name: postfix
-    question: "{{ item.question }}"
-    vtype: "{{ item.vtype }}"
-    value: "{{ item.value }}"
-  loop:
-    - {question: postfix/main_mailer_type, vtype: select, value: Internet Site}
-    - {question: postfix/mailname, vtype: string, value: "{{ mail_relay_mailname }}"}
-  loop_control:
-    label: "{{ item.question }}"
+- name: Install Postfix on Debian
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: Preseed Postfix's install questions
+      ansible.builtin.debconf:
+        name: postfix
+        question: "{{ item.question }}"
+        vtype: "{{ item.vtype }}"
+        value: "{{ item.value }}"
+      loop:
+        - {question: postfix/main_mailer_type, vtype: select, value: Internet Site}
+        - {question: postfix/mailname, vtype: string, value: "{{ mail_relay_mailname }}"}
+      loop_control:
+        label: "{{ item.question }}"
 
-- name: Install Postfix
-  ansible.builtin.apt:
+    - name: Install Postfix
+      ansible.builtin.apt:
+        name: postfix
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # Postfix cannot log in to the relay without a SASL mechanism, and this
+    # is not installed with it.
+    - name: Install the SASL modules
+      ansible.builtin.apt:
+        name: libsasl2-modules
+        state: present
+
+# Arch's postfix pulls in libsasl, which carries the PLAIN and LOGIN
+# mechanisms, and postfix-lmdb for its maps. Nothing is asked at install.
+- name: Install Postfix on Arch
+  community.general.pacman:
     name: postfix
     state: present
-    update_cache: true
-    cache_valid_time: 3600
-
-# Postfix cannot log in to the relay without a SASL mechanism, and this is
-# not installed with it.
-- name: Install the SASL modules
-  ansible.builtin.apt:
-    name: libsasl2-modules
-    state: present
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Write the relay credentials
   ansible.builtin.template:
@@ -70,19 +93,19 @@
 
 - name: Check whether the credentials map exists
   ansible.builtin.stat:
-    path: /etc/postfix/sasl_passwd.db
+    path: "/etc/postfix/sasl_passwd.{{ mail_relay_map_suffix }}"
   register: mail_relay_map
 
 - name: Build the credentials map
   ansible.builtin.command:
-    cmd: postmap /etc/postfix/sasl_passwd
+    cmd: postmap {{ mail_relay_map_type }}:/etc/postfix/sasl_passwd
   when: mail_relay_credentials.changed or not mail_relay_map.stat.exists
   changed_when: true
   notify: Restart postfix
 
 - name: Keep the credentials map private
   ansible.builtin.file:
-    path: /etc/postfix/sasl_passwd.db
+    path: "/etc/postfix/sasl_passwd.{{ mail_relay_map_suffix }}"
     owner: root
     group: root
     mode: "0600"
@@ -95,28 +118,45 @@
     path: /etc/postfix/main.cf
     regexp: "^{{ item.key }}\\s*="
     line: "{{ item.key }} = {{ item.value }}"
-  loop:
-    - {key: myhostname, value: "{{ mail_relay_hostname }}"}
-    # Nothing on the network sends through this host, so Postfix listens
-    # on loopback only. An "Internet Site" install would otherwise listen
-    # on every address.
-    - {key: inet_interfaces, value: loopback-only}
-    - {key: relayhost, value: "{{ mail_relay_host }}"}
-    - {key: smtp_sasl_auth_enable, value: "yes"}
-    - {key: smtp_sasl_password_maps, value: "hash:/etc/postfix/sasl_passwd"}
-    - {key: smtp_sasl_security_options, value: noanonymous}
-    - {key: smtp_tls_security_level, value: secure}
-    - {key: smtp_tls_CAfile, value: /etc/ssl/certs/ca-certificates.crt}
+  loop: "{{ mail_relay_main_cf + mail_relay_main_cf_os }}"
   loop_control:
     label: "{{ item.key }}"
   notify: Restart postfix
+  vars:
+    mail_relay_main_cf:
+      - {key: myhostname, value: "{{ mail_relay_hostname }}"}
+      # Nothing on the network sends through this host, so Postfix listens
+      # on loopback only. An "Internet Site" install would otherwise listen
+      # on every address.
+      - {key: inet_interfaces, value: loopback-only}
+      - {key: relayhost, value: "{{ mail_relay_host }}"}
+      - {key: smtp_sasl_auth_enable, value: "yes"}
+      - {key: smtp_sasl_password_maps, value: "{{ mail_relay_map_type }}:/etc/postfix/sasl_passwd"}
+      - {key: smtp_sasl_security_options, value: noanonymous}
+      - {key: smtp_tls_security_level, value: secure}
+      - {key: smtp_tls_CAfile, value: /etc/ssl/certs/ca-certificates.crt}
+    # Arch's main.cf names its alias map already, but by the default
+    # database type; stated here so newaliases and local delivery agree
+    # on the file the alias below is written to.
+    mail_relay_main_cf_os: >-
+      {{ [{'key': 'alias_maps', 'value': mail_relay_map_type ~ ':' ~ mail_relay_aliases_path},
+          {'key': 'alias_database', 'value': mail_relay_map_type ~ ':' ~ mail_relay_aliases_path}]
+         if ansible_facts['os_family'] == 'Archlinux' else [] }}
+
+# Arch does not start a service on install. Debian and Proxmox do, so this
+# changes nothing there.
+- name: Start Postfix at boot
+  ansible.builtin.service:
+    name: postfix
+    enabled: true
+    state: started
 
 # Local mail to root, from cron, smartd, unattended-upgrades and the rest,
 # is delivered by alias to the admin's address, which then goes out through
 # the relay like any other mail.
 - name: Send root's mail to the admin
   ansible.builtin.lineinfile:
-    path: /etc/aliases
+    path: "{{ mail_relay_aliases_path }}"
     regexp: '^root:'
     line: "root: {{ mail_relay_root_alias }}"
     create: true

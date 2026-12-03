@@ -96,8 +96,10 @@ dns_client_method: resolved
 # is down, and Docker starts anyway; roles/common's nfs-remount timer mounts
 # it when the server is back and restarts restart_container, if set.
 nfs_mounts:
-  - src: "10.10.10.10:/bezapool/forge-ops-backup"
-    path: "/mnt/bezapool/forge-ops-backup"
+  # forge-ops-backup moved to backuppool, the SSHD, in the pool reshape
+  # (#1972). The mount point follows the pool's name.
+  - src: "10.10.10.10:/backuppool/forge-ops-backup"
+    path: "/mnt/backuppool/forge-ops-backup"
     opts: "defaults,_netdev,nofail,x-systemd.mount-timeout=30"
   # File Browser's three sources (roles/filebrowser, #1968). Hard mounts
   # too: a stalled server makes File Browser's pages hang until it is back,
@@ -128,6 +130,8 @@ nfs_mounts_retired:
   # vaultsync (also uid 1000, until #965 moved it to 900). The export
   # stanzas for 10.10.20.20 and 10.10.10.20 were removed with it.
   - /mnt/bezapool/gdrive
+  # Moved to /mnt/backuppool/forge-ops-backup with the pool reshape (#1972).
+  - /mnt/bezapool/forge-ops-backup
 
 # ------------------------------------------------------------
 # File Browser (roles/filebrowser), files.bezaforge.dev
@@ -138,20 +142,16 @@ nfs_mounts_retired:
 # this host's vault.yml (scripts/filebrowser-vault-setup.py).
 filebrowser_manage: true
 
-# The file server and its three exports. forge-hypervisor serves them until
-# the cut-over (#1969); then forge-station does, from the reshaped pools, and
-# these four values change together, in the same change that sets
-# forge-station's address:
-#   filebrowser_nfs_server: <forge-station's address>
-#   files:    /bezapool/files
-#   gdrive:   /backuppool/gdrive
-#   projects: /bezapool/projects
+# The file server and its three exports, at the paths the pool reshape
+# (#1972) gives them: the share on bezapool, the Drive replica on backuppool.
+# forge-hypervisor serves them until the cut-over (#1969); then forge-station
+# does, at the same address (10.10.10.10) and paths, so nothing here changes.
 # Each server lists the same paths in its nfs_server_exports, for this host's
 # two addresses only, with the share squashed to its owner (1500).
 filebrowser_nfs_server: 10.10.10.10
 filebrowser_nfs_exports:
-  files: /sharepool/files
-  gdrive: /bezapool/gdrive
+  files: /bezapool/files
+  gdrive: /backuppool/gdrive
   projects: /bezapool/projects
 
 # Where the three are mounted here.
@@ -195,7 +195,7 @@ compose_services:
   - netbox
   - langfuse
   - homepage
-  # Open WebUI — shared chat UI fronting Ollama (forge-ai) + Brizza/Hermes
+  # Open WebUI — shared chat UI fronting Lemonade (forge-station) + Brizza/Hermes
   # (added later). Env-var service: secret in .env (open_webui_secret_key,
   # vault), non-secrets inline in the compose. FORGE-53.
   - open-webui

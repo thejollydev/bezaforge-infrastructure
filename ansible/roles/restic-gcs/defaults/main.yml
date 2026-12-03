@@ -20,7 +20,10 @@
 # (e.g. /bezapool/forge-ops-backup/.zfs/snapshot/<latest>/) for
 # point-in-time consistency. v1 trades that for simplicity.
 restic_backup_sources:
-  - /bezapool/forge-ops-backup
+  # Paths as of the pool reshape (#1972): the backup copies on backuppool,
+  # the originals on bezapool. A change to this list no longer strands
+  # history (forget runs with --group-by '').
+  - /backuppool/forge-ops-backup
   # Knowledge vault clone (ADR 0002, 2026-06-06). Replaces the Drive-era
   # exemption (ADR 0001 Alt F — "already off-site via Google Drive"): the
   # vault left Drive, so it joins the GCS off-site set. ~140 MB, negligible.
@@ -35,16 +38,13 @@ restic_backup_sources:
   # Pushed nightly at 03:30 by forge-erp-backup.sh, on forge-ops since
   # 2026-11-29 (#1965; the forge-erp VM before) —
   # inside this 04:00 window, so GCS carries same-night financial dumps. ~1 MB.
-  - /bezapool/forge-erp-backup
+  - /backuppool/forge-erp-backup
   # /bezapool/forge-agents-backup REMOVED 2026-10-21 with the agent team.
   # Its snapshots already in GCS are taken out by hand (restic rewrite
   # --exclude, then prune), because the archive held the agents' credentials.
-  # sharepool/files documents share (ADR 0003 Bucket B, FORGE-85). Read from
-  # the LIVE dataset (same host — freshest copy; the role's documented v1
-  # live-read tradeoff), NOT the bezapool/sharepool-backup syncoid replica
-  # (that would double-store the same data in the repo). The nested
-  # GoogleDrive/ rclone FUSE mount is excluded below.
-  - /sharepool/files
+  # The documents share (ADR 0003 Bucket B), on bezapool since the reshape
+  # (#1972). The nested GoogleDrive/ rclone FUSE mount is excluded below.
+  - /bezapool/files
   # /bezapool/kopia REMOVED 2026-11-29 with Kopia (ADR 0016). It joined on
   # 2026-11-28 (#583) and its first 63 GB upload never finished (#1980).
   # The home folders' off-site copy becomes ADR 0015's shared list, sent
@@ -59,12 +59,12 @@ restic_backup_sources:
 
 # Paths restic must NOT descend into. Restic walks the real filesystem,
 # so without this the nested rclone FUSE mount at
-# /sharepool/files/GoogleDrive would pull the ENTIRE ~350 GB Google
+# /bezapool/files/GoogleDrive would pull the ENTIRE ~350 GB Google
 # Drive into Nearline — and a hung rclone mount would hang the whole
 # nightly backup run. Drive's own master copy + the one-way
 # roles/gdrive-replica mirror already cover that data.
 restic_backup_excludes:
-  - /sharepool/files/GoogleDrive
+  - /bezapool/files/GoogleDrive
   - /home/vaultsync/.local/state/syncthing/index-v2
   - /home/vaultsync/.local/state/syncthing/syncthing.lock
 

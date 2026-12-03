@@ -7,10 +7,11 @@
 # ---------------
 # AdGuard (forge-ops) is primary DNS; dnsmasq (forge-edge) is the
 # secondary that answers when AdGuard does not. Both hold the internal
-# bezaforge.dev zone, and BOTH ARE HAND-MAINTAINED — AdGuard's rewrites are
-# set in its web UI and are not Ansible-managed (see roles/adguard), while
-# dnsmasq's mirror lives in roles/dnsmasq/defaults/main.yml. Nothing stops
-# them drifting.
+# bezaforge.dev zone. Both are rendered from group_vars/all's
+# bezaforge_dns_rewrites (roles/adguard through AdGuard's control API, #649;
+# roles/dnsmasq as its config), but AdGuard can still be edited in its web
+# UI, and its stale entries are pruned only on request. Nothing stops them
+# drifting.
 #
 # A drift here is invisible during normal operation, because AdGuard answers
 # everything. It surfaces only during an AdGuard outage — precisely when

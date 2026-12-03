@@ -29,12 +29,11 @@ groups:
         # workstation was never covered by Host Down before, because it
         # was not scraped at all.
         #
-        # ⚠️ THIRD EXCLUSION (#103, 2026-11-14). `node-exporter-forge-ai` is
-        # ON DEMAND: forge-arcade holds the RX 7900 XT by default and forge-ai
-        # is started by scripts/gpu-handoff.sh only when Ollama or ComfyUI is
-        # wanted, so its target is down most of the time by design. Ollama
-        # Down below still fires when forge-ai IS up and Ollama is not; it
-        # treats forge-ai being off (no series) as OK.
+        # ⚠️ THIRD EXCLUSION (#1969, the cut-over). `node-exporter-forge-station`
+        # is the tower, a workstation that is normally on but may be off, and
+        # everything else is built to keep working when it is (#630). Its
+        # metrics still feed the other rules while it is up. (This slot was
+        # forge-ai's, on demand from #103 until it went with Proxmox.)
         - uid: afg8q41305tdsd
           title: Host Down
           condition: C
@@ -46,7 +45,7 @@ groups:
               datasourceUid: dfdseqn41ybk0e
               model:
                 editorMode: builder
-                expr: up{job!~"blackbox-http|node-exporter-workstation|node-exporter-forge-ai"}
+                expr: up{job!~"blackbox-http|node-exporter-workstation|node-exporter-forge-station"}
                 instant: true
                 intervalMs: 1000
                 legendFormat: __auto
@@ -255,65 +254,12 @@ groups:
           isPaused: false
           notification_settings:
             receiver: Discord
-        - uid: efg8qt5s28xz4e
-          title: Ollama Down
-          condition: B
-          data:
-            - refId: A
-              relativeTimeRange:
-                from: 600
-                to: 0
-              datasourceUid: dfdseqn41ybk0e
-              model:
-                editorMode: builder
-                expr: node_systemd_unit_state{instance="forge-ai", name="ollama.service", state="active"}
-                instant: true
-                intervalMs: 1000
-                legendFormat: __auto
-                maxDataPoints: 43200
-                range: false
-                refId: A
-            - refId: B
-              datasourceUid: __expr__
-              model:
-                conditions:
-                    - evaluator:
-                        params:
-                            - 1
-                        type: lt
-                      operator:
-                        type: and
-                      query:
-                        params: []
-                      reducer:
-                        params: []
-                        type: avg
-                      type: query
-                datasource:
-                    name: Expression
-                    type: __expr__
-                    uid: __expr__
-                expression: A
-                intervalMs: 1000
-                maxDataPoints: 43200
-                refId: B
-                type: threshold
-          # forge-ai is on demand (#103): off means no series, which is not an outage.
-          noDataState: OK
-          execErrState: OK
-          for: 1m
-          keepFiringFor: 5m
-          annotations:
-            summary: forge-ai Ollama inference unavailable
-          isPaused: false
-          notification_settings:
-            receiver: Discord
         # Added 2026-07-26 after the sharepool incident: forge-hypervisor was
         # rebooted, the sharepool ZFS pool failed to import, and sanoid threw
         # CRITICAL every 15 minutes for ~24 h with nobody alerted. A failed
         # systemd unit is the earliest generic signal that a host is degraded.
-        # Covers forge-hypervisor / forge-ai / forge-erp, which
-        # run the NATIVE prometheus-node-exporter (systemd collector enabled),
+        # Covered forge-hypervisor / forge-ai / forge-erp in turn, which
+        # ran the NATIVE prometheus-node-exporter (systemd collector enabled),
         # AND forge-ops — corrected 2026-08-09. This comment used to say
         # forge-ops was "NOT covered yet", which stopped being true the moment
         # the same 2026-07-26 change added `user: root` + the private D-Bus

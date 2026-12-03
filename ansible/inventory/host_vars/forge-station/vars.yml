@@ -12,17 +12,18 @@
 
 # Connection
 # It is managed over SSH, so there is no `ansible_connection: local` as on
-# the laptop. Its address will be 10.10.10.10, the hypervisor's, so the NFS,
-# Samba, backup and Syncthing settings that name it stay right (chosen
-# 2026-12-01). `ansible_host` is not set yet: while forge-hypervisor holds
-# that address, a run limited to forge-station would reach the Proxmox host.
-# The cut-over (#1969) sets it here and removes forge-hypervisor from the
-# inventory in the same change, after the fleet's DNS points at forge-edge.
+# the laptop. Its address is 10.10.10.10, the hypervisor's before the
+# cut-over (#1969), so the NFS, Samba, backup and Syncthing settings that
+# name it stayed right (chosen 2026-12-01). Set in the same change that took
+# forge-hypervisor out of the inventory, so no run could reach the Proxmox
+# host by this name.
+ansible_host: 10.10.10.10
 ansible_user: "{{ workstation_user }}"
 
 # Machine identity. The name is the infrastructure's own, like forge-ops, so
 # it is not private and needs no vault entry.
 hostname: forge-station
+domain: bezaforge.dev
 timezone: America/Detroit
 locale: en_US.UTF-8
 console_font: ter-v24n               # as on the laptop; the screen is a large one
@@ -142,6 +143,15 @@ zfs_pools:
   - bezapool
   - backuppool
 
+# Root's mail (roles/mail-relay), which brings ZED's pool mail with it.
+# The relay account is the one forge-hypervisor and forge-edge use. The
+# hypervisor sends its own ZFS mail until the wipe; each host sends its
+# own, and nothing on the network relays through another.
+mail_relay_user: "{{ vault_mail_relay_user }}"
+mail_relay_password: "{{ vault_mail_relay_password }}"
+mail_relay_root_alias: "{{ bezaforge_admin_email }}"
+zfs_zed_email: root
+
 # The same two WD Reds whose links flapped under the kernel's default SATA
 # power policy on the hypervisor (#1101). The pin moves with the disks.
 sata_lpm_manage: true
@@ -173,79 +183,13 @@ nfs_server_exports:
       - "10.10.20.20(ro,sync,no_subtree_check)"
       - "10.10.10.20(ro,sync,no_subtree_check)"
 
-# The Samba share, moved off sharepool onto bezapool by the reshape. The
-# live Google Drive mount inside it stays as it is on the hypervisor.
-fileshare_zpool: bezapool
-fileshare_root: /bezapool/files
-fileshare_drive_mountpoint: /bezapool/files/GoogleDrive
-fileshare_cache_dir: /bezapool/rclone-cache
-
-# The one-way copy of Google Drive. Insync here is the two-way working copy,
-# so a deletion in Drive reaches it at once; this copy, on the backup pool,
-# monthly, is the one a mistake cannot reach for a month (the plan's
-# "Google Drive"). 03:30 on the 1st; Persistent=true catches a missed one.
-gdrive_replica_dest: /backuppool/gdrive
-gdrive_replica_prune_paths: []
-gdrive_replica_schedule: "*-*-01 03:30:00"
-# The Uptime Kuma push monitor's interval has to grow to about 32 days
-# before this is set, or a monthly run reads as a missed nightly one.
+# The share on bezapool/files, the monthly Drive copy on backuppool/gdrive,
+# their snapshots and restic's sources are the roles' defaults, which
+# describe the layout after the reshape (#1972) on either machine.
+# Insync's Drive folder on bezapool is not snapshotted: the monthly copy is
+# its undo. The heartbeat is off for the reason forge-hypervisor's
+# host_vars give.
 gdrive_replica_heartbeat_url: ""
-
-# Snapshots. Monthly snapshots of the monthly Drive copy, so each run is
-# kept for a year; the other templates are the role's own. The Insync folder
-# is not snapshotted: the copy above is its undo. There are no syncoid
-# replicas: the share's replica lived on bezapool because the share was on
-# the single-disk sharepool, and it is on bezapool now, with restic as its
-# other copy.
-sanoid_templates:
-  gdrive_monthly:
-    hourly: 0
-    daily: 0
-    weekly: 0
-    monthly: 12
-  forge_ops_backup:
-    hourly: 0
-    daily: 7
-    weekly: 4
-    monthly: 6
-  forge_erp_backup:
-    hourly: 0
-    daily: 14
-    weekly: 8
-    monthly: 12
-    yearly: 3
-  vault:
-    hourly: 24
-    daily: 14
-    weekly: 8
-    monthly: 12
-  share:
-    hourly: 0
-    daily: 14
-    weekly: 8
-    monthly: 6
-sanoid_datasets:
-  - dataset: backuppool/gdrive
-    template: gdrive_monthly
-    recursive: "no"
-  - dataset: backuppool/forge-ops-backup
-    template: forge_ops_backup
-    recursive: "no"
-  - dataset: backuppool/forge-erp-backup
-    template: forge_erp_backup
-    recursive: "no"
-  - dataset: bezapool/files
-    template: share
-    recursive: "no"
-  # The vault's copy and the laptop's one-way Projects copy come over with
-  # bezapool and keep their snapshots until #1974 settles where they live.
-  - dataset: bezapool/vault
-    template: vault
-    recursive: "no"
-  - dataset: bezapool/projects
-    template: share
-    recursive: "no"
-sanoid_syncoid_replications: []
 
 # The off-site copy to GCS (ADR 0016). The same repository and bucket as
 # the hypervisor's job, so ERPNext's and forge-ops' history carries on.
@@ -254,17 +198,9 @@ gcs_bucket: "{{ vault_gcs_bucket }}"
 # The machine's own name. Retention treats the repository as one history
 # (roles/restic-gcs), so forge-hypervisor's snapshots age out with the rest.
 restic_hostname: forge-station
-restic_backup_sources:
-  - /backuppool/forge-ops-backup
-  - /backuppool/forge-erp-backup
-  - /bezapool/files
-  # The vault's bezapool copy, as on the hypervisor, until #1974 moves the
-  # vault into this machine's home.
-  - /bezapool/vault
-  # ADR 0016's one list (~/Projects, ~/Vaults, ~/Life and the rest) joins
-  # here with #1974, which creates those folders by Syncthing. Not before:
-  # restic exits non-zero on a source that does not exist, and the job
-  # reports that as a failed backup. ADR 0016 also asks for it to be read
-  # from a snapshot, which waits on the home filesystem's choice.
-restic_backup_excludes:
-  - /bezapool/files/GoogleDrive
+# restic's sources are the role's defaults. ADR 0016's home-folder list
+# (~/Projects, ~/Vaults, ~/Life and the rest) joins them here with #1974,
+# which creates those folders by Syncthing. Not before: restic exits
+# non-zero on a source that does not exist, and the job reports that as a
+# failed backup. ADR 0016 also asks for it to be read from a snapshot, which
+# waits on the home filesystem's choice.

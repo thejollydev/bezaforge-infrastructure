@@ -125,12 +125,15 @@ bezaforge_dns_rewrites:
   - {domain: "forge-ops.bezaforge.dev", answer: "10.10.20.20"}
   - {domain: "netbox.bezaforge.dev", answer: "10.10.20.20"}
   # --- real exceptions: these MUST differ from the wildcard -------------
-  - {domain: "forge-hypervisor.bezaforge.dev", answer: "10.10.10.10"}
+  - {domain: "forge-station.bezaforge.dev", answer: "10.10.10.10"}
   - {domain: "forge-edge.bezaforge.dev", answer: "10.10.10.30"}
   - {domain: "forge-ops-mgmt.bezaforge.dev", answer: "10.10.10.20"}
   - {domain: "omada.bezaforge.dev", answer: "10.10.10.5"}
-  - {domain: "forge-ai.bezaforge.dev", answer: "10.10.50.10"}
   - {domain: "forge-erp.bezaforge.dev", answer: "10.10.20.50"}
+  # forge-hypervisor.bezaforge.dev became forge-station.bezaforge.dev at the
+  # cut-over (#1969): same machine and address, named as the machine now is.
+  # forge-ai.bezaforge.dev (10.10.50.10) left with the VM, retired with
+  # Proxmox at the cut-over. The address is free.
   # forge-files.bezaforge.dev (10.10.20.60) left with CT 104 when File
   # Browser moved to forge-ops (#1968). The address is free once the
   # container is destroyed.

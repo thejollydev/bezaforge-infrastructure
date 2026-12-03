@@ -4,7 +4,8 @@ networks:
 
 services:
   open-webui:
-    # Standalone image (NOT the :ollama bundle — Ollama runs on forge-ai).
+    # Standalone image (NOT the :ollama bundle — inference is Lemonade on
+    # forge-station, #1970).
     # Pinned to a verified stable tag; bump deliberately (Open WebUI ships
     # frequent releases). Registry: GitHub Container Registry.
     image: ghcr.io/open-webui/open-webui:v0.13.5@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22
@@ -12,15 +13,20 @@ services:
     restart: unless-stopped
     environment:
       # --- Backends ---
-      # Ollama on forge-ai (VLAN 50) — reachable from forge-ops (verified).
+      # Lemonade on forge-station (#1970), through its OpenAI-style API. Ollama
+      # on forge-ai was the backend until the cut-over (#1969).
       # No Brizza/Hermes backend here: Brizza's OpenAI-compatible /v1 server
       # (forge-brizza 10.10.50.20:8642) was disabled when Brizza migrated
       # Docker→bare-metal (BRIZZA-66), and the OWUI→Brizza connection was
       # removed (FORGE-63, 2026-06-16). Brizza's interface is now its own
       # Hermes dashboard + Discord, not Open WebUI.
       # NOTE: connection URLs are PersistentConfig — read from env only on
-      # FIRST boot, then stored in the DB and managed via the Admin UI.
-      OLLAMA_BASE_URL: http://10.10.50.10:11434
+      # FIRST boot, then stored in the DB and managed via the Admin UI. On
+      # the running instance the cut-over changes them there
+      # (docs/runbooks/forge-station-cutover.md); these values are for a
+      # rebuild from an empty data directory.
+      OPENAI_API_BASE_URL: http://10.10.10.10:13305/api/v1
+      ENABLE_OLLAMA_API: "False"
       # --- Identity / reverse proxy ---
       WEBUI_URL: https://chat.bezaforge.dev
       # --- Auth ---
