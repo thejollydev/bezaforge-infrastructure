@@ -12,12 +12,12 @@
 
 # Connection
 # It is managed over SSH, so there is no `ansible_connection: local` as on
-# the laptop. Its address will be 10.10.10.10, the hypervisor's, so the NFS,
-# Samba, backup and Syncthing settings that name it stay right (chosen
-# 2026-12-01). `ansible_host` is not set yet: while forge-hypervisor holds
-# that address, a run limited to forge-station would reach the Proxmox host.
-# The cut-over (#1969) sets it here and removes forge-hypervisor from the
-# inventory in the same change, after the fleet's DNS points at forge-edge.
+# the laptop. Its address is 10.10.10.10, the hypervisor's before the
+# cut-over (#1969), so the NFS, Samba, backup and Syncthing settings that
+# name it stayed right (chosen 2026-12-01). Set in the same change that took
+# forge-hypervisor out of the inventory, so no run could reach the Proxmox
+# host by this name.
+ansible_host: 10.10.10.10
 ansible_user: "{{ workstation_user }}"
 
 # Machine identity. The name is the infrastructure's own, like forge-ops, so

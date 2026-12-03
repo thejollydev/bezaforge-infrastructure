@@ -27,24 +27,22 @@ scrape_configs:
           instance: 'netbox'
     metrics_path: /metrics
 
-  - job_name: 'node-exporter-forge-ai'
-    static_configs:
-      - targets: ['10.10.50.10:9100']
-        labels:
-          instance: 'forge-ai'
-
-  - job_name: 'node-exporter-forge-hypervisor'
+  # forge-station (#1969): the tower, at forge-hypervisor's old address, which
+  # it replaced; forge-ai went with Proxmox. A workstation that may be off,
+  # so like the laptop's job below it is left out of Host Down: it is scraped
+  # for its metrics (the pools, failed units, disk), not its liveness.
+  # Everything else keeps working while it is off (#630).
+  - job_name: 'node-exporter-forge-station'
     static_configs:
       - targets: ['10.10.10.10:9100']
         labels:
-          instance: 'forge-hypervisor'
-          role: 'hypervisor'
+          instance: 'forge-station'
+          role: 'workstation'
 
   # forge-edge (#1966): the secondary resolver, host-watch and mail-relay,
   # moved off forge-hypervisor. The distro exporter from
   # roles/node-exporter; it carries the parity metrics behind the "DNS
-  # Resolvers Disagree" alert. The forge-hypervisor job above stays until
-  # that machine is wiped.
+  # Resolvers Disagree" alert.
   - job_name: 'node-exporter-forge-edge'
     static_configs:
       - targets: ['10.10.10.30:9100']

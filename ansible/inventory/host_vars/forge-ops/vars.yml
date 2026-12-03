@@ -195,7 +195,7 @@ compose_services:
   - netbox
   - langfuse
   - homepage
-  # Open WebUI — shared chat UI fronting Ollama (forge-ai) + Brizza/Hermes
+  # Open WebUI — shared chat UI fronting Lemonade (forge-station) + Brizza/Hermes
   # (added later). Env-var service: secret in .env (open_webui_secret_key,
   # vault), non-secrets inline in the compose. FORGE-53.
   - open-webui
