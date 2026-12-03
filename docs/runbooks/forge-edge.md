@@ -47,6 +47,22 @@ Power on and press **F1**.
 
 ## 2. Install Debian 13
 
+**Or over the network, with no monitor or stick.** With port 4 on
+management, the blank M920Q's firmware asks for a network boot by itself.
+`scripts/netboot-debian.sh`, run as root on forge-hypervisor, answers that
+one MAC address and installs unattended with the answers in the table below:
+
+```bash
+scp scripts/netboot-debian.sh ~/.ssh/id_ed25519.pub root@10.10.10.10:/root/
+ssh -t root@10.10.10.10 /root/netboot-debian.sh --mac e8:6a:64:c5:f5:21 \
+    --ip 10.10.10.30 --hostname forge-edge --disk /dev/nvme0n1 \
+    --ssh-key /root/id_ed25519.pub
+```
+
+It also takes the `dns-` lines out and installs the key, so part 3's
+`ssh-copy-id` is already done. The BIOS settings in part 1 still need a
+keyboard, once.
+
 From the stick, the text installer (**Install**, not Graphical install).
 
 | Screen | Answer |
