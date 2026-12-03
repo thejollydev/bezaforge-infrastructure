@@ -87,8 +87,8 @@ expected and is not a fault.
   the whole network goes down. Do not rely on anything that resolves a name
   mid-run, including `ssh forge-ops`. Use `ssh <admin>@10.10.20.20`.
 - **Registry access without AdGuard.** forge-ops resolves through
-  `10.10.20.20` (AdGuard, on this host) then `10.10.10.10` (the hypervisor's
-  dnsmasq). The backstop is what carries the pulls. Confirm it answers for a
+  `10.10.20.20` (AdGuard, on this host) then `10.10.10.30` (dnsmasq on
+  forge-edge). The backstop is what carries the pulls. Confirm it answers for a
   public name before you stop anything — step 1.
 - **Root on forge-ops** (`sudo`, password — `<admin>` has no passwordless sudo).
   Only steps 3, 5 and 8 need it; `<admin>` is in the `docker` group, so every
@@ -111,9 +111,9 @@ If this does not answer, the pulls in step 6 will fail with every service
 already down.
 
 ```bash
-dig +short registry-1.docker.io @10.10.10.10
-dig +short ghcr.io @10.10.10.10
-dig +short cgr.dev @10.10.10.10
+dig +short registry-1.docker.io @10.10.10.30
+dig +short ghcr.io @10.10.10.30
+dig +short cgr.dev @10.10.10.30
 ```
 
 Three non-empty answers, or stop here and fix the backstop.

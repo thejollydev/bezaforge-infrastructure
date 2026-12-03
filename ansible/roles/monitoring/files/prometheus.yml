@@ -40,6 +40,17 @@ scrape_configs:
           instance: 'forge-hypervisor'
           role: 'hypervisor'
 
+  # forge-edge (#1966): the secondary resolver, host-watch and mail-relay,
+  # moved off forge-hypervisor. The distro exporter from
+  # roles/node-exporter; it carries the parity metrics behind the "DNS
+  # Resolvers Disagree" alert. The forge-hypervisor job above stays until
+  # that machine is wiped.
+  - job_name: 'node-exporter-forge-edge'
+    static_configs:
+      - targets: ['10.10.10.30:9100']
+        labels:
+          instance: 'forge-edge'
+
   # ============================================================
   # Workstation (#663)
   # ============================================================

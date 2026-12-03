@@ -49,16 +49,19 @@
 | OS | Debian 13 Trixie |
 | Role | Docker host — all production services |
 
-## Spare node
+## Edge node: forge-edge
 
 | Component | Spec |
 |-----------|------|
 | Model | Lenovo ThinkCentre M920Q |
 | CPU | Intel i5-8500T |
 | RAM | 16GB DDR4 |
-| Storage | 256GB NVMe, wiped |
-| OS | None |
-| State | **Idle hardware, powered off.** Still racked and cabled; its NIC holds a link for Wake-on-LAN while off, so a lit port does not mean it is running |
+| Storage | 256GB NVMe: EFI, ext4 root, swap |
+| OS | Debian 13 Trixie, installed 2026-12-03 over the network (`scripts/netboot-debian.sh`) |
+| Address | `10.10.10.30` on the management network, router port 4 |
+| Role | #1966: the fleet's secondary DNS resolver, the watch that reports the service host going down, and the relay for root's mail. All three moved here from the hypervisor before it becomes a workstation |
+| Firmware | BIOS M1UKT77A. After Power Loss: Power On. Wake on LAN: Automatic. Both readable and settable from Linux through `think-lmi` (`/sys/class/firmware-attributes/thinklmi`); no BIOS password |
+| AMT | **Present, not provisioned.** Intel(R) Manageability Control in the BIOS, and an AMT serial-over-LAN device. Setting it up is a separate decision |
 | History | Hosted an agent team on bare metal until 2026-10-21, and before that was planned as a Kubernetes worker that was never used |
 
 ## Desktop

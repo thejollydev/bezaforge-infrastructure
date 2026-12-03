@@ -42,7 +42,7 @@ If failover works for REFUSED but not BLACKHOLE, that is a real and useful findi
 
    Also confirm external resolution, which the parity check does not cover:
    ```
-   dig +short @10.10.10.10 example.com
+   dig +short @10.10.10.30 example.com
    ```
    → expect a public address (values vary)
 
@@ -56,7 +56,8 @@ If failover works for REFUSED but not BLACKHOLE, that is a real and useful findi
 | forge-ops | `10.10.20.20` | resolved global (`DNS=`) |
 | forge-ai | `10.10.50.10` | netplan link scope |
 | forge-erp | `10.10.20.50` | netplan link scope |
-| forge-hypervisor | `10.10.10.10` | static resolv.conf → own dnsmasq |
+| forge-edge | `10.10.10.30` | resolved global (`DNS=`); runs the dnsmasq secondary (#1966) |
+| forge-hypervisor | `10.10.10.10` | static resolv.conf; ran the secondary until #1966 |
 | The admin laptop | `10.10.40.99` | NetworkManager → resolv.conf **and** systemd-resolved (nsswitch `resolve` is first) |
 | Proxmox UI | `https://10.10.10.10:8006` | — |
 
@@ -100,7 +101,7 @@ time resolvectl query --cache=no example.com
 resolvectl status | head -20
 ```
 
-**Pass looks like:** both queries return answers, `grafana.bezaforge.dev` is still `10.10.20.20`, and `resolvectl status` shows `Current DNS Server: 10.10.10.10`.
+**Pass looks like:** both queries return answers, `grafana.bezaforge.dev` is still `10.10.20.20`, and `resolvectl status` shows `Current DNS Server: 10.10.10.30`.
 
 **Fail looks like:** either query returns a resolution error, or `grafana.bezaforge.dev` comes back `NXDOMAIN`. Record the exact output and stop — do not proceed to Phase B.
 
@@ -167,9 +168,9 @@ The workstation's NetworkManager profiles (`The Bunker` x2, `BezaForgeWG`) carry
 ```
 resolvectl status | head -6
 ```
-→ expect `DNS Servers: 10.10.20.20 10.10.10.10`.
+→ expect `DNS Servers: 10.10.20.20 10.10.10.30`.
 
-⚠️ **`Current DNS Server` must read `10.10.20.20`.** If it already says `10.10.10.10`, the workstation has previously failed over and never failed back — running the test in that state proves nothing about it, because it is already off AdGuard. Reset first:
+⚠️ **`Current DNS Server` must read `10.10.20.20`.** If it already says `10.10.10.30`, the workstation has previously failed over and never failed back — running the test in that state proves nothing about it, because it is already off AdGuard. Reset first:
 
 ```
 sudo systemctl restart systemd-resolved
@@ -186,7 +187,7 @@ cd /opt/bezaforge/adguard
 sudo docker compose stop
 ```
 
-**Expected end state:** the `adguard` container is `Exited`. Nothing else on forge-ops stops — Traefik and every other service keep running. Fleet DNS is now served **only** by dnsmasq on `10.10.10.10`.
+**Expected end state:** the `adguard` container is `Exited`. Nothing else on forge-ops stops — Traefik and every other service keep running. Fleet DNS is now served **only** by dnsmasq on `10.10.10.30`.
 
 Confirm the container really is down:
 
@@ -262,7 +263,7 @@ Check for a leftover firewall rule first (`sudo iptables -S OUTPUT | grep 53`), 
 
 **Symptom: the laptop has no DNS and NetworkManager overwrote resolv.conf.**
 ```
-printf '# Temporary\nsearch bezaforge.dev\nnameserver 10.10.10.10\n' | sudo tee /etc/resolv.conf
+printf '# Temporary\nsearch bezaforge.dev\nnameserver 10.10.10.30\n' | sudo tee /etc/resolv.conf
 ```
 Then restore per B5 once AdGuard is back.
 
@@ -270,16 +271,16 @@ Then restore per B5 once AdGuard is back.
 ```
 cd /opt/bezaforge/adguard && sudo docker compose logs --tail 50
 ```
-Fleet DNS still works via `10.10.10.10` in the meantime — that is the entire point of #638, and this situation is the test passing, not failing.
+Fleet DNS still works via `10.10.10.30` in the meantime — that is the entire point of #638, and this situation is the test passing, not failing.
 
-**Symptom: dnsmasq is not answering on the hypervisor.**
+**Symptom: dnsmasq is not answering on forge-edge.**
 ```
-ssh root@10.10.10.10
+ssh <admin>@10.10.10.30
 systemctl status dnsmasq
-dnsmasq --test
+sudo dnsmasq --test
 ss -lnup 'sport = :53'
 ```
-→ expect a listener on `127.0.0.1:53` and `10.10.10.10:53`.
+→ expect dnsmasq listening on `127.0.0.1:53` and `10.10.10.30:53`, beside systemd-resolved's stubs on `127.0.0.53:53` and `127.0.0.54:53`.
 
 ---
 

@@ -3,3 +3,8 @@
   ansible.builtin.service:
     name: postfix
     state: restarted
+
+- name: Rebuild the aliases database
+  ansible.builtin.command:
+    cmd: newaliases
+  changed_when: true

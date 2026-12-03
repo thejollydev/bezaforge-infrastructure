@@ -66,7 +66,8 @@ common_admin_ssh_sources:
 # Fleet node_exporter UFW posture (FORGE-59) — this allow only matters
 # on hosts running an ACTIVE default-deny UFW, which is exactly the
 # `common`-managed set:
-#   - forge-ops, forge-ai  → run `common` → get this allow. ✓
+#   - forge-ops, forge-ai,
+#     forge-edge           → run `common` → get this allow. ✓
 #   - forge-hypervisor     → pve-firewall (disabled), no UFW → reachable.
 #   - forge-erp            → no `common` BY DESIGN (a first-touch UFW
 #                            enable could lock it out, site.yml); no
@@ -84,8 +85,9 @@ common_monitoring_sources:
 # Internal DNS zone — THE single source of truth (#649)
 # ------------------------------------------------------------
 # BezaForge has TWO resolvers that must answer identically: AdGuard on
-# forge-ops (primary, 10.10.20.20) and dnsmasq on forge-hypervisor
-# (secondary, 10.10.10.10 — roles/dnsmasq, added by #638). Until #649
+# forge-ops (primary, 10.10.20.20) and dnsmasq on forge-edge (secondary,
+# 10.10.10.30 — roles/dnsmasq, added by #638 on forge-hypervisor and moved
+# by #1966). Until #649
 # this table existed TWICE, hand-kept on both sides: AdGuard's in its web
 # UI, dnsmasq's in roles/dnsmasq/defaults. Nothing detected them drifting.
 #
@@ -124,6 +126,7 @@ bezaforge_dns_rewrites:
   - {domain: "netbox.bezaforge.dev", answer: "10.10.20.20"}
   # --- real exceptions: these MUST differ from the wildcard -------------
   - {domain: "forge-hypervisor.bezaforge.dev", answer: "10.10.10.10"}
+  - {domain: "forge-edge.bezaforge.dev", answer: "10.10.10.30"}
   - {domain: "forge-ops-mgmt.bezaforge.dev", answer: "10.10.10.20"}
   - {domain: "omada.bezaforge.dev", answer: "10.10.10.5"}
   - {domain: "forge-ai.bezaforge.dev", answer: "10.10.50.10"}

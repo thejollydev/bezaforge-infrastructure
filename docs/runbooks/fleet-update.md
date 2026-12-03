@@ -17,8 +17,9 @@ password, so it needs a real terminal.
    pushes `main` back to `origin`. The playbook then checks again that the
    checkout is `main` at the commit GitHub has. A stale checkout would put
    every image Renovate has moved since back on its old pin.
-2. **OS packages**, host by host: forge-hypervisor, then forge-ai, then
-   forge-ops last because it is DNS for every VLAN. (forge-erp came here
+2. **OS packages**, host by host: forge-hypervisor, then forge-edge (the
+   secondary resolver, #1966), then forge-ai, then forge-ops last because it
+   is DNS for every VLAN. (forge-erp came here
    until ERPNext moved to forge-ops on 2026-11-29, #1965.)
    forge-ai runs on demand (forge-arcade holds the GPU by default), so when it
    is off the script borrows the card: `gpu-handoff.sh ai` before the playbook
@@ -56,8 +57,11 @@ else that changes twice is a defect in a role.
 ## Reboots
 
 Reboot by hand, in the order the summary prints, and only inside a window you
-chose: forge-hypervisor takes every VM down with it, and forge-ops takes DNS
-and every service. Afterwards:
+chose: forge-hypervisor takes every VM down with it, forge-edge takes the
+secondary resolver, and forge-ops takes DNS and every service. Never reboot
+forge-edge and forge-ops together, and wait for forge-edge to answer
+(`dig +short @10.10.10.30 example.com`) before rebooting forge-ops; between
+them they are all the resolvers there are. Afterwards:
 
 ```bash
 scripts/fleet-update.sh --tags resolver,health
