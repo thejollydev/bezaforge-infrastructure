@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write File Browser's two login passwords into forge-files' vault.
+"""Write File Browser's two login passwords into forge-ops' vault.
 
 Both are chosen by the person running this, not generated, because both
 are typed into a browser: the owner's login (read-write) and the phone's
@@ -7,18 +7,22 @@ are typed into a browser: the owner's login (read-write) and the phone's
 without echoing, and this script copies them into the encrypted file as
 the editor of `ansible-vault`.
 
-The first time, the file does not exist yet, so use `create`:
+forge-ops' vault.yml already exists, so this uses `edit`. File Browser
+ran on forge-files until #1968 and its passwords were in that host's
+vault; moving them means typing the same two here
+(docs/runbooks/filebrowser-on-forge-ops.md):
 
     read -rs 'FB_ADMIN_PASSWORD?Password for your File Browser login: ' && echo && \\
     read -rs 'FB_PHONE_PASSWORD?Password for the phone login: ' && echo && \\
     export FB_ADMIN_PASSWORD FB_PHONE_PASSWORD && \\
     EDITOR="python3 -I scripts/filebrowser-vault-setup.py" \\
-    ansible-vault create ansible/inventory/host_vars/forge-files/vault.yml; \\
+    ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml; \\
     unset FB_ADMIN_PASSWORD FB_PHONE_PASSWORD
 
-To change one later, set only that variable and use `edit` in place of
-`create`. A key already in the file is replaced and an unset variable
-leaves its key alone. Only key names are printed, never values.
+To change one later, set only that variable. The owner's password may not
+contain a single quote: roles/filebrowser single-quotes it for Compose.
+A key already in the file is replaced and an unset variable leaves its
+key alone. Only key names are printed, never values.
 """
 
 import json
@@ -30,11 +34,11 @@ import sys
 KEYS = {
     "FB_ADMIN_PASSWORD": (
         "vault_filebrowser_admin_password",
-        "The owner's File Browser login, read-write (roles/filebrowser, #49).",
+        "The owner's File Browser login, read-write (roles/filebrowser, #49, #1968).",
     ),
     "FB_PHONE_PASSWORD": (
         "vault_filebrowser_phone_password",
-        "The phone's File Browser login, view and download only (roles/filebrowser, #49).",
+        "The phone's File Browser login, view and download only (roles/filebrowser, #49, #1968).",
     ),
 }
 
@@ -55,6 +59,9 @@ def main() -> int:
             return 2
         if "\n" in password:
             print(f"{var} contains a newline. Nothing was written.", file=sys.stderr)
+            return 2
+        if var == "FB_ADMIN_PASSWORD" and "'" in password:
+            print(f"{var} contains a single quote, which Compose's .env quoting cannot carry. Nothing was written.", file=sys.stderr)
             return 2
 
     with open(vault_path, encoding="utf-8") as handle:

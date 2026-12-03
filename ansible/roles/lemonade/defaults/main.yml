@@ -1,0 +1,50 @@
+---
+# ============================================================
+# lemonade role: Lemonade, the local inference server (forge-station)
+#
+# Lemonade (AMD's open-source server, lemonade-sdk) runs models on the
+# RX 7900 XT with llama.cpp, on its Vulkan or ROCm build, and speaks the
+# OpenAI-style, Anthropic-style and most of Ollama's API on one port. It
+# replaces Ollama entirely (#1970). Arch packages it in [extra] as
+# lemonade-server; the system service is lemond, running as the
+# `lemonade` user, with its state in /var/lib/lemonade.
+#
+# By default Lemonade downloads the llama.cpp build it pins for its
+# release from GitHub on first use, into /var/cache/lemonade. That is the
+# AMD-built backend this was chosen for. To use Arch's llama-cpp package
+# instead, set llamacpp.backend to "system" below and install llama-cpp.
+# ============================================================
+
+lemonade_packages:
+  - lemonade-server
+
+# Where the service keeps its settings (a sparse override file: Lemonade
+# fills in its own defaults for every key not here).
+lemonade_config_path: /var/lib/lemonade/config.json
+
+# The port, also read by roles/workstation-firewall. The role writes it
+# into the settings as a number, with lemonade_settings.
+lemonade_port: 13305
+
+# Settings this role owns, merged into config.json. Keys not listed are
+# left as Lemonade or `lemonade config set` put them.
+lemonade_settings:
+  # Every interface: Open WebUI on forge-ops and the laptop call it. The
+  # host firewall (roles/workstation-firewall) limits who may.
+  host: "0.0.0.0"
+  # One model on the card at a time: 20 GB shared with games and ComfyUI.
+  max_loaded_models: 1
+  # Unload by idle time and GPU memory pressure, so a game or ComfyUI gets
+  # the card back without a request to free it. Lemonade documents the
+  # setting but not its exact idle criteria: watch it when this first runs.
+  auto_evict: true
+  llamacpp:
+    # "auto" lets Lemonade choose between its Vulkan and ROCm builds for
+    # this card. #1970 benchmarks the two on the real models and pins the
+    # faster here.
+    backend: auto
+
+# Groups that give the service user the card.
+lemonade_gpu_groups:
+  - render
+  - video

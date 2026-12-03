@@ -12,8 +12,12 @@
 
 # Connection
 # It is managed over SSH, so there is no `ansible_connection: local` as on
-# the laptop. `ansible_host` is not set: the address is decided at the
-# cut-over (#1969). Set it there, beside ansible_user.
+# the laptop. Its address will be 10.10.10.10, the hypervisor's, so the NFS,
+# Samba, backup and Syncthing settings that name it stay right (chosen
+# 2026-12-01). `ansible_host` is not set yet: while forge-hypervisor holds
+# that address, a run limited to forge-station would reach the Proxmox host.
+# The cut-over (#1969) sets it here and removes forge-hypervisor from the
+# inventory in the same change, after the fleet's DNS points at forge-edge.
 ansible_user: "{{ workstation_user }}"
 
 # Machine identity. The name is the infrastructure's own, like forge-ops, so
@@ -56,15 +60,13 @@ ai_tools: true
 writing_check: true
 gpu_nvidia: false      # AMD card; the nvidia group is not this machine's
 hyprland: false        # KDE only, as the plan says "the same desktop"
-# Bluetooth and Wi-Fi: unknown. The board is the X570 TOMAHAWK WIFI, which
-# has both, and #1970 mentions the DualSense pairing the hypervisor had, so
-# Bluetooth is likely. Left false until someone has looked at the running
-# machine. Note that the `bluetooth` role is in the laptop_hardware group
-# (ADR 0017's map), which this machine is not in: turning the flag on here
-# would enable a bluetooth service nothing installed. Move the role to a
-# group first.
-bluetooth: false
-wifi: false            # unknown, see above; false skips the regulatory-domain tasks
+# Bluetooth and Wi-Fi: the board's onboard Intel AX200 has both (the vault's
+# architecture page). Bluetooth pairs the DualSense directly, which #103 found
+# gives about 125 input reports a second against about 12 through the TV.
+# The tower is wired, so Wi-Fi stays off; false skips the regulatory-domain
+# tasks. The bluetooth role runs in the Arch base play, for every workstation.
+bluetooth: true
+wifi: false
 displaylink: false     # laptop dock
 ios_tools: false       # the laptop's iPhone tooling, in laptop_hardware
 printing: true         # a replica of the laptop's desktop; CUPS finds the printer
@@ -76,12 +78,14 @@ insync: true           # on both machines (plan step 10)
 syncthing: false
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true    # textfile collector only, as on the laptop; decide
+firewall: true         # UFW from the first run (roles/workstation-firewall)
 plymouth: false        # in laptop_hardware, which this machine is not in
-# Whether the root is btrfs with snapper, as on the laptop, or something
-# else, is an open choice (ADR 0016). False does nothing; true makes
-# the base role create a snapper configuration for /, which fails on any
-# other filesystem. Decide at the install.
-btrfs: false
+# btrfs with snapper for the NVMe, root and home, as on the laptop (chosen
+# 2026-12-01; the point ADR 0016 left open). ZFS is for the pools only. The
+# base role creates snapper's root config, and a home config when /home is
+# its own subvolume, so install with separate @ and @home subvolumes and
+# /boot inside @, as on the laptop (POST-INSTALL.md).
+btrfs: true
 
 # Bootloader. GRUB as on the laptop, a guess: the installer is not chosen.
 # The roles configure GRUB and never run grub-install (see POST-INSTALL.md).
@@ -110,21 +114,18 @@ dotfiles_packages_no_folding:
   - gemini
 
 # ------------------------------------------------------------
-# Local AI (roles/ollama, roles/comfyui)
+# Local AI (roles/lemonade, roles/comfyui)
 # ------------------------------------------------------------
-# Ollama comes from the Arch repositories (the ROCm build), not the release
-# bundles. How long an idle model stays in VRAM: the role's 24h default
-# is for a server with nothing else on the card. This machine plays games
-# on the same card, so a model leaves it five minutes after its last
-# request (upstream's default). Decide; set 0 to unload at once.
-ollama_keep_alive: 5m
-# The models to keep are not chosen yet; Open WebUI on forge-ops will ask for
-# what it needs (#1970). The API listens on every interface, as it must for
-# that, and nothing on this machine filters it (see roles/gaming).
-ollama_models: []
-# ComfyUI has no authentication and runs custom nodes, and this machine has
-# no host firewall, so it listens on this machine only. To use it from the
-# laptop, tunnel it over SSH, or set 0.0.0.0 once a firewall rule limits it.
+# Lemonade replaces Ollama (#1970); its settings are the role's defaults:
+# every interface on port 13305, one model at a time, unloaded by idle time
+# and GPU memory pressure so games get the card (auto_evict), and the
+# llama.cpp backend left to Lemonade until #1970 benchmarks Vulkan against
+# ROCm. The host firewall (roles/workstation-firewall) lets forge-ops and the
+# laptop reach the port. Which models to keep is chosen when it runs.
+# ComfyUI has no authentication and runs custom nodes, so it listens on this
+# machine only. To use it from the laptop, tunnel it over SSH. On 0.0.0.0
+# the host firewall would let the laptop and the whole management VLAN reach
+# it (both are allowed everything), and nothing else.
 comfyui_listen: 127.0.0.1
 
 # ------------------------------------------------------------
@@ -166,6 +167,21 @@ nfs_server_exports:
     clients:
       - "10.10.20.20(rw,sync,no_subtree_check,no_root_squash)"
       - "10.10.10.20(rw,sync,no_subtree_check,no_root_squash)"
+  # File Browser's three sources on forge-ops (#1968), the same exports as
+  # forge-hypervisor's at these paths; its host_vars say why each is what
+  # it is. forge-ops' filebrowser_nfs_* values point here at the cut-over.
+  - path: /bezapool/files
+    clients:
+      - "10.10.20.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+      - "10.10.10.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+  - path: /backuppool/gdrive
+    clients:
+      - "10.10.20.20(ro,sync,no_subtree_check)"
+      - "10.10.10.20(ro,sync,no_subtree_check)"
+  - path: /bezapool/projects
+    clients:
+      - "10.10.20.20(ro,sync,no_subtree_check)"
+      - "10.10.10.20(ro,sync,no_subtree_check)"
 
 # The Samba share, moved off sharepool onto bezapool by the reshape. The
 # live Google Drive mount inside it stays as it is on the hypervisor.

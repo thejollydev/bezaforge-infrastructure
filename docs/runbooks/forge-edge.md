@@ -156,9 +156,6 @@ In the Omada controller:
   `10.10.10.30`. Without it, the Home Wi-Fi network has no fallback. It must
   stay above "Bunker VLAN Isolation".
 
-forge-files's resolver list in `terraform/containers.tf` changed too. It is not
-applied: the container goes with the hypervisor (#1968).
-
 ## 6. Prove the failover
 
 Run `docs/runbooks/dns-failover-test.md` with forge-edge as the secondary. It

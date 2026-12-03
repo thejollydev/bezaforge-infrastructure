@@ -162,6 +162,48 @@
   when: networking_dns_manage | bool
 
 # ------------------------------------------------------------
+# WireGuard profile
+# ------------------------------------------------------------
+# See defaults/main.yml. Written before the DNS block, which then finds the
+# profile's DNS already as it wants it (the keyfile carries the same values)
+# and leaves it alone, so neither task undoes the other.
+- name: Write the WireGuard profile
+  when: networking_wireguard | length > 0
+  block:
+
+    - name: Check the WireGuard profile has every setting
+      ansible.builtin.assert:
+        that: >-
+          networking_wireguard[item] is defined
+          and networking_wireguard[item] | string | length > 0
+        fail_msg: "networking_wireguard.{{ item }} is missing or empty."
+        quiet: true
+      loop:
+        - name
+        - interface
+        - address
+        - private_key
+        - peer_public_key
+        - endpoint
+        - allowed_ips
+        - persistent_keepalive
+
+    - name: Write the WireGuard keyfile
+      ansible.builtin.template:
+        src: wireguard.nmconnection.j2
+        dest: "/etc/NetworkManager/system-connections/{{ networking_wireguard.name }}.nmconnection"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      notify: Reload NetworkManager connections
+
+    # Reload now rather than at the end of the play, so the DNS block below
+    # finds the profile, already with the DNS it wants.
+    - name: Load the WireGuard profile now, so the DNS block can see it
+      ansible.builtin.meta: flush_handlers
+
+# ------------------------------------------------------------
 # DNS resilience on the home network
 # ------------------------------------------------------------
 # See defaults/main.yml for the rationale: why this is per-connection

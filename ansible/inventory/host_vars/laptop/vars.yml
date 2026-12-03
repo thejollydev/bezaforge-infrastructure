@@ -21,6 +21,26 @@ networking_dns_servers: "{{ vault_networking_dns_servers }}"
 networking_dns_search: "{{ vault_networking_dns_search }}"
 networking_dns_connections: "{{ vault_networking_dns_connections }}"
 
+# The VPN home, switched from the NetworkManager tray icon (roles/networking).
+# The gateway runs the server; vpn.bezaforge.dev follows its WAN address
+# (cloudflare-ddns on forge-ops). The name matches the profile listed in
+# vault_networking_dns_connections, so the profile gets the home DNS too.
+networking_wireguard:
+  name: BezaForgeWG
+  interface: wg-bezaforge
+  address: 10.10.99.99/32     # common_admin_ssh_sources, group_vars/all
+  private_key: "{{ vault_networking_wireguard_private_key }}"
+  peer_public_key: "{{ vault_networking_wireguard_peer_public_key }}"
+  endpoint: "{{ wireguard_endpoint_fqdn }}:51820"
+  allowed_ips:
+    - 10.10.10.0/24
+    - 10.10.20.0/24
+    - 10.10.30.0/24
+    - 10.10.40.0/24
+    - 10.10.50.0/24
+    - 10.10.99.0/24
+  persistent_keepalive: 25
+
 # Kernels (the default boot entry is grub_default_kernel, below)
 kernels:
   - linux-zen
@@ -42,6 +62,7 @@ insync: true
 syncthing: true
 winboat: true
 node_exporter: true   # textfile collector only, for the primary-DNS metric
+firewall: false       # no host firewall here; roles/workstation-firewall is off
 plymouth: true
 btrfs: true
 

@@ -29,3 +29,8 @@ vault_networking_dns_connections:
     ignore_auto_dns: true
   - name: "Home VPN"
     ignore_auto_dns: false
+
+# The laptop's WireGuard key and the gateway's public key (roles/networking,
+# networking_wireguard in vars.yml). Both are base64 keys of 44 characters.
+vault_networking_wireguard_private_key: "aGVyZS1nb2VzLXRoZS1wcml2YXRlLWtleS1wbGFjZWg="
+vault_networking_wireguard_peer_public_key: "aGVyZS1nb2VzLXRoZS1wdWJsaWMta2V5LXBsYWNlaG8="

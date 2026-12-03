@@ -1,0 +1,35 @@
+# {{ ansible_managed }}
+# The WireGuard profile, toggled from the NetworkManager tray icon
+# (roles/networking). A NetworkManager keyfile; it holds the private key,
+# so it is 0600 root.
+{% set wg = networking_wireguard %}
+{% set _dns = networking_dns_connections | selectattr('name', 'equalto', wg.name) | list %}
+[connection]
+id={{ wg.name }}
+uuid={{ wg.name | to_uuid }}
+type=wireguard
+interface-name={{ wg.interface }}
+autoconnect=false
+
+[wireguard]
+private-key={{ wg.private_key }}
+
+[wireguard-peer.{{ wg.peer_public_key }}]
+endpoint={{ wg.endpoint }}
+allowed-ips={{ wg.allowed_ips | join(';') }};
+persistent-keepalive={{ wg.persistent_keepalive }}
+
+[ipv4]
+address1={{ wg.address }}
+method=manual
+{% if _dns | length > 0 %}
+dns={{ networking_dns_servers | join(';') }};
+{% if networking_dns_search | length > 0 %}
+dns-search={{ networking_dns_search }};
+{% endif %}
+dns-options={{ networking_dns_options | split(',') | join(';') }};
+ignore-auto-dns={{ 'true' if _dns[0].ignore_auto_dns | bool else 'false' }}
+{% endif %}
+
+[ipv6]
+method=disabled
