@@ -1,0 +1,25 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# The File Browser container's entry point. Each source is an NFS mount on
+# forge-ops, bind-mounted into the container. If one was not mounted when
+# the container started, the bind shows the empty directory underneath, and
+# File Browser would serve it as if the files were gone: the phone would see
+# nothing, and an upload would land on forge-ops' own disk. So File Browser
+# starts only when every source is NFS. Otherwise the container exits, and
+# Docker starts it again (restart: unless-stopped) until the mounts are back.
+set -eu
+
+for path in{% for source in filebrowser_sources %} {{ source.path }}{% endfor %}; do
+  # /proc/self/mountinfo: field 5 is the mount point, and the filesystem
+  # type follows the "-" that ends the optional fields.
+  fstype=$(awk -v p="$path" '$5 == p { for (i = 7; i <= NF; i++) if ($i == "-") { print $(i + 1); exit } }' /proc/self/mountinfo)
+  case "$fstype" in
+    nfs | nfs4) ;;
+    *)
+      echo "require-nfs: $path is ${fstype:-not a mount}, not NFS. Is the NFS mount up on forge-ops? Not starting." >&2
+      exit 1
+      ;;
+  esac
+done
+
+exec /home/filebrowser/filebrowser "$@"

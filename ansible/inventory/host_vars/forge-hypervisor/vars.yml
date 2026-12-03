@@ -84,13 +84,47 @@ sata_lpm_manage: true
 # one-hour ceiling (timeouts 2026-11-08 and 2026-11-15). Leases had been
 # re-enabled by hand on 2026-09-14 when vault-sync was retired.
 nfs_server_manage: true
-# The export was a hand-kept line in /etc/exports until the pool reshape
-# (#1972) moved it to backuppool; the runbook removes that line.
+# All four exports, in /etc/exports.d/bezaforge.exports, for forge-ops'
+# two addresses only. The backup export was a hand-kept line in /etc/exports
+# until the pool reshape (#1972) moved it to backuppool; the runbook removes
+# that line. forge-ops mounts the same paths (nfs_mounts and
+# filebrowser_nfs_exports in its host_vars).
+#
+# The backup is written as root (no_root_squash): forge-ops' rsync keeps
+# ownership.
+#
+# File Browser's three sources (#1968). The share is the one that can be
+# written, and every user from forge-ops is squashed to the share's owner,
+# bezashare (1500:1500), so a file File Browser writes is owned like one
+# written through Samba whatever user wrote it, root included. Over sec=sys,
+# NFSv4 passes numeric IDs (nfsd's nfs4_disable_idmapping), so forge-ops
+# needs no bezashare user. The live Google Drive mount inside the share is a
+# separate FUSE mount, and is not exported (no crossmnt): File Browser leaves
+# its folder out.
+#
+# The Drive replica and the Projects copy are read-only, root squashed as
+# by default. File Browser reads them as 1500, which owns neither, so it
+# sees what their "other" permission bits allow, as CT 104 did.
+#
+# Paths after the reshape: the share on bezapool, the Drive replica on
+# backuppool.
 nfs_server_exports:
   - path: /backuppool/forge-ops-backup
     clients:
       - "10.10.20.20(rw,sync,no_subtree_check,no_root_squash)"
       - "10.10.10.20(rw,sync,no_subtree_check,no_root_squash)"
+  - path: /bezapool/files
+    clients:
+      - "10.10.20.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+      - "10.10.10.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+  - path: /backuppool/gdrive
+    clients:
+      - "10.10.20.20(ro,sync,no_subtree_check)"
+      - "10.10.10.20(ro,sync,no_subtree_check)"
+  - path: /bezapool/projects
+    clients:
+      - "10.10.20.20(ro,sync,no_subtree_check)"
+      - "10.10.10.20(ro,sync,no_subtree_check)"
 
 # --- systemd-hygiene ---
 # openipmi.service can never start on this box. forge-hypervisor is an MSI

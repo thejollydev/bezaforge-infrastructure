@@ -1,48 +1,76 @@
 ---
 # ============================================================
-# filebrowser — File Browser Quantum on forge-files (#49)
+# filebrowser — File Browser Quantum on forge-ops (#49, #1968)
 # ============================================================
 # A web file manager over the file share: browse, preview and download
 # from any browser, including the phone over WireGuard. Served as
-# https://files.bezaforge.dev by Traefik on forge-ops
-# (roles/traefik/files/files.yml).
+# https://files.bezaforge.dev by Traefik, through the container's labels.
 #
-# The upstream binary, run as a plain systemd service. The share is
-# bind-mounted in from the hypervisor (roles/forge-files-host) at
-# filebrowser_share_path, with its owner's uid passed through unchanged,
-# and the service runs as that same user, so its writes are owned exactly
-# like writes through the Samba share.
+# A compose project under bezaforge_root, like the services role's. It ran
+# as the upstream binary in its own container on the hypervisor
+# (forge-files, CT 104) until #1968 moved it here, because the hypervisor
+# becomes a workstation. docs/runbooks/filebrowser-on-forge-ops.md.
 #
-# Secrets, in host_vars/forge-files/vault.yml, written by
+# Its three sources are NFS mounts on this host, which roles/common makes
+# from nfs_mounts in host_vars/forge-ops. Docker is ordered after them at
+# boot but does not need them (roles/docker's drop-in): with the server
+# down, File Browser alone stays down, and roles/common's nfs-remount timer
+# restarts it once they are back. The server and its export
+# paths are variables there, because the server moves from forge-hypervisor
+# to forge-station at the cut-over (#1969).
+#
+# The container runs as the share's owner, 1500:1500, and the share's export
+# squashes every client user to that same owner, so a file written through
+# File Browser is owned exactly like one written through the Samba share.
+#
+# Secrets, in host_vars/forge-ops/vault.yml, written by
 # scripts/filebrowser-vault-setup.py:
 #   vault_filebrowser_admin_password  the owner's login (read-write)
 #   vault_filebrowser_phone_password  the phone's login (view + download)
 
-# Pinned. Bump both together; the digest is GitHub's own for the asset.
-filebrowser_version: v2.0.2-stable
-filebrowser_sha256: 5710dc6f51d77f1db884eace44f6952286c49f2ce40b6a59af37e0dc7c4a8bbd
-filebrowser_url: >-
-  https://github.com/gtsteffaniak/filebrowser/releases/download/{{ filebrowser_version }}/linux-amd64-filebrowser
+# The image, with its version and digest, is in templates/docker-compose.yml.j2,
+# where Renovate sees it.
 
-# The service user: the share's owner, same name and IDs as on the host.
-filebrowser_user: bezashare
+filebrowser_dir: "{{ bezaforge_root }}/filebrowser"
+
+# The share's owner on the file server (roles/fileshare's fileshare_uid and
+# fileshare_gid). No such user exists on forge-ops; the IDs are numbers.
 filebrowser_uid: 1500
 filebrowser_gid: 1500
 
-filebrowser_port: 8080
 filebrowser_external_url: https://files.bezaforge.dev
-# Only Traefik may reach the port (nftables, below), which is what makes
-# trusting its X-Forwarded-* headers safe.
-filebrowser_proxy_sources:
-  - 10.10.20.20
 
-filebrowser_state_dir: /var/lib/filebrowser
-filebrowser_config_dir: /etc/filebrowser
-filebrowser_share_path: /srv/files
-# The nightly Google Drive replica on bezapool, read-only (#49 follow-on).
-filebrowser_gdrive_replica_path: /srv/gdrive-replica
-# The laptop's ~/Projects as Syncthing last delivered it, read-only.
-filebrowser_projects_path: /srv/projects
+# Previews, thumbnails and zip downloads. File Browser warns when the disk
+# under its cache has less than 20 GB free, and the deploy stops below the
+# same figure. Nothing caps the cache itself, and on forge-ops it shares a
+# filesystem with the other services' data: point this elsewhere (the Docker
+# volume, say) if that becomes a problem. It is not backed up.
+filebrowser_cache_dir: "{{ filebrowser_dir }}/cache"
+filebrowser_cache_min_free_gb: 20
+
+# Where roles/common mounts the sources on this host (host_vars/forge-ops
+# builds nfs_mounts from the same variable).
+filebrowser_mount_root: /mnt/filebrowser
+
+# The sources, in the order File Browser lists them. `path` is where the
+# container sees each one: the same paths CT 104 used, so its database
+# carries over unchanged. `host_path` must be one of nfs_mounts' paths.
+filebrowser_sources:
+  # The share, read-write for the owner's login.
+  - name: files
+    host_path: "{{ filebrowser_mount_root }}/files"
+    path: /srv/files
+    writable: true
+  # The copy of Google Drive, read-only.
+  - name: drive-replica
+    host_path: "{{ filebrowser_mount_root }}/gdrive"
+    path: /srv/gdrive-replica
+    writable: false
+  # The laptop's ~/Projects as Syncthing last delivered it, read-only.
+  - name: projects
+    host_path: "{{ filebrowser_mount_root }}/projects"
+    path: /srv/projects
+    writable: false
 
 # The owner's login, an administrator. Its password is reapplied from the
 # vault on every start, so the vault is the source of truth for it.

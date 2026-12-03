@@ -29,10 +29,12 @@ bezaforge_admin_email: "{{ vault_bezaforge_admin_email }}"
 knowledge_vault_name: "{{ vault_knowledge_vault_name }}"
 
 # ------------------------------------------------------------
-# Admin SSH sources
+# Admin sources (the laptop)
 # ------------------------------------------------------------
-# IPs allowed to SSH to EVERY host, in addition to the management
-# VLAN (10.10.10.0/24, allowed separately in roles/common). This
+# The laptop's addresses. Every UFW host in roles/common allows them
+# everything, as it does the management VLAN (10.10.10.0/24, where
+# forge-station is): the two main machines reach the whole network.
+# Until 2026-12-01 this was SSH only, hence the name. This
 # codifies hand-added UFW rules that existed only on forge-ops
 # (drift discovered 2026-06-08, FORGE-36 session) — without them a
 # fresh-UFW host (e.g. forge-ai) would lock the admin out the moment
@@ -42,7 +44,7 @@ knowledge_vault_name: "{{ vault_knowledge_vault_name }}"
 #   - 10.10.40.99 — laptop on Home WiFi (VLAN 40)
 #   - 10.10.99.99 — laptop over WireGuard (while away)
 # /32 single hosts (strictest — not the whole VLAN, so other Home
-# devices can't SSH). Keep both DHCP-reserved in Omada so they
+# devices get nothing). Keep both DHCP-reserved in Omada so they
 # don't drift. Omada inter-VLAN ACLs already permit laptop→any-VLAN
 # routing; this is the separate per-HOST (UFW) accept layer.
 common_admin_ssh_sources:
@@ -126,7 +128,9 @@ bezaforge_dns_rewrites:
   - {domain: "omada.bezaforge.dev", answer: "10.10.10.5"}
   - {domain: "forge-ai.bezaforge.dev", answer: "10.10.50.10"}
   - {domain: "forge-erp.bezaforge.dev", answer: "10.10.20.50"}
-  - {domain: "forge-files.bezaforge.dev", answer: "10.10.20.60"}
+  # forge-files.bezaforge.dev (10.10.20.60) left with CT 104 when File
+  # Browser moved to forge-ops (#1968). The address is free once the
+  # container is destroyed.
   # forge-agents.bezaforge.dev (10.10.50.20) left with the host, retired
   # 2026-10-21 with the agent team. The address is free.
   # forge-dev (VMID 102) does not currently exist — removed from the fleet.

@@ -74,7 +74,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | Role | Description | Conditional |
 |------|-------------|-------------|
 | `base` | Core packages, paru (AUR helper), locale, timezone, hostname, kernels, bootloader (GRUB with `grub-btrfs` snapshot entries), mkinitcpio presets, snapper, zram, reflector | — |
-| `networking` | NetworkManager, wireguard-tools, avahi, nss-mdns, bind, systemd-resolvconf — **unconditional**. Only the Wi-Fi packages (iwd, iw, wireless_tools, wireless-regdb) and the regulatory domain (`networking_wifi_regdom`, role default `US`, written to `/etc/conf.d/wireless-regdom` and applied with `iw reg set` when a wireless device is present) gate on `wifi`; the per-profile DNS block gates on `networking_dns_manage` (role default `true`) and runs only for the profiles named in `networking_dns_connections` | per-flag |
+| `networking` | NetworkManager, wireguard-tools, avahi, nss-mdns, bind, systemd-resolvconf — **unconditional**. Only the Wi-Fi packages (iwd, iw, wireless_tools, wireless-regdb) and the regulatory domain (`networking_wifi_regdom`, role default `US`, written to `/etc/conf.d/wireless-regdom` and applied with `iw reg set` when a wireless device is present) gate on `wifi`; the per-profile DNS block gates on `networking_dns_manage` (role default `true`) and runs only for the profiles named in `networking_dns_connections`; the WireGuard profile, switched from the tray icon, is written from `networking_wireguard` when a host sets it (the laptop does; its keys are in the vault) | per-flag |
 | `bluetooth` | bluez, bluez-utils | `bluetooth` |
 | `audio` | Full PipeWire stack | — |
 | `gpu-nvidia` | nvidia-open-dkms, CUDA, cuDNN | `gpu_nvidia` |
@@ -84,7 +84,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `terminal` | kitty, zellij, tmux | — |
 | `editor` | Neovim | — |
 | `dev-tools` | git, docker, languages, CLI utilities | — |
-| `ai-tools` | Antigravity CLI (`agy`), Antigravity 2.0, Antigravity IDE, Codex CLI, ChatGPT desktop, OpenCode, Never4gA. Install-if-absent — the Antigravity tools update themselves, so their pinned versions are bootstrap only, and Never4gA is installed from its repository's `main` and moves forward with `uv tool upgrade never4ga`. Auth is never automated; see `~/POST-INSTALL.md` | `ai_tools` |
+| `ai-tools` | Antigravity CLI (`agy`), Antigravity 2.0, Antigravity IDE, Codex CLI, ChatGPT desktop, OpenCode, Never4gA, and Goose and Cherry Studio for the local models on forge-station's Lemonade. Install-if-absent — the Antigravity tools update themselves, so their pinned versions are bootstrap only, and Never4gA is installed from its repository's `main` and moves forward with `uv tool upgrade never4ga`. Auth is never automated; see `~/POST-INSTALL.md` | `ai_tools` |
 | `writing-check` | LanguageTool and writing-check, a local page that checks writing before it is submitted: grammar from LanguageTool, proofreading from Ollama, AI detection from Open Pangram on the GPU. Installed as a uv tool from its repository's `main`; the units are in the dotfiles `systemd` package and the gated model download is a manual step in `~/POST-INSTALL.md` | `writing_check` |
 | `apps` | firefox, discord, thunderbird, obsidian, libreoffice, etc. | — |
 | `apps-aur` | bitwarden, vscode, jetbrains-toolbox, slack, zoom, Claude Desktop, etc. | — |
@@ -95,6 +95,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `insync` | Insync + Dolphin plugin | `insync` |
 | `syncthing` | Peer-to-peer file sync: the same role the servers use, as the user's own service, with the vault and the one-way Projects folder from host_vars | `syncthing` |
 | `dotfiles` | Clone dotfiles repo, GNU Stow deploy | — |
+| `workstation-firewall` | UFW, default deny incoming: everything from the admin laptop and the management VLAN, then per service (Lemonade, NFS, Samba, Sunshine, KRdp, node_exporter) from its own sources, each only on a host that runs it. Allow rules go in before UFW is enabled, so a run over SSH keeps its session. Docker-published ports bypass it (see the role's defaults). On forge-station; the laptop has none | `firewall` |
 | `workstation-services` | Enable all system + user systemd services (renamed from `services`) | per-flag |
 
 ## Host Variables
@@ -109,6 +110,7 @@ bluetooth: false
 wifi: false
 printing: true
 insync: true
+firewall: false
 ```
 
 No duplicate roles, no separate playbooks — variables drive the differences.

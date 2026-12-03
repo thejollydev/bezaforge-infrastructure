@@ -53,10 +53,17 @@ in the middle of sending.
 ## 2. Move the share onto bezapool
 
 The share is 360 KB. Its Samba share, its live Drive mount and File Browser
-(CT 104, which bind-mounts it) go down until part 5.
+on forge-ops (which reads the share and the Drive copy over NFS) go down
+until part 5. First, from the laptop, stop File Browser and unmount the two
+sources that move, so forge-ops holds nothing open on them:
 
 ```bash
-pct stop 104
+ssh forge-ops 'sudo docker stop filebrowser && sudo umount /mnt/filebrowser/files /mnt/filebrowser/gdrive'
+```
+
+Then on the hypervisor:
+
+```bash
 systemctl stop smbd rclone-gdrive-mount
 zfs snapshot sharepool/files@reshape
 zfs send -R sharepool/files@reshape | zfs recv -u bezapool/files
@@ -110,21 +117,23 @@ repository on the laptop:
 
 ```bash
 git pull -q
-ansible-playbook ansible/site.yml --limit forge-hypervisor --tags fileshare,forge-files-host,sanoid,restic-gcs,gdrive-replica,nfs-server --ask-vault-pass
-ansible-playbook ansible/site.yml --limit forge-ops --tags common,backups,forge-erp --ask-become-pass --ask-vault-pass
+ansible-playbook ansible/site.yml --limit forge-hypervisor --tags fileshare,sanoid,restic-gcs,gdrive-replica,nfs-server --ask-vault-pass
+ansible-playbook ansible/site.yml --limit forge-ops --tags common,backups,forge-erp,filebrowser --ask-become-pass --ask-vault-pass
 ```
 
 The hypervisor run:
 
 - brings the share up on `/bezapool/files` and the Drive mount inside it
-- restarts File Browser with its new bind mounts
 - points sanoid, restic and the Drive copy at the new paths, with the Drive
   copy monthly
-- exports `/backuppool/forge-ops-backup` from `/etc/exports.d`
+- exports `/backuppool/forge-ops-backup` and File Browser's three sources,
+  at their new paths, from `/etc/exports.d`
 
 The forge-ops run unmounts `/mnt/bezapool/forge-ops-backup`, mounts the new
 export at `/mnt/backuppool/forge-ops-backup`, and points the dumps, the
-rsync and the ERPNext push at backuppool.
+rsync and the ERPNext push at backuppool. It also mounts File Browser's
+sources from their new paths (`/bezapool/files`, `/backuppool/gdrive`) and
+starts File Browser again.
 
 Then remove the old hand-kept export, the `/bezapool/forge-ops-backup` line
 in `/etc/exports`, and reload:

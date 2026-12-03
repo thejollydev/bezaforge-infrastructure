@@ -95,14 +95,15 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 ## File Access
 
 ### File Browser Quantum
-- **Runs on:** forge-files, CTID 104, an unprivileged Debian 13 container on the hypervisor (the fleet's only container). File Browser's own binary under systemd, pinned in `ansible/roles/filebrowser/defaults/main.yml`
-- **Role:** a web file manager over the file share at `files.bezaforge.dev`: browse, preview and download from any browser, the phone included, at home or over WireGuard. Google Drive is browsable through the share's live Drive mount, but excluded from indexing. The nightly Drive replica on bezapool is a second, read-only source, and the laptop's `~/Projects`, received one way by Syncthing, is a third (`docs/runbooks/projects-copy.md`)
-- **Storage:** the share is bind-mounted in from the hypervisor, with its owner's uid passed through, so writes are owned like writes through Samba. Its own state (a SQLite database and the preview cache) is in the container's root disk, which the nightly Proxmox backup covers
-- **Auth:** two logins. The owner's is an administrator, with write access granted once by hand; the phone's can view and download only. Passwords are vaulted (`scripts/filebrowser-vault-setup.py`)
-- **Network:** only Traefik on forge-ops may reach File Browser's port
-- **Monitoring:** Prometheus scrapes the container's node_exporter (port 9100, open to forge-ops only), so the fleet's host-down, failed-unit, disk and deploy-drift alerts cover it, and the blackbox probe checks `files.bezaforge.dev` through Traefik. Homepage has a tile for the service and one for the host
-- **Ansible roles:** `ansible/roles/forge-files-host/` (the hypervisor's side: mount and ID mapping), `ansible/roles/filebrowser/` and `ansible/roles/node-exporter/`. The container itself is `terraform/containers.tf`
-- **Runbook:** `docs/runbooks/forge-files.md`
+- **Image:** `gtstef/filebrowser:2.0.2-stable` (pinned by digest), the full image with ffmpeg for video previews
+- **Runs on:** forge-ops, as the `filebrowser` compose project under `/opt/bezaforge/filebrowser`. It ran in its own container on the hypervisor (forge-files, CT 104) until #1968
+- **Role:** a web file manager over the file share at `files.bezaforge.dev`: browse, preview and download from any browser, the phone included, at home or over WireGuard. The share is one source; the Drive replica is a second, read-only, and the laptop's `~/Projects`, received one way by Syncthing, is a third (`docs/runbooks/projects-copy.md`). The live Google Drive mount inside the share is not shown: NFS does not carry it
+- **Storage:** the three sources are NFS mounts on forge-ops (`/mnt/filebrowser/*`) from the file server, forge-hypervisor until the cut-over to forge-station. The container runs as the share's owner (1500:1500) and the share's export squashes every forge-ops user to that owner, so writes are owned like writes through Samba. The container will not start unless all three are NFS mounts. Its own state, a SQLite database, is in `data/` and goes to bezapool with the nightly rsync; the preview cache beside it does not
+- **Auth:** two logins. The owner's is an administrator, with write access granted once by hand; the phone's can view and download only. Passwords are vaulted in forge-ops' vault (`scripts/filebrowser-vault-setup.py`)
+- **Network:** no published port; Traefik reaches it over `bezaforge-net`, routed by the container's labels
+- **Monitoring:** the blackbox probe checks `files.bezaforge.dev` through Traefik, and `health.yml` checks the three NFS mounts. Homepage has a tile
+- **Ansible roles:** `ansible/roles/filebrowser/`, with the mounts in `nfs_mounts` (`host_vars/forge-ops`) and the exports in each file server's `nfs_server_exports`
+- **Runbook:** `docs/runbooks/filebrowser-on-forge-ops.md`
 
 ---
 

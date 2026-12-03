@@ -330,9 +330,13 @@
 # (Historically this bit Jellyfin/Kavita libraries — both retired;
 # it still guards any container mounting the gdrive/backup shares.)
 #
-# This drop-in tells systemd to hold docker.service until the
-# NFS mounts are active, eliminating the race entirely. Only
-# applied on hosts with nfs_client: true.
+# This drop-in orders docker.service after the NFS mounts, so with the
+# server up the race cannot happen. It wants the mounts rather than
+# requiring them: with a server down (forge-station off), each mount
+# gives up after its x-systemd.mount-timeout and Docker starts anyway,
+# so the rest of the host runs (#1969). A container that needs a mount
+# checks for it itself, and roles/common's nfs-remount timer brings the
+# mount back and restarts that container. Only on nfs_client hosts.
 
 - name: Create docker.service systemd drop-in directory
   ansible.builtin.file:

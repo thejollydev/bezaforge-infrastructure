@@ -40,14 +40,6 @@ scrape_configs:
           instance: 'forge-hypervisor'
           role: 'hypervisor'
 
-  # An unprivileged container on forge-hypervisor (CT 104), running the
-  # distro exporter from roles/node-exporter.
-  - job_name: 'node-exporter-forge-files'
-    static_configs:
-      - targets: ['10.10.20.60:9100']
-        labels:
-          instance: 'forge-files'
-
   # ============================================================
   # Workstation (#663)
   # ============================================================
