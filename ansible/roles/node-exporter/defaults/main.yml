@@ -17,6 +17,12 @@
 
 node_exporter_port: 9100
 
-# Prometheus scrapes from forge-ops' VLAN-20 address. The same list
-# roles/common opens in UFW on the hosts that run it.
-node_exporter_scrape_sources: "{{ common_monitoring_sources }}"
+# Prometheus scrapes from forge-ops' VLAN-20 address, the same list
+# roles/common opens in UFW on the hosts that run it. A host on the
+# management network is the exception: forge-ops has a leg there too,
+# 10.10.10.20, and reaches a management address directly from it rather
+# than through the gateway. forge-edge (10.10.10.30) dropped every scrape
+# from its first day until this address was added, and Host Down repeated
+# on Discord for a host that was up. UFW already lets the management
+# network in, so only this table needed it.
+node_exporter_scrape_sources: "{{ common_monitoring_sources + ['10.10.10.20'] }}"

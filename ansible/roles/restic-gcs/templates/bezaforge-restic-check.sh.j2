@@ -16,8 +16,13 @@ set -uo pipefail
 # shellcheck disable=SC1091
 source /etc/bezaforge/restic.env
 
+# --retry-lock: the check needs the repository to itself. When a backup
+# is still running (a late or re-run 04:00 job), wait for it rather than
+# failing at once. On 2026-11-29 a backup re-run by hand held the lock
+# and the check failed in one second, then sat as a failed unit all
+# week. 30 minutes fits inside the service's one-hour timeout.
 echo "==> restic check ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
-if ! restic check; then
+if ! restic check --retry-lock 30m; then
     echo "restic check FAILED" >&2
     exit 1
 fi
