@@ -23,6 +23,18 @@
     - nfs_server_manage | bool
     - ansible_facts['os_family'] == 'Archlinux'
 
+# Debian's nfs-kernel-server reads /etc/exports.d but does not ship it.
+- name: Create the exports directory
+  ansible.builtin.file:
+    path: "{{ nfs_server_exports_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - nfs_server_manage | bool
+    - nfs_server_exports | length > 0
+
 - name: Deploy the managed exports
   ansible.builtin.template:
     src: exports.j2
