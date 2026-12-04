@@ -53,13 +53,16 @@ in the middle of sending.
 ## 2. Move the share onto bezapool
 
 The share is 360 KB. Its Samba share, its live Drive mount and File Browser
-on forge-ops (which reads the share and the Drive copy over NFS) go down
-until part 5. First, from the laptop, stop File Browser and unmount the two
-sources that move, so forge-ops holds nothing open on them:
+go down until part 5.
 
-```bash
-ssh forge-ops 'sudo docker stop filebrowser && sudo umount /mnt/filebrowser/files /mnt/filebrowser/gdrive'
-```
+Stop File Browser first, wherever it runs, since it holds the share open:
+
+- **Still in CT 104** (its move to forge-ops, #1968, not yet run; this is
+  how the reshape ran on 2026-12-03): `pct shutdown 104`. The container
+  bind-mounts `/sharepool/files` and `/bezapool/gdrive`; part 4 points it at
+  the new paths.
+- **On forge-ops:** `ssh <admin>@10.10.20.20`, then
+  `sudo docker stop filebrowser && sudo umount /mnt/filebrowser/files /mnt/filebrowser/gdrive`.
 
 Then on the hypervisor:
 
@@ -68,9 +71,11 @@ systemctl stop smbd rclone-gdrive-mount
 zfs snapshot sharepool/files@reshape
 zfs send -R sharepool/files@reshape | zfs recv -u bezapool/files
 zfs set mountpoint=/bezapool/files bezapool/files
-zfs mount bezapool/files
 diff -r /sharepool/files /bezapool/files && echo SAME
 ```
+
+Setting the mountpoint mounts the dataset; a `zfs mount` after it fails
+with "already mounted".
 
 `SAME` is the line wanted. The GoogleDrive folder inside the share is an
 empty mount point while the mount is stopped, so it compares equal.
@@ -94,21 +99,29 @@ disk's old partition table; add `-f` after `zpool create` if it does.
 
 ## 4. Copy the backup datasets to backuppool
 
-About 670 GB, nearly all of it `gdrive`. Expect one to two hours.
+About 710 GB, nearly all of it `gdrive`. Expect one to two hours. The
+hypervisor has no tmux or screen, so the copy runs as its own unit, which
+survives a dropped SSH session. Smallest first, so a mistake shows in
+seconds:
 
 ```bash
-for ds in forge-ops-backup forge-erp-backup gdrive; do
-  zfs snapshot bezapool/$ds@reshape &&
-  zfs send -R bezapool/$ds@reshape | zfs recv -u backuppool/$ds &&
-  zfs set mountpoint=/backuppool/$ds backuppool/$ds &&
-  zfs mount backuppool/$ds || { echo "STOPPED at $ds"; break; }
-done
-zfs list -o name,used,compression,mountpoint -r backuppool
+systemd-run --unit=pool-reshape-copy --collect bash -c 'for ds in forge-erp-backup forge-ops-backup gdrive; do echo "== $ds start $(date +%T)"; zfs snapshot bezapool/$ds@reshape && zfs send -R bezapool/$ds@reshape | zfs recv -u backuppool/$ds && zfs set mountpoint=/backuppool/$ds backuppool/$ds && echo "== $ds done $(date +%T)" || { echo "STOPPED at $ds"; exit 1; }; done; zfs list -o name,used,compression,mountpoint -r backuppool'
+journalctl -fu pool-reshape-copy
 ```
 
 `-R` carries each dataset's snapshots and properties, `gdrive`'s zstd
 compression included. sanoid prunes the snapshots to the new retention
 once it runs again.
+
+**If File Browser is still in CT 104,** point its two bind mounts at the new
+paths and start it. The CT is not managed by Ansible any more, so this is by
+hand:
+
+```bash
+sed -i -e 's#^lxc.mount.entry: /sharepool/files #lxc.mount.entry: /bezapool/files #' -e 's#^lxc.mount.entry: /bezapool/gdrive #lxc.mount.entry: /backuppool/gdrive #' /etc/pve/lxc/104.conf
+grep lxc.mount.entry /etc/pve/lxc/104.conf
+pct start 104 && pct status 104
+```
 
 ## 5. Land and deploy the repointing PR
 
@@ -118,8 +131,19 @@ repository on the laptop:
 ```bash
 git pull -q
 ansible-playbook ansible/site.yml --limit forge-hypervisor --tags fileshare,sanoid,restic-gcs,gdrive-replica,nfs-server --ask-vault-pass
-ansible-playbook ansible/site.yml --limit forge-ops --tags common,backups,forge-erp,filebrowser --ask-become-pass --ask-vault-pass
+ansible-playbook ansible/site.yml --limit forge-ops --tags common,docker,backups,forge-erp --ask-become-pass --ask-vault-pass
 ```
+
+Add `filebrowser` to the forge-ops tags only if File Browser already runs on
+forge-ops. While it is still in CT 104, the tag would start a second one with
+no database and no logins; its move has its own runbook
+(`filebrowser-on-forge-ops.md`).
+
+`docker` is in the list because Docker's drop-in on forge-ops holds a
+`RequiresMountsFor=` on the old backup mount, which `common` unmounts. The
+docker role rewrites the drop-in from `nfs_mounts` and restarts Docker once:
+every container on forge-ops restarts, AdGuard included, and for that minute
+the fleet resolves through forge-edge.
 
 The hypervisor run:
 
@@ -132,8 +156,8 @@ The hypervisor run:
 The forge-ops run unmounts `/mnt/bezapool/forge-ops-backup`, mounts the new
 export at `/mnt/backuppool/forge-ops-backup`, and points the dumps, the
 rsync and the ERPNext push at backuppool. It also mounts File Browser's
-sources from their new paths (`/bezapool/files`, `/backuppool/gdrive`) and
-starts File Browser again.
+sources from their new paths (`/bezapool/files`, `/backuppool/gdrive`),
+whether or not File Browser runs there yet.
 
 Then remove the old hand-kept export, the `/bezapool/forge-ops-backup` line
 in `/etc/exports`, and reload:
