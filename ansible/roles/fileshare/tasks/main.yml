@@ -42,13 +42,13 @@
 # syncoid failing nightly, agent-VM mounts dead, and restic quietly dropped
 # the source while still exiting 0. bezapool survives reboots only because
 # PVE imports it (it is cachefile=none). Never rely on a manual import again.
-- name: Check whether the sharepool ZFS pool is imported
+- name: Check whether the share's ZFS pool is imported
   ansible.builtin.command: zpool list -H -o name {{ fileshare_zpool }}
   register: fileshare_pool
   changed_when: false
   failed_when: false
 
-- name: Import the sharepool ZFS pool if it is not currently imported
+- name: Import the share's ZFS pool if it is not currently imported
   ansible.builtin.command: zpool import {{ fileshare_zpool }}
   when: fileshare_pool.rc != 0
   changed_when: true
@@ -82,7 +82,7 @@
 # On Arch there is no Proxmox: roles/zfs installs a zfs-import@.service of
 # the same name and command, and must run before this role. A check run
 # on Arch skips these two, since that unit may only be simulated.
-- name: Enable boot-time import of the sharepool ZFS pool
+- name: Enable boot-time import of the share's ZFS pool
   ansible.builtin.systemd:
     name: "zfs-import@{{ fileshare_zpool }}.service"
     enabled: true
@@ -97,7 +97,7 @@
 # independently. service_facts is unreliable for template instances
 # (zfs-import@<pool>). Given this role's history of asserting the wrong
 # thing, the independent read is the point of the task.
-- name: Assert boot-time import of sharepool is enabled (else it will NOT survive a reboot)  # noqa: command-instead-of-module
+- name: Assert boot-time import of the share's pool is enabled (else it will NOT survive a reboot)  # noqa: command-instead-of-module
   ansible.builtin.command: systemctl is-enabled zfs-import@{{ fileshare_zpool }}.service
   register: fileshare_import_unit
   changed_when: false
@@ -105,7 +105,7 @@
   failed_when: fileshare_import_unit.stdout | trim != 'enabled'
   when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
-- name: Assert sharepool/files dataset is mounted at the expected path
+- name: Assert the share's dataset is mounted at the expected path
   ansible.builtin.command: zfs list -H -o mountpoint {{ fileshare_dataset }}
   register: fileshare_ds
   changed_when: false
