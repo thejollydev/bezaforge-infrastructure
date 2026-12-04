@@ -52,15 +52,18 @@
 #   1. forge-hypervisor — rebooting it bounces every VM, so it goes first,
 #      while nothing else is mid-dpkg. AdGuard, the PRIMARY resolver, is a
 #      container on bare-metal forge-ops, so name resolution survives this
-#      reboot. What does go away is dnsmasq, the SECONDARY resolver added by
-#      #638 (roles/dnsmasq, on the hypervisor) — so from here until the
-#      hypervisor is back the fleet is running on a primary with no fallback.
-#      Acceptable inside a chosen window; not a reason to reorder.
-#      (This block said "DNS is unaffected by a hypervisor reboot" until
-#      2026-08-09. That was true when written, and stopped being the whole
-#      story the day the hypervisor started serving DNS.)
+#      reboot. It no longer takes the secondary with it: dnsmasq moved to
+#      forge-edge (#1966).
 #
-#   2. the VMs (forge-ai) — freshly booted after step 1. forge-erp came
+#   2. forge-edge — it runs dnsmasq, the SECONDARY resolver (#638), so from
+#      its reboot until it is back the fleet runs on a primary with no
+#      fallback. Acceptable inside a chosen window. What is not acceptable is
+#      rebooting it together with forge-ops, which would leave no resolver at
+#      all, so it comes well before forge-ops and must be answering again
+#      before forge-ops goes down. It also runs host-watch, the only thing
+#      that reports forge-ops being down.
+#
+#   3. the VMs (forge-ai) — freshly booted after step 1. forge-erp came
 #      here until ERPNext moved to forge-ops (#1965); it is out of the
 #      inventory, stopped, until it is decommissioned.
 #      (forge-files, CT 104, the File Browser container, came here until
@@ -68,19 +71,20 @@
 #      (forge-agents, bare metal, came here until it was retired on
 #      2026-10-21.)
 #
-#   3. forge-ops LAST — it runs AdGuard, which is DNS for EVERY VLAN. While
-#      forge-ops is down nothing else can resolve deb.debian.org, so no other
-#      host may be mid-apt. It also carries Traefik and every service.
-#      File Browser there reads its sources over NFS from the hypervisor
-#      (hard mounts), so while the hypervisor reboots in step 1 its pages
-#      hang, and they come back with the hypervisor.
+#   4. forge-ops LAST — it runs AdGuard, which is DNS for EVERY VLAN. While
+#      forge-ops is down the fleet resolves through forge-edge alone, so no
+#      other host should be mid-apt. It also carries Traefik and every
+#      service. File Browser there reads its sources over NFS from the
+#      hypervisor, so while the hypervisor reboots in step 1 File Browser is
+#      down; nfs-remount brings it back (roles/common).
 #
-# site.yml then runs in its own order, with forge-ops second. That is safe
-# where a reboot is not: a redeployed AdGuard container is back in seconds,
-# and the hosts after it resolve through the secondary meanwhile.
+# site.yml then runs in its own order, with forge-ops after the hypervisor
+# and forge-edge. That is safe where a reboot is not: a redeployed AdGuard
+# container is back in seconds, and the hosts after it resolve through the
+# secondary meanwhile.
 #
 # THE RESOLVER STEP. Bouncing AdGuard — a redeploy in step 2, or a forge-ops
-# reboot — leaves every host on the secondary, 10.10.10.10, because
+# reboot — leaves every host on the secondary, 10.10.10.30, because
 # systemd-resolved does NOT fail back (#638). Since #663 each host's
 # primary-DNS check moves it back within two minutes; step 3 runs that same
 # check now and fails the pass if a host is still off the primary, so the
@@ -167,6 +171,16 @@
     - os-update
   tags: [update, hypervisor]
 
+# forge-edge: the secondary resolver (#1966). After the hypervisor and well
+# before forge-ops, so the fleet always has one resolver; see the order above.
+- name: Update forge-edge (the secondary resolver — never alongside forge-ops)
+  hosts: edge_hosts
+  become: true
+  gather_facts: true
+  roles:
+    - os-update
+  tags: [update, edge]
+
 - name: Update the Proxmox guest VMs
   hosts: forge-ai
   become: true
@@ -195,7 +209,9 @@
   vars:
     fleet_update: true
 
-# forge-hypervisor is left out: it runs no dns-client — it IS the secondary.
+# forge-hypervisor is left out: it is root-only Proxmox and runs no
+# dns-client. forge-edge is included: it runs dns-client like every server,
+# with its own dnsmasq as the second entry.
 - name: Put every host back on the primary resolver
   hosts: all:!hypervisor_hosts:!workstations
   become: true
@@ -227,7 +243,7 @@
       ansible.builtin.debug:
         msg:
           - "hosts needing reboot : {{ osu_reboot_hosts | join(', ') if osu_reboot_hosts else 'none' }}"
-          - "reboot order         : forge-hypervisor -> forge-ai -> forge-ops"
+          - "reboot order         : forge-hypervisor -> forge-edge -> forge-ai -> forge-ops"
           - "why forge-ops last   : it runs AdGuard, DNS for every VLAN"
           - "after rebooting      : ansible-playbook ansible/update.yml --tags resolver,health"
       vars:

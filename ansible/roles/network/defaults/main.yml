@@ -15,5 +15,8 @@
 #     and the thing at risk is vmbr0, which every VM hangs off. #628
 #     resolved this as deliberately-not-codified, not as an open gap.
 #   * forge-ai / forge-brizza / forge-erp — Ubuntu, netplan not ifupdown.
+#   * forge-edge — ifupdown, but one untagged port that holds the default
+#     route itself, which the template does not yet describe. Off until it
+#     does (host_vars/forge-edge/vars.yml).
 
 network_manage_interfaces: false

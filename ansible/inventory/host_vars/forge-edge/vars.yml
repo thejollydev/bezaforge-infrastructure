@@ -1,0 +1,105 @@
+---
+# forge-edge (#1966): the M920Q, Debian 13 on bare metal, on the management
+# network only. It runs the three services that moved off forge-hypervisor
+# before that machine becomes forge-station: the secondary resolver, the
+# watch on forge-ops, and root's mail relay. Installed by
+# docs/runbooks/forge-edge.md.
+
+# Connection
+# The admin account with sudo, as on forge-ops. The installer is given no
+# root password, which is what gives that account sudo.
+ansible_host: 10.10.10.30
+ansible_user: "{{ bezaforge_admin_user }}"
+
+# Machine identity
+hostname: forge-edge
+timezone: America/Detroit
+locale: en_US.UTF-8
+
+# Network
+# One port, untagged on router port 4, whose native network is management.
+# There is no production interface and no VLAN sub-interface.
+management_ip: 10.10.10.30
+domain: bezaforge.dev
+
+# /etc/network/interfaces (roles/network, #628)
+# Off until the machine is installed. The role's template is forge-ops's
+# shape (an untagged management port plus a tagged production
+# sub-interface holding the default route), which is not this host's: here
+# the management port carries the default route itself. Turning it on means
+# reading the interface name from the installed machine and teaching the
+# template a single-port host first. Until then the installer's file stands.
+network_manage_interfaces: false
+
+# ------------------------------------------------------------
+# Resolver config (roles/dns-client, #638)
+# ------------------------------------------------------------
+# `resolved`, as on forge-ops: Debian bare metal running ifupdown, with no
+# netplan, so systemd-resolved's global config holds the server list. The
+# list is the fleet's own, AdGuard first and then 10.10.10.30, which is this
+# host's dnsmasq. resolved's stub listens on 127.0.0.53 and 127.0.0.54 and
+# dnsmasq binds 127.0.0.1 and 10.10.10.30, so the two never contend for an
+# address.
+#
+# forge-hypervisor instead pointed a static resolv.conf at its own dnsmasq.
+# Here the ordinary arrangement is enough: when AdGuard stops answering,
+# resolved moves to the second server, which is on this host, and the
+# primary-DNS check moves it back when AdGuard returns (#663).
+#
+# ⚠️ The Debian installer writes `dns-nameservers` and `dns-search` lines
+# into /etc/network/interfaces, and systemd-resolved's ifupdown hook turns
+# them into a second, link-scoped server list claiming bezaforge.dev. That
+# is the two-scope state forge-ops had until 2026-08-09 (see its host_vars).
+# The runbook removes those lines after the install.
+dns_client_method: resolved
+
+# Feature flags
+# Mounts nothing from the storage host.
+nfs_client: false
+
+# --- kernel-pin (#1398) ---
+# Boots the newest installed kernel. Set a `uname -r` here, with the work
+# item, to hold one.
+kernel_pin_version: ""
+
+# ------------------------------------------------------------
+# Secondary internal resolver (roles/dnsmasq, #638)
+# ------------------------------------------------------------
+# AdGuard on forge-ops is primary DNS for the whole fleet and is a
+# CONTAINER: `docker compose restart` there takes DNS for every network with
+# it. dnsmasq here answers the same internal names when AdGuard does not.
+#
+# This host is the right home for the secondary because it is not
+# downstream of the failure: it runs nothing on forge-ops and is not a guest
+# of any other machine, and it is not a gaming machine, so it is not
+# rebooted or loaded by anything but its own small jobs. It took over from
+# forge-hypervisor (#1966), which becomes forge-station.
+#
+# Reachability: every network's DHCP hands this address out as the second
+# resolver (#1666), and the Omada ACL rule "Bunker to secondary DNS" must
+# allow the Home Wi-Fi network to reach it on port 53, above "Bunker VLAN
+# Isolation" (docs/services.md).
+dnsmasq_manage: true
+
+# --- mail-relay (#1620) ---
+# An app password on a Google account that is not the one that receives this
+# mail. Both values are in vault.yml, because this repository is public; they
+# are the same values forge-hypervisor's vault.yml holds.
+mail_relay_user: "{{ vault_mail_relay_user }}"
+mail_relay_password: "{{ vault_mail_relay_password }}"
+# Mail to root goes to the admin. On forge-hypervisor Proxmox did this with
+# /root/.forward; a plain Debian install has no such target, so the role
+# writes the alias.
+mail_relay_root_alias: "{{ bezaforge_admin_email }}"
+
+# --- host-watch (#1398) ---
+# This host watches forge-ops, because nothing on forge-ops can report that
+# forge-ops is gone. Ping, and a DNS question to AdGuard, once a minute; a
+# message in the same Discord channel as the Grafana alerts after three
+# failures in a row. Read from forge-ops' vaulted value rather than copied,
+# so one rotation covers both.
+host_watch_targets:
+  - name: forge-ops
+    address: 10.10.20.20
+    dns_name: bezaforge.dev
+host_watch_discord_webhook_url: "{{ hostvars['forge-ops'].grafana_discord_webhook_url }}"

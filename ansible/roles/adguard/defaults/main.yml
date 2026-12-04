@@ -121,7 +121,7 @@ adguard_blocklists_prune: false
 # ------------------------------------------------------------
 # The rewrite table is the ONE piece of AdGuard's app config that has a
 # correctness invariant shared with another machine: dnsmasq on
-# forge-hypervisor must answer identically (#638). Everything else here
+# forge-edge must answer identically (#638). Everything else here
 # (upstreams, block lists, admin credentials) is AdGuard-only — no mirror,
 # no parity risk — and is deliberately still hand-managed. That was a scope
 # decision, not an oversight; see the role header.

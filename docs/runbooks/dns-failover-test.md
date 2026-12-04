@@ -42,12 +42,12 @@ If failover works for REFUSED but not BLACKHOLE, that is a real and useful findi
 
    Also confirm external resolution, which the parity check does not cover:
    ```
-   dig +short @10.10.10.10 example.com
+   dig +short @10.10.10.30 example.com
    ```
    → expect a public address (values vary)
 
 3. **Two terminals** — the Phase A block commands are self-timing and hold their terminal, so measurement happens in the other. (In practice a second machine can do the measuring over SSH instead; the block only needs to hold *a* terminal.)
-4. **Physical or Proxmox-console access is available** if something goes badly. forge-ops is bare metal — it has no Proxmox console. The VMs (forge-ai 101, forge-erp 103) do, at `https://10.10.10.10:8006`.
+4. **Physical or Proxmox-console access is available** if something goes badly. forge-ops is bare metal — it has no Proxmox console. forge-edge is bare metal too. forge-ai (VM 101) has one, at `https://10.10.10.10:8006`; it is often stopped, because it shares the GPU with forge-arcade (VM 105).
 
 ### Host reference (use IPs — DNS is the thing being broken)
 
@@ -55,8 +55,8 @@ If failover works for REFUSED but not BLACKHOLE, that is a real and useful findi
 |---|---|---|
 | forge-ops | `10.10.20.20` | resolved global (`DNS=`) |
 | forge-ai | `10.10.50.10` | netplan link scope |
-| forge-erp | `10.10.20.50` | netplan link scope |
-| forge-hypervisor | `10.10.10.10` | static resolv.conf → own dnsmasq |
+| forge-edge | `10.10.10.30` | resolved global (`DNS=`); runs the dnsmasq secondary (#1966) |
+| forge-hypervisor | `10.10.10.10` | static resolv.conf; ran the secondary until #1966 |
 | The admin laptop | `10.10.40.99` | NetworkManager → resolv.conf **and** systemd-resolved (nsswitch `resolve` is first) |
 | Proxmox UI | `https://10.10.10.10:8006` | — |
 
@@ -70,7 +70,14 @@ Each block command **clears itself automatically after 120 seconds**. That is de
 
 ### A1. Open terminal 1 — apply the block
 
-SSH into the host under test first, then run the block there. Start with **forge-erp** (`10.10.20.50`) — it is the least critical host on the list.
+SSH into the host under test first, then run the block there. Start with **forge-edge** (`10.10.10.30`): it is the least critical host on the list, and it resolves through AdGuard like any other host, its own dnsmasq being its secondary.
+
+⚠️ **Put resolved back on AdGuard before each block,** REFUSED and BLACKHOLE alike. Once a host has failed over it stays on the secondary, so a second block never touches AdGuard and the measurement comes back in about a millisecond, a pass that proves nothing (2026-12-03). Before each block:
+
+```
+sudo systemctl restart systemd-resolved; resolvectl query example.com >/dev/null; resolvectl status | grep -m1 "Current DNS"
+```
+→ expect `Current DNS Server: 10.10.20.20`.
 
 **REFUSED variant** (models a stopped AdGuard container):
 
@@ -100,7 +107,7 @@ time resolvectl query --cache=no example.com
 resolvectl status | head -20
 ```
 
-**Pass looks like:** both queries return answers, `grafana.bezaforge.dev` is still `10.10.20.20`, and `resolvectl status` shows `Current DNS Server: 10.10.10.10`.
+**Pass looks like:** both queries return answers, `grafana.bezaforge.dev` is still `10.10.20.20`, and `resolvectl status` shows `Current DNS Server: 10.10.10.30`.
 
 **Fail looks like:** either query returns a resolution error, or `grafana.bezaforge.dev` comes back `NXDOMAIN`. Record the exact output and stop — do not proceed to Phase B.
 
@@ -127,14 +134,14 @@ Re-run the A2 measurements. Failover here will be slower — that is expected, a
 
 ### A4. Repeat A1–A3 on the remaining hosts
 
-Order: **forge-erp** → **forge-ai** → **forge-ops**.
+Order: **forge-edge** → **forge-ai** (if it is running) → **forge-ops**.
 
 forge-ops is last and deserves care: it is where AdGuard runs.
 
-⚠️ **AdGuard is a bridged container** (`172.18.0.19`, port 53 published to `10.10.20.20:53`), so locally-generated queries are DNAT'd in `nat OUTPUT` *before* `filter OUTPUT` sees them. A block matching only `-d 10.10.20.20` therefore **leaks on this host** — that produced a false 5s reading on 2026-08-09. Block both destinations:
+⚠️ **AdGuard is a bridged container** (`172.18.0.13` on 2026-12-03; it changes when the container is recreated, so read it with `docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' adguard`, port 53 published to `10.10.20.20:53`), so locally-generated queries are DNAT'd in `nat OUTPUT` *before* `filter OUTPUT` sees them. A block matching only `-d 10.10.20.20` therefore **leaks on this host** — that produced a false 5s reading on 2026-08-09. Block both destinations:
 
 ```
-for d in 10.10.20.20 172.18.0.19; do
+for d in 10.10.20.20 172.18.0.13; do
   iptables -I OUTPUT -d $d -p udp --dport 53 -j DROP
   iptables -I OUTPUT -d $d -p tcp --dport 53 -j DROP
 done
@@ -167,9 +174,9 @@ The workstation's NetworkManager profiles (`The Bunker` x2, `BezaForgeWG`) carry
 ```
 resolvectl status | head -6
 ```
-→ expect `DNS Servers: 10.10.20.20 10.10.10.10`.
+→ expect `DNS Servers: 10.10.20.20 10.10.10.30`.
 
-⚠️ **`Current DNS Server` must read `10.10.20.20`.** If it already says `10.10.10.10`, the workstation has previously failed over and never failed back — running the test in that state proves nothing about it, because it is already off AdGuard. Reset first:
+⚠️ **`Current DNS Server` must read `10.10.20.20`.** If it already says `10.10.10.30`, the workstation has previously failed over and never failed back — running the test in that state proves nothing about it, because it is already off AdGuard. Reset first:
 
 ```
 sudo systemctl restart systemd-resolved
@@ -186,7 +193,7 @@ cd /opt/bezaforge/adguard
 sudo docker compose stop
 ```
 
-**Expected end state:** the `adguard` container is `Exited`. Nothing else on forge-ops stops — Traefik and every other service keep running. Fleet DNS is now served **only** by dnsmasq on `10.10.10.10`.
+**Expected end state:** the `adguard` container is `Exited`. Nothing else on forge-ops stops — Traefik and every other service keep running. Fleet DNS is now served **only** by dnsmasq on `10.10.10.30`.
 
 Confirm the container really is down:
 
@@ -236,22 +243,14 @@ dig +short @10.10.20.20 grafana.bezaforge.dev
 ```
 → expect `10.10.20.20`
 
-### B5. Restore the laptop
+### B5. Check every host is back on AdGuard
+
+The primary-DNS check (#663) moves each host back within about two minutes of AdGuard answering. It tries at most once per 30 minutes per host, so a host that already failed back during Phase A can stay on the secondary for up to half an hour. On each host:
 
 ```
-sudo cp /root/resolv.conf.pre-638-test /etc/resolv.conf
-cat /etc/resolv.conf
+resolvectl status | grep -m1 "Current DNS"
 ```
-
-→ expect exactly:
-
-```
-# Generated by NetworkManager
-search bezaforge.dev
-nameserver 10.10.20.20
-```
-
-(74 bytes. Captured from the live file 2026-08-08 — this is the byte-accurate original, not a reconstruction.)
+→ expect `10.10.20.20`. If one still shows `10.10.10.30`, `sudo systemctl restart systemd-resolved` on it.
 
 ---
 
@@ -262,24 +261,24 @@ Check for a leftover firewall rule first (`sudo iptables -S OUTPUT | grep 53`), 
 
 **Symptom: the laptop has no DNS and NetworkManager overwrote resolv.conf.**
 ```
-printf '# Temporary\nsearch bezaforge.dev\nnameserver 10.10.10.10\n' | sudo tee /etc/resolv.conf
+printf '# Temporary\nsearch bezaforge.dev\nnameserver 10.10.10.30\n' | sudo tee /etc/resolv.conf
 ```
-Then restore per B5 once AdGuard is back.
+Once AdGuard is back, restart NetworkManager (`sudo systemctl restart NetworkManager`), which writes the file again.
 
 **Symptom: AdGuard will not start.**
 ```
 cd /opt/bezaforge/adguard && sudo docker compose logs --tail 50
 ```
-Fleet DNS still works via `10.10.10.10` in the meantime — that is the entire point of #638, and this situation is the test passing, not failing.
+Fleet DNS still works via `10.10.10.30` in the meantime — that is the entire point of #638, and this situation is the test passing, not failing.
 
-**Symptom: dnsmasq is not answering on the hypervisor.**
+**Symptom: dnsmasq is not answering on forge-edge.**
 ```
-ssh root@10.10.10.10
+ssh <admin>@10.10.10.30
 systemctl status dnsmasq
-dnsmasq --test
+sudo dnsmasq --test
 ss -lnup 'sport = :53'
 ```
-→ expect a listener on `127.0.0.1:53` and `10.10.10.10:53`.
+→ expect dnsmasq listening on `127.0.0.1:53` and `10.10.10.30:53`, beside systemd-resolved's stubs on `127.0.0.53:53` and `127.0.0.54:53`.
 
 ---
 
@@ -291,10 +290,21 @@ Failover times are the deliverable. Fill this in and paste it into #638:
 
 | host | REFUSED failover | BLACKHOLE failover | internal | external | notes |
 |---|---|---|---|---|---|
-| forge-erp | **71 ms** | **10.18 s** | ✅ | ✅ | single link scope, networkd |
+| forge-erp | **71 ms** | **10.18 s** | ✅ | ✅ | single link scope, networkd. Retired since |
 | forge-ops | discarded | **10.20 s** | ✅ | ✅ | first REFUSED run used a leaking block (container DNAT); the link-scoped `1.1.1.1` never answered once |
 | forge-ai | ✅ (Phase B) | not run | ✅ | ✅ | structurally identical to forge-erp |
 | laptop | **83 ms** (Phase B) | not run | ✅ | ✅ | uncacheable probe name, so not a cache hit |
+
+**Results — measured 2026-12-03 (#1966), forge-edge as the secondary.** Every host passed; no internal name ever returned NXDOMAIN. In Phase B AdGuard was stopped and forge-ops, forge-edge and the laptop all resolved through `10.10.10.30`; Grafana answered `302` end to end.
+
+| host | REFUSED failover | BLACKHOLE failover | internal | external | notes |
+|---|---|---|---|---|---|
+| forge-edge | **62 ms** | **10.15 s** | ✅ | ✅ | the first BLACKHOLE run was discarded: resolved was still on the secondary from the REFUSED run |
+| forge-ops | **4 ms** | **10.16 s** | ✅ | ✅ | blocked `10.10.20.20` and the container, `172.18.0.13` |
+| forge-ai | not run | not run | — | — | VM stopped |
+| laptop | ✅ (Phase B) | not run | ✅ | ✅ | `pm.bezaforge.dev` and `github.com` resolved |
+
+forge-hypervisor resolves through `1.1.1.1` and was not part of the test.
 
 **The two numbers that matter.** A *stopped container* refuses immediately → failover in **under 100 ms**, which is the case you actually hit on every `--tags adguard` deploy. A *dead or unreachable host* has to time out → **~10.2 s** on the first query, then normal. Both are recoveries, not outages.
 
@@ -306,7 +316,7 @@ A failback is tried at most once per 30 minutes per host. If a restart does not 
 
 ```bash
 cd ~/Projects/bezaforge-infrastructure/ansible
-ansible forge-ops,forge-ai,forge-erp -i inventory/hosts.yml \
+ansible forge-ops,forge-ai,forge-edge -i inventory/hosts.yml \
   -m systemd -a "name=systemd-resolved state=restarted" \
   --become --ask-become-pass --ask-vault-pass
 ```

@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# dnsmasq role — secondary internal resolver on forge-hypervisor (#638)
+# dnsmasq role — secondary internal resolver on forge-edge (#638, #1966)
 # ============================================================
 # WHY THIS EXISTS: scoping #628 proved that the DNS fallback the repo
 # claimed to have does not exist. roles/common set FallbackDNS=1.1.1.1 and
@@ -12,7 +12,7 @@
 #
 # AdGuard is a container on forge-ops. `docker compose restart` there takes
 # DNS for every VLAN with it. This role puts a second internal-aware
-# resolver on the one host that is not downstream of that failure.
+# resolver on a host that is not downstream of that failure.
 #
 # ------------------------------------------------------------
 # WHY NOT THE "OBVIOUS" FIX
@@ -45,9 +45,11 @@
 #   * it lasts the seconds between this task and the restart below;
 #   * there is no WAN exposure — nothing forwards :53 inbound;
 #   * gateway ACL rule 4 denies The Bunker (40) -> Management (10);
-#   * and above all, NOTHING POINTS AT 10.10.10.10 FOR DNS when this role
+#   * and above all, NOTHING POINTS AT THIS HOST FOR DNS when this role
 #     first runs. roles/dns-client is what aims the fleet here, and it
 #     deploys afterwards. Until then this resolver is not load-bearing.
+#     (The one exception is the host itself, whose dns-client runs earlier
+#     in its play; it asks AdGuard first, so it is not affected.)
 # Validation of the config we actually serve is worth more than closing a
 # window that only matters to an attacker already on a trusted VLAN.
 
@@ -112,8 +114,8 @@
 #
 # What actually proves it works is querying the running server, which is
 # the precondition step of docs/runbooks/dns-failover-test.md:
-#     dig +short @10.10.10.10 grafana.bezaforge.dev   # -> 10.10.20.20
-#     dig +short @10.10.10.10 example.com             # -> a public address
+#     dig +short @10.10.10.30 grafana.bezaforge.dev   # -> 10.10.20.20
+#     dig +short @10.10.10.30 example.com             # -> a public address
 - name: Configure and start dnsmasq
   when:
     - dnsmasq_manage | bool
@@ -153,7 +155,7 @@
     - not ansible_check_mode
   block:
 
-    # dig is present on forge-hypervisor today, but the check is worthless
+    # roles/dns-client installs dig too, but the check is worthless
     # without it and would fail in the confusing direction — every name
     # "unanswered", which reads as both resolvers being down. Declare the
     # dependency rather than inherit it.
