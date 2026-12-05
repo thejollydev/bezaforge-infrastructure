@@ -6,11 +6,16 @@ three sources over NFS (#1968). Proxmox is being retired: the tower becomes
 forge-station, which keeps the ZFS pools, so File Browser cannot stay in a
 Proxmox container.
 
-| Source | Today (forge-hypervisor) | After the cut-over (forge-station) | On forge-ops | In File Browser |
-|---|---|---|---|---|
-| `files`, the share | `/sharepool/files` | `/bezapool/files` | `/mnt/filebrowser/files`, read-write | `/srv/files` |
-| `drive-replica` | `/bezapool/gdrive` | `/backuppool/gdrive` | `/mnt/filebrowser/gdrive`, read-only | `/srv/gdrive-replica` |
-| `projects` | `/bezapool/projects` | `/bezapool/projects` | `/mnt/filebrowser/projects`, read-only | `/srv/projects` |
+| Source | On the file server (10.10.10.10) | On forge-ops | In File Browser |
+|---|---|---|---|
+| `files`, the share | `/bezapool/files` | `/mnt/filebrowser/files`, read-write | `/srv/files` |
+| `drive-replica` | `/backuppool/gdrive` | `/mnt/filebrowser/gdrive`, read-only | `/srv/gdrive-replica` |
+| `projects` | `/bezapool/projects` | `/mnt/filebrowser/projects`, read-only | `/srv/projects` |
+
+The file server is forge-hypervisor until the cut-over (#1969) and forge-station
+after it, at the same address and with the same paths since the pool reshape
+(#1972). The move ran on 2026-12-04; this runbook is kept as the record of it
+and for a rebuild.
 
 How the pieces fit:
 
@@ -44,7 +49,6 @@ Commands run from the repository on the laptop unless they say otherwise.
 
 ## Before you start
 
-- The branch `filebrowser-forge-ops`, checked out.
 - **The two passwords in forge-ops' vault.** Read them from the old vault, then
   type the same two into the script, which writes them into forge-ops':
 
@@ -67,7 +71,7 @@ Commands run from the repository on the laptop unless they say otherwise.
 
 ```bash
 ansible-playbook ansible/site.yml --limit forge-hypervisor --tags nfs-server --ask-vault-pass
-ssh root@10.10.10.10 'cat /etc/exports.d/bezaforge.exports; exportfs -v | grep -A1 -E "^/(sharepool/files|bezapool/gdrive|bezapool/projects)"'
+ssh root@10.10.10.10 'cat /etc/exports.d/bezaforge.exports; exportfs -v | grep -A1 -E "^/(bezapool/files|backuppool/gdrive|bezapool/projects)"'
 ```
 
 Each of the three paths is listed for `10.10.20.20` and `10.10.10.20`, the
@@ -102,10 +106,11 @@ creates both logins, and you give the owner's login write access once by hand
 
 ## 3. Deploy forge-ops
 
-**This restarts Docker on forge-ops**, because its NFS drop-in gains the
-three mounts. Every container restarts, AdGuard and Traefik included; for
-that minute the fleet resolves through the secondary (dnsmasq). Pick a quiet
-moment.
+**This restarts Docker on forge-ops if its NFS drop-in gains the three
+mounts.** Every container restarts then, AdGuard and Traefik included, and for
+that minute the fleet resolves through the secondary. On 2026-12-04 the
+mounts and the drop-in were already in place from the pool reshape's deploy,
+and Docker was not restarted.
 
 ```bash
 ansible-playbook ansible/site.yml --limit forge-ops --tags common,docker,traefik,filebrowser,services,monitoring,backups --ask-become-pass --ask-vault-pass
@@ -158,7 +163,7 @@ In a browser, at `https://files.bezaforge.dev`:
   `files`, for example `filebrowser-test.txt`, then on the hypervisor:
 
   ```bash
-  ssh root@10.10.10.10 stat -c '%u:%g %U:%G' /sharepool/files/filebrowser-test.txt
+  ssh root@10.10.10.10 stat -c '%u:%g %U:%G' /bezapool/files/filebrowser-test.txt
   ```
 
   It prints `1500:1500 bezashare:bezashare`. Delete the file in File Browser.
@@ -174,7 +179,7 @@ ansible-playbook ansible/health.yml --limit forge-ops --ask-become-pass --ask-va
 
 - `health.yml` passes, with the three mounts among its checks.
 - In Prometheus, `probe_success{instance="https://files.bezaforge.dev"}` is 1.
-- The next morning, `/bezapool/forge-ops-backup/filebrowser/data/data/filebrowser.sqlite`
+- The next morning, `/backuppool/forge-ops-backup/filebrowser/data/data/filebrowser.sqlite`
   exists on the hypervisor.
 
 **If something is wrong** and it cannot be fixed on the spot, go back to CT 104:
@@ -191,8 +196,8 @@ NFS mounts can stay until the next try.
 
 ## 5. Land it
 
-On the branch, remove forge-files' vault, whose two passwords are now in
-forge-ops', and commit:
+Commit the two passwords in forge-ops' vault, and remove forge-files' vault,
+whose passwords they are, on a branch:
 
 ```bash
 git rm ansible/inventory/host_vars/forge-files/vault.yml
@@ -245,57 +250,29 @@ undone, apart from restoring CT 104 from a Proxmox backup.
 
 ## 7. Cut over to forge-station (#1969)
 
-When forge-station serves the pools, File Browser's sources move with them.
-forge-station's `nfs_server_exports` already list the three paths, so its
-storage play exports them.
+Nothing changes on forge-ops. forge-station takes forge-hypervisor's address,
+10.10.10.10, and serves the same paths, which its `nfs_server_exports`
+already list, so its storage play exports them and the three mounts point at
+it as they are (`docs/runbooks/forge-station-cut-over.md`).
 
-1. **Export from forge-station** (its address is set in its host_vars at the
-   cut-over):
+While the file server is down, File Browser's pages hang (the mounts are
+hard). The cut-over runbook stops File Browser before it exports the pools
+and starts it again afterwards. If a mount reports "Stale file handle" when
+the server is back, unmount it lazily (`sudo umount -l`) and let
+`roles/common`'s remount timer mount it again; the timer restarts File
+Browser once its sources are back.
 
-   ```bash
-   ansible-playbook ansible/site.yml --limit forge-station --tags nfs-server --ask-become-pass --ask-vault-pass
-   ssh <user>@<forge-station> 'sudo exportfs -v'
-   ```
-
-2. **Point forge-ops at it.** On a branch, in `host_vars/forge-ops/vars.yml`:
-
-   ```yaml
-   filebrowser_nfs_server: <forge-station's address>
-   filebrowser_nfs_exports:
-     files: /bezapool/files
-     gdrive: /backuppool/gdrive
-     projects: /bezapool/projects
-   ```
-
-3. **Remount.** The mount module rewrites `/etc/fstab` but does not move a
-   mounted NFS share to another server, so stop File Browser and unmount the
-   three first:
-
-   ```bash
-   ssh -t <admin>@10.10.20.20 'docker compose --project-directory /opt/bezaforge/filebrowser stop \
-     && sudo umount /mnt/filebrowser/files /mnt/filebrowser/gdrive /mnt/filebrowser/projects'
-   ansible-playbook ansible/site.yml --limit forge-ops --tags common,filebrowser --ask-become-pass --ask-vault-pass
-   ```
-
-   The mount points are unchanged, so Docker's drop-in is too and Docker is
-   not restarted.
-
-4. **Check it** as in step 4, with the write check on forge-station:
-   `stat -c '%u:%g' /bezapool/files/filebrowser-test.txt` gives `1500:1500`.
-
-If the pool reshape (#1972) runs on forge-hypervisor before the cut-over, the
-paths there change while the server stays: update `nfs_server_exports` in
-`host_vars/forge-hypervisor` and `filebrowser_nfs_exports` in
-`host_vars/forge-ops` to the reshaped paths in the same change, deploy the
-exports (step 1), then remount as in point 3 above.
+Then check it as in step 4, with the write check on forge-station:
+`stat -c '%u:%g' /bezapool/files/filebrowser-test.txt` gives `1500:1500`.
 
 ## Things to know
 
-- **forge-ops' Docker depends on the file server at boot.** The drop-in makes
-  docker.service require every NFS mount, so if the file server is down when
-  forge-ops boots, Docker, and AdGuard with it, does not start until the
-  mounts are up. That was already true of the backup mount; File Browser's
-  mounts come from the same server.
+- **forge-ops' Docker does not wait for the file server.** The drop-in orders
+  docker.service after every NFS mount but only wants them (`Wants=`, not
+  `Requires=`), so with the file server down forge-ops still starts Docker,
+  AdGuard included, once each mount has given up after 30 seconds. File
+  Browser then refuses to start (`require-nfs.sh`) until the remount timer
+  brings its sources back.
 - **The mounts are hard.** While the file server is down, File Browser's
   pages hang rather than fail, and they come back with it.
 - **A password.** Set only that variable with the vault script, then
