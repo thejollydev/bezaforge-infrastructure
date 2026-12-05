@@ -1,0 +1,8 @@
+---
+# Lets the desktop see a changed entry and its URL scheme (antigravity://,
+# which sign-in returns to) without waiting for the next login.
+- name: Refresh the desktop entry database
+  become: false
+  ansible.builtin.command:
+    cmd: update-desktop-database {{ ai_tools_desktop }}
+  changed_when: true

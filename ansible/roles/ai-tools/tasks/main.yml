@@ -6,23 +6,20 @@
 # desktop · OpenCode · Codex CLI · Never4gA · Goose · Cherry Studio.
 #
 # ⚠️ INSTALL-IF-ABSENT, NEVER CONVERGE-TO-VERSION.
-# Every tool here ships a self-updater. If these tasks asserted the pinned
-# version they would DOWNGRADE a self-updated install on every playbook run.
-# The guards below all key on "is the launcher present", not "is it version X".
+# What comes from pacman or the AUR updates with the system, Antigravity 2.0
+# and agy update themselves, and the npm and uv tools are upgraded by hand. If these tasks
+# asserted a version they would DOWNGRADE an updated install on every
+# playbook run, so every guard keys on "is it installed", never on "is it
+# version X".
 #
 # ⚠️ AUTHENTICATION IS DELIBERATELY NOT AUTOMATED.
 # Driving a vendor's authenticated client from a script is a terms problem,
 # not merely an inconvenient one. This role installs; the human logs in. The
 # required logins are written to ~/POST-INSTALL.md by the `services` role.
 
-# check_mode: false on every directory-creation task in this role.
-#
-# `unarchive` with --strip-components requires dest to be an EXISTING dir, so
-# under --check the mkdir is only simulated and every extract task then fails
-# with "must be an existing dir". A dry run that always fails at the same spot
-# is worse than no dry run: it teaches you to skip reading them. Creating an
-# empty directory is harmless and idempotent, and it is what makes --check able
-# to validate the tasks that actually matter (downloads, checksums, templates).
+# check_mode: false so that --check can go on to judge the installs below
+# against directories that exist. Creating an empty directory is harmless
+# and idempotent.
 - name: Ensure user-local install directories exist
   become: false
   check_mode: false
@@ -93,130 +90,178 @@
 # ------------------------------------------------------------
 # Antigravity 2.0 (agent orchestration desktop — no code editor)
 # ------------------------------------------------------------
+# Google's AppImage, which updates itself: see the defaults for why the
+# tarball could not. Install-if-absent like the rest; once it is there the
+# app owns its version.
+#
+# The AppImage runtime needs libfuse.so.2, which is fuse2 (fuse3 does not
+# provide it). desktop-file-utils is for refreshing the entry database, so
+# the antigravity:// links sign-in uses reach the app.
+- name: Install what the Antigravity 2.0 AppImage needs
+  community.general.pacman:
+    name:
+      - fuse2
+      - desktop-file-utils
+    state: present
 
-- name: Check whether Antigravity 2.0 is already installed
+- name: Check whether the Antigravity 2.0 AppImage is installed
   become: false
   ansible.builtin.stat:
-    path: "{{ ai_tools_opt }}/antigravity/antigravity"
-  register: antigravity_hub_installed
+    path: "{{ ai_tools_antigravity_appimage }}"
+  register: ai_tools_antigravity_installed
 
-- name: Install Antigravity 2.0
-  when: not antigravity_hub_installed.stat.exists
+- name: Install the Antigravity 2.0 AppImage
+  when: not ai_tools_antigravity_installed.stat.exists
   block:
-    - name: Download the Antigravity 2.0 tarball
-      become: false
-      ansible.builtin.get_url:
-        url: "{{ antigravity_hub_url }}"
-        dest: /tmp/antigravity-hub.tar.gz
-        checksum: "sha256:{{ antigravity_hub_sha256 }}"
-        mode: "0644"
-
-    - name: Create the Antigravity 2.0 install directory
+    # Read-only, so it runs under --check too.
+    - name: Read Google's Antigravity 2.0 update feed
       become: false
       check_mode: false
+      ansible.builtin.uri:
+        url: "{{ ai_tools_antigravity_feed }}"
+        return_content: true
+      register: ai_tools_antigravity_feed_response
+
+    - name: Find the AppImage in the feed
+      ansible.builtin.set_fact:
+        ai_tools_antigravity_release: >-
+          {{ (ai_tools_antigravity_feed_response.content | from_yaml).files
+             | selectattr('url', 'search', '[.]AppImage$') | list }}
+
+    - name: Stop if Google no longer publishes the AppImage
+      ansible.builtin.assert:
+        that: ai_tools_antigravity_release | length == 1
+        fail_msg: >-
+          Google's Antigravity 2.0 feed no longer lists one AppImage, so there
+          is no self-updating build to install. The AUR package `antigravity`
+          is the fallback.
+
+    # The feed gives the sha512 in base64; get_url wants hex.
+    - name: Convert the AppImage checksum to hex
+      check_mode: false
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -I
+          - -c
+          - "import base64, sys; print(base64.b64decode(sys.argv[1]).hex())"
+          - "{{ ai_tools_antigravity_release[0].sha512 }}"
+      register: ai_tools_antigravity_sha512
+      changed_when: false
+
+    - name: Download the Antigravity 2.0 AppImage
+      become: false
+      ansible.builtin.get_url:
+        url: "{{ ai_tools_antigravity_release[0].url }}"
+        dest: "{{ ai_tools_antigravity_appimage }}"
+        checksum: "sha512:{{ ai_tools_antigravity_sha512.stdout }}"
+        mode: "0755"
+
+# The AppImage carries its icon; the desktop entry needs it on disk. Taken
+# out with the AppImage runtime's own extractor, which unpacks files and
+# does not start the app. Skipped under --check, where the AppImage may not
+# have been downloaded.
+- name: Check whether the Antigravity 2.0 icon is installed
+  become: false
+  ansible.builtin.stat:
+    path: "{{ ai_tools_icons }}/antigravity.png"
+  register: ai_tools_antigravity_icon
+
+- name: Install the Antigravity 2.0 icon
+  when:
+    - not ai_tools_antigravity_icon.stat.exists
+    - not ansible_check_mode
+  block:
+    - name: Create a directory to extract the icon into
+      become: false
+      ansible.builtin.tempfile:
+        state: directory
+      register: ai_tools_antigravity_extract
+
+    - name: Extract the icon from the AppImage
+      become: false
+      ansible.builtin.command:
+        argv:
+          - "{{ ai_tools_antigravity_appimage }}"
+          - --appimage-extract
+          - usr/share/icons/hicolor/512x512/apps/antigravity.png
+        chdir: "{{ ai_tools_antigravity_extract.path }}"
+      changed_when: false
+
+    - name: Create the icon directory
+      become: false
       ansible.builtin.file:
-        path: "{{ ai_tools_opt }}/antigravity"
+        path: "{{ ai_tools_icons }}"
         state: directory
         mode: "0755"
 
-    # The archive's top level is "Antigravity-x64/"; strip it so the install
-    # path is a stable lowercase name we control rather than a vendor string
-    # that changes with the architecture.
-    - name: Extract Antigravity 2.0
+    - name: Copy the icon into place
       become: false
-      ansible.builtin.unarchive:
-        src: /tmp/antigravity-hub.tar.gz
-        dest: "{{ ai_tools_opt }}/antigravity"
+      ansible.builtin.copy:
+        src: "{{ ai_tools_antigravity_extract.path }}/squashfs-root/usr/share/icons/hicolor/512x512/apps/antigravity.png"
+        dest: "{{ ai_tools_icons }}/antigravity.png"
         remote_src: true
-        extra_opts:
-          - --strip-components=1
-
-    - name: Remove the Antigravity 2.0 tarball
-      become: false
-      ansible.builtin.file:
-        path: /tmp/antigravity-hub.tar.gz
-        state: absent
-
-# ------------------------------------------------------------
-# Antigravity IDE (the editor — a separate product from 2.0)
-# ------------------------------------------------------------
-
-- name: Check whether Antigravity IDE is already installed
-  become: false
-  ansible.builtin.stat:
-    path: "{{ ai_tools_opt }}/antigravity-ide/antigravity-ide"
-  register: antigravity_ide_installed
-
-- name: Install Antigravity IDE
-  when: not antigravity_ide_installed.stat.exists
-  block:
-    - name: Download the Antigravity IDE tarball
-      become: false
-      ansible.builtin.get_url:
-        url: "{{ antigravity_ide_url }}"
-        dest: /tmp/antigravity-ide.tar.gz
-        checksum: "sha256:{{ antigravity_ide_sha256 }}"
         mode: "0644"
 
-    - name: Create the Antigravity IDE install directory
-      become: false
-      check_mode: false
-      ansible.builtin.file:
-        path: "{{ ai_tools_opt }}/antigravity-ide"
-        state: directory
-        mode: "0755"
-
-    # Top level is "Antigravity IDE/" — with a space. Stripping it removes the
-    # need to quote this path anywhere downstream.
-    - name: Extract Antigravity IDE
-      become: false
-      ansible.builtin.unarchive:
-        src: /tmp/antigravity-ide.tar.gz
-        dest: "{{ ai_tools_opt }}/antigravity-ide"
-        remote_src: true
-        extra_opts:
-          - --strip-components=1
-
-    - name: Remove the Antigravity IDE tarball
+    - name: Remove the extracted files
       become: false
       ansible.builtin.file:
-        path: /tmp/antigravity-ide.tar.gz
+        path: "{{ ai_tools_antigravity_extract.path }}"
         state: absent
 
-# ------------------------------------------------------------
-# Launchers on PATH
-# ------------------------------------------------------------
-# For the IDE this links bin/antigravity-ide, not the top-level binary: the
-# bin/ entry is the VS Code-style CLI wrapper meant for terminal use
-# (`antigravity-ide .`), while the top-level binary is what the desktop entry
-# launches.
-
-- name: Link launchers onto PATH
+# Both replace what the tarball install put at the same paths, so a machine
+# moving from it keeps one `antigravity` and one menu entry.
+- name: Link the Antigravity 2.0 launcher onto PATH
   become: false
   ansible.builtin.file:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
+    src: "{{ ai_tools_antigravity_appimage }}"
+    dest: "{{ ai_tools_bin }}/antigravity"
     state: link
     force: true
-  loop:
-    - src: "{{ ai_tools_opt }}/antigravity/antigravity"
-      dest: "{{ ai_tools_bin }}/antigravity"
-    - src: "{{ ai_tools_opt }}/antigravity-ide/bin/antigravity-ide"
-      dest: "{{ ai_tools_bin }}/antigravity-ide"
 
-# ------------------------------------------------------------
-# Desktop entries
-# ------------------------------------------------------------
-
-- name: Install desktop entries
+# No --no-sandbox, although Google's own entry inside the AppImage has it:
+# its AppRun adds the flag by itself when user namespaces are unavailable,
+# and leaves the sandbox on when they are, as on these machines.
+- name: Install the Antigravity 2.0 desktop entry
   become: false
   ansible.builtin.template:
-    src: "{{ item }}.desktop.j2"
-    dest: "{{ ai_tools_desktop }}/{{ item }}.desktop"
+    src: antigravity.desktop.j2
+    dest: "{{ ai_tools_desktop }}/antigravity.desktop"
     mode: "0644"
-  loop:
-    - antigravity
-    - antigravity-ide
+  notify: Refresh the desktop entry database
+
+# ------------------------------------------------------------
+# Antigravity IDE (AUR)
+# ------------------------------------------------------------
+# The editor, a separate product from 2.0. Google ships it for Linux only as
+# a tarball that does not update itself, so it comes from the AUR, which
+# repackages that tarball from Google's download host against b2sums and
+# updates with the system through paru, with the PKGBUILD review that
+# roles/base keeps on. It installs /opt/antigravity-ide, /usr/bin/
+# antigravity-ide (a wrapper that adds ~/.config/antigravity-ide-flags.conf),
+# antigravity-ide.desktop, a URL-handler entry and shell completions, and
+# swaps the bundled @parcel/watcher for the npm 2.5.6 build, which fixes a
+# crash on exit.
+- name: Install Antigravity IDE
+  become: false
+  kewlfft.aur.aur:
+    name: antigravity-ide
+    state: present
+    use: paru
+
+# Removed only after both replacements are in, so a failed download or
+# build never leaves the machine with neither. The old IDE entry has the
+# package's desktop ID, and ~/.local/share/applications wins over
+# /usr/share/applications, so leaving it would keep the menu on the old
+# copy; the old launcher would come before /usr/bin on PATH. Quit both apps
+# before a run that removes them.
+- name: Remove the Antigravity tarball installs
+  become: false
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ ai_tools_antigravity_tarball_paths }}"
+  notify: Refresh the desktop entry database
 
 # ------------------------------------------------------------
 # ChatGPT desktop (OpenAI's own pacman repository)

@@ -274,12 +274,17 @@
       Authenticate with your ChatGPT plan or an API key.
 
       ### 5c. Antigravity 2.0 and Antigravity IDE
-      Launch each once from the application menu to complete first-run setup.
-      Two are separate products: **2.0** is an agent-orchestration dashboard
-      with no code editor; the **IDE** is the editor.
+      Launch each once from the application menu to complete first-run setup:
+      **Antigravity** is 2.0, **Antigravity IDE** is the IDE. They are
+      separate products: 2.0 is an agent-orchestration dashboard with no code
+      editor; the IDE is the editor.
 
-      Known cosmetic gap: Antigravity 2.0 ships no icon file (its icon lives
-      inside `resources/app.asar`), so its launcher shows a generic icon.
+      2.0 is Google's AppImage at `~/.local/opt/antigravity.appimage` and
+      updates itself: it downloads in the background and offers **Restart to
+      Update**. Its automatic update check is on by default; leave it on.
+      The IDE is the AUR package `antigravity-ide` and updates with the system
+      through paru; extra flags for it go in
+      `~/.config/antigravity-ide-flags.conf`.
 
       If either fails to start with a `SUID sandbox helper` error, the kernel's
       unprivileged user namespaces are disabled. Fix:
