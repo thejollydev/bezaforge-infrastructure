@@ -267,6 +267,10 @@
       survives a wipe of that directory and a re-install will appear already
       signed in. That is expected, not stale state.
 
+      `agy` is installed at `~/.gemini/bin/agy` with a link in `~/.local/bin`.
+      Antigravity IDE runs that same binary as its agent backend, so the IDE
+      and `agy`'s own updater both keep it current.
+
       ### 5b. Codex CLI
       ```
       codex
