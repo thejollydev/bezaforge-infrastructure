@@ -46,7 +46,7 @@ Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
     (stopped, on `vm-fast`) are lost with the install, unless their disks are
     copied off first.
   - The VM template 9002 is lost too.
-  - Which of them to keep is Joseph's call.
+  - Which of them to keep is decided before part 4.
 - **forge-station's `vault.yml` carries the storage secrets.** Today they are
   in forge-hypervisor's `vault.yml`. Copy them across with
   `ansible-vault view` and `ansible-vault edit`; the names are:
@@ -168,7 +168,7 @@ them all again.
 
 Known so far:
 
-- **The disk is Joseph's call.** The candidates are the Proxmox boot SSD
+- **The disk is not chosen yet.** The candidates are the Proxmox boot SSD
   (`sdb`, a CT250MX500, 233 GB) or one of the NVMe drives (WD_BLACK SN850X
   1 TB, SN770 500 GB).
 - **The installer must not touch the three pool disks.** On 2026-12-04 they
@@ -254,7 +254,7 @@ the firewall) and runs its roles in this order:
    - The rclone live Drive mount at `/bezapool/files/GoogleDrive`.
    - Samba's `files` share.
 
-   The rclone mount stays through the cut-over (Joseph, 2026-12-04). Insync's
+   The rclone mount stays through the cut-over (decided 2026-12-04). Insync's
    own Drive folder, a dataset on `bezapool`, comes after.
 8. **`deploy-stamp`:** stamps the roles that ran, for the Deploy Drift alert.
 
