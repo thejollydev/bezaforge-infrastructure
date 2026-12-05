@@ -5,19 +5,18 @@
 # Plan: Tower becomes the gaming, AI and storage machine, steps 8 and 10.
 # ADR 0017 says which groups it is in (inventory/hosts.yml).
 #
-# Written before the machine exists (#1975, #1970). Everything marked
-# "decide" or "unknown" below is a value to confirm at the cut-over (#1969).
+# Written before the machine existed (#1975, #1970); the values it left to
+# confirm were settled before the cut-over (#1969), which installed it.
 # Its ZFS storage is at the end of this file (#1967; the storage play in
 # site.yml), written against the pool layout after the reshape (#1972).
 
 # Connection
 # It is managed over SSH, so there is no `ansible_connection: local` as on
-# the laptop. Its address will be 10.10.10.10, the hypervisor's, so the NFS,
+# the laptop. Its address is 10.10.10.10, the hypervisor's, so the NFS,
 # Samba, backup and Syncthing settings that name it stay right (chosen
-# 2026-12-01). `ansible_host` is not set yet: while forge-hypervisor holds
-# that address, a run limited to forge-station would reach the Proxmox host.
-# The cut-over (#1969) sets it here and removes forge-hypervisor from the
-# inventory in the same change, after the fleet's DNS points at forge-edge.
+# 2026-12-01). The cut-over (#1969) set it here in the same change that
+# removed forge-hypervisor from the inventory, once Arch held the address.
+ansible_host: 10.10.10.10
 ansible_user: "{{ workstation_user }}"
 
 # Machine identity. The name is the infrastructure's own, like forge-ops, so

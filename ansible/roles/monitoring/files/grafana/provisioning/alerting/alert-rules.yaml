@@ -627,6 +627,11 @@ groups:
         # script), so a scrub in flight on day 39 reads as fresh rather
         # than flapping mid-scrub.
         #
+        # Since the cut-over (#1969) the cadence is roles/zfs's
+        # zfs-scrub-monthly@<pool>.timer on forge-station: midnight on the
+        # 1st, so scrubs sit 28 to 31 days apart and 40 still means a cycle
+        # was missed.
+        #
         # noDataState: NoData is load-bearing, same as the DNS and drift
         # rules — if the metric timer dies, the series vanishes, and an
         # absent series must fire rather than read as a healthy pool.
@@ -678,7 +683,7 @@ groups:
           for: 6h
           annotations:
             summary: 'zpool {{ $labels.zpool }} has not been scrubbed in {{ $values.A }} days'
-            description: 'The monthly scrub cadence is Debian''s stock /etc/cron.d/zfsutils-linux (second Sunday, all ONLINE pools) — this alert means it has not produced a completed scrub on this pool for over 40 days, so either the cron is gone, the pool was not ONLINE when it fired, a scrub was started and never finished, or the last scan was a resilver (which deliberately does not count — after a resilver a scrub is exactly what is wanted). A value in the tens of thousands of days means the pool has never been scrubbed at all (metric is 0). Check zpool status <pool> on forge-hypervisor, then zpool scrub <pool> — but NOT while the pool has a known-failing device link; a scrub is hours of sustained I/O through every leg (the 2026-08-31 lesson, #955/#956). Metric source: bezaforge-zpool-scrub-metric.timer (roles/sanoid).'
+            description: 'The monthly scrub cadence is roles/zfs''s zfs-scrub-monthly@<pool>.timer on forge-station (midnight on the 1st, one timer per pool) — this alert means it has not produced a completed scrub on this pool for over 40 days, so either the timer is gone or disabled, the pool was not imported when it fired, a scrub was started and never finished, or the last scan was a resilver (which deliberately does not count — after a resilver a scrub is exactly what is wanted). A value in the tens of thousands of days means the pool has never been scrubbed at all (metric is 0). Check sudo zpool status <pool> on forge-station, then sudo zpool scrub <pool> — but NOT while the pool has a known-failing device link; a scrub is hours of sustained I/O through every leg (the 2026-08-31 lesson, #955/#956). Metric source: bezaforge-zpool-scrub-metric.timer (roles/sanoid).'
           isPaused: false
           notification_settings:
             receiver: Discord
@@ -735,7 +740,7 @@ groups:
           for: 1m
           annotations:
             summary: 'zpool {{ $labels.zpool }} last scrub reported {{ $values.A }} errors'
-            description: 'The most recent scrub on this pool completed with errors — positive evidence of damaged data, not a scheduling problem. Run zpool status -v <pool> on forge-hypervisor to see the affected files, and check whether a device leg is degraded before anything else. noDataState is OK here (unlike Scrub Overdue) because the overdue rule already owns the absent-series case; both firing for one dead timer would be the #961 noise shape.'
+            description: 'The most recent scrub on this pool completed with errors — positive evidence of damaged data, not a scheduling problem. Run sudo zpool status -v <pool> on forge-station to see the affected files, and check whether a device leg is degraded before anything else. noDataState is OK here (unlike Scrub Overdue) because the overdue rule already owns the absent-series case; both firing for one dead timer would be the #961 noise shape.'
           isPaused: false
           notification_settings:
             receiver: Discord

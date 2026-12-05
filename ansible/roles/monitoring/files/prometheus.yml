@@ -33,18 +33,19 @@ scrape_configs:
         labels:
           instance: 'forge-ai'
 
-  - job_name: 'node-exporter-forge-hypervisor'
+  # forge-station (#1969): the tower, bare-metal Arch since the cut-over,
+  # at forge-hypervisor's old address. It serves the ZFS pools.
+  - job_name: 'node-exporter-forge-station'
     static_configs:
       - targets: ['10.10.10.10:9100']
         labels:
-          instance: 'forge-hypervisor'
-          role: 'hypervisor'
+          instance: 'forge-station'
+          role: 'storage'
 
   # forge-edge (#1966): the secondary resolver, host-watch and mail-relay,
   # moved off forge-hypervisor. The distro exporter from
   # roles/node-exporter; it carries the parity metrics behind the "DNS
-  # Resolvers Disagree" alert. The forge-hypervisor job above stays until
-  # that machine is wiped.
+  # Resolvers Disagree" alert.
   - job_name: 'node-exporter-forge-edge'
     static_configs:
       - targets: ['10.10.10.30:9100']
