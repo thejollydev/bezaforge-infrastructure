@@ -41,29 +41,38 @@
       playbook again.
   when: not services_running_kernel_modules.stat.exists
 
-# Textfile collector ONLY. The exporter is there so a Prometheus server on
-# the home network can read one metric, bezaforge_dns_primary_in_use,
-# written by roles/networking. It listens on :9100 on every network this
-# laptop joins and the laptop has no host firewall, so every other collector
-# (CPU, disks, mounts, network interfaces) is off: on café WiFi it serves
-# nothing but that metric. (forge-station's roles/workstation-firewall
-# limits 9100 to Prometheus as well.) The directory must match
+# Textfile collector only, by default. On the laptop the exporter is there
+# so a Prometheus server on the home network can read one metric,
+# bezaforge_dns_primary_in_use, written by roles/networking. It listens on
+# :9100 on every network the laptop joins and the laptop has no host
+# firewall, so every other collector (CPU, disks, mounts, network
+# interfaces) is off: on café WiFi it serves nothing but that metric.
+#
+# A machine that serves the fleet sets node_exporter_textfile_only: false
+# and gets the standard collectors plus systemd's, as forge-hypervisor has
+# from Debian's package. forge-station does: it takes over the pools and
+# their jobs (#1967), and the "Systemd Unit Failed" alert is what reports a
+# failed backup, snapshot or Drive copy there. Its roles/workstation-firewall
+# limits 9100 to Prometheus and the management VLAN, so the extra metrics
+# reach nothing else. The directory must match
 # networking_dns_monitor_metric_file in roles/networking.
-- name: Restrict prometheus-node-exporter to the textfile collector
+- name: Configure prometheus-node-exporter's collectors
   ansible.builtin.copy:
     dest: /etc/conf.d/prometheus-node-exporter
     content: |
-      # Managed by bezaforge-infrastructure roles/workstation-services — textfile collector only
+      # Managed by bezaforge-infrastructure roles/workstation-services
       NODE_EXPORTER_ARGS="{{ services_node_exporter_args | join(' ') }}"
     owner: root
     group: root
     mode: '0644'
   vars:
-    services_node_exporter_args:
-      - --collector.disable-defaults
-      - --collector.textfile
-      - --collector.textfile.directory=/var/lib/prometheus/node-exporter
-      - --web.disable-exporter-metrics
+    services_node_exporter_args: >-
+      {{ ['--collector.disable-defaults', '--collector.textfile',
+          '--collector.textfile.directory=/var/lib/prometheus/node-exporter',
+          '--web.disable-exporter-metrics']
+         if node_exporter_textfile_only | default(true) | bool else
+         ['--collector.systemd',
+          '--collector.textfile.directory=/var/lib/prometheus/node-exporter'] }}
   register: services_node_exporter_conf
   when: node_exporter | bool
 

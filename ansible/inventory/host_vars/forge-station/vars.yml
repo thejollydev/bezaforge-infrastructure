@@ -76,7 +76,12 @@ insync: true           # on both machines (plan step 10)
 # it has no folder to configure.
 syncthing: false
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
-node_exporter: true    # textfile collector only, as on the laptop; decide
+node_exporter: true
+# Every standard collector plus systemd's, not the laptop's textfile only
+# (roles/workstation-services): this machine serves the pools, and the
+# fleet's alerts on failed units, CPU and Host Down read it as they read
+# forge-hypervisor. UFW limits 9100 to Prometheus and the management VLAN.
+node_exporter_textfile_only: false
 firewall: true         # UFW from the first run (roles/workstation-firewall)
 plymouth: false        # in laptop_hardware, which this machine is not in
 # btrfs with snapper for the NVMe, root and home, as on the laptop (chosen
