@@ -50,8 +50,10 @@ gaming_sunshine_package: sunshine
 # Sunshine runs as the user's systemd user service. It is enabled, and
 # starts at the next login: a user service needs the user's session, which
 # the first run may not have yet (roles/remote-desktop sets up the
-# autologin that gives it one).
-gaming_sunshine_service: sunshine
+# autologin that gives it one). The package names its unit by the app ID;
+# `sunshine.service` is only an alias, which exists once the unit is
+# enabled, so the first run must name the unit itself.
+gaming_sunshine_service: app-dev.lizardbyte.app.Sunshine
 
 # ~/.config/sunshine/sunshine.conf is plain `key = value`. Only the keys
 # listed here are managed, so what is changed in Sunshine's web UI stays.
