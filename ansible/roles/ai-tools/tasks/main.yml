@@ -29,6 +29,7 @@
     mode: "0755"
   loop:
     - "{{ ai_tools_bin }}"
+    - "{{ ai_tools_agy_dir }}"
     - "{{ ai_tools_opt }}"
     - "{{ ai_tools_desktop }}"
 
@@ -36,10 +37,14 @@
 # Antigravity CLI (agy)
 # ------------------------------------------------------------
 
+# One copy, in the directory Antigravity IDE runs its backend from; see
+# ai_tools_agy_dir in the defaults. The IDE accepts a binary it did not put
+# there: when the file is not the one it recorded, it checks the version
+# rather than reinstalling.
 - name: Check whether Antigravity CLI is already installed
   become: false
   ansible.builtin.stat:
-    path: "{{ ai_tools_bin }}/agy"
+    path: "{{ ai_tools_agy_dir }}/agy"
   register: agy_installed
 
 - name: Install Antigravity CLI
@@ -78,14 +83,46 @@
     - name: Run the Antigravity CLI installer
       become: false
       ansible.builtin.command:
-        cmd: /tmp/agy-install.sh
-        creates: "{{ ai_tools_bin }}/agy"
+        argv:
+          - /tmp/agy-install.sh
+          - --dir
+          - "{{ ai_tools_agy_dir }}"
+        creates: "{{ ai_tools_agy_dir }}/agy"
 
     - name: Remove the installer
       become: false
       ansible.builtin.file:
         path: /tmp/agy-install.sh
         state: absent
+
+# Replaces the copy the installer used to put in ~/.local/bin. Run through
+# the link, agy still updates the real file: on Linux it finds itself
+# through /proc/self/exe, which names the target, not the link.
+- name: Link agy onto PATH
+  become: false
+  ansible.builtin.file:
+    src: "{{ ai_tools_agy_dir }}/agy"
+    dest: "{{ ai_tools_bin }}/agy"
+    state: link
+    force: true
+
+# agy keeps the binary it replaced as agy.<number>.old beside the new one.
+# Those left in ~/.local/bin belong to the copy the link replaced.
+- name: Find agy's old binaries in the user bin directory
+  become: false
+  ansible.builtin.find:
+    paths: "{{ ai_tools_bin }}"
+    patterns: "agy.*.old"
+  register: ai_tools_agy_old
+
+- name: Remove agy's old binaries from the user bin directory
+  become: false
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ ai_tools_agy_old.files }}"
+  loop_control:
+    label: "{{ item.path }}"
 
 # ------------------------------------------------------------
 # Antigravity 2.0 (agent orchestration desktop — no code editor)

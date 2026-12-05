@@ -24,6 +24,15 @@ ai_tools_antigravity_appimage: "{{ ai_tools_opt }}/antigravity.appimage"
 # place on launch, so this only decides what a bare install starts from.
 antigravity_cli_installer: "https://antigravity.google/cli/install.sh"
 
+# Where agy lives. Antigravity IDE runs agy as its agent backend, always
+# from ~/.gemini/bin/agy, and keeps that copy current itself: it downloads
+# it there on first launch if it is missing, and checks Google for a newer
+# one. Installing the CLI to the same place, and putting only a link to it
+# on PATH, leaves one agy that both the IDE and agy's own updater keep
+# current. Until 2026-12-05 the CLI was a second copy in ~/.local/bin, and
+# it fell months behind the IDE's while it went unused.
+ai_tools_agy_dir: "{{ workstation_home }}/.gemini/bin"
+
 # Until 2026-12-04 both apps were installed from Google's tarballs into
 # <opt>/antigravity and <opt>/antigravity-ide. These are what is left of
 # that install once the AppImage has taken over the 2.0 launcher and
