@@ -16,7 +16,6 @@
 #   - uv installs only when the binary is not at the pinned version
 #   - git checkouts only move when the pinned version changes
 #   - uv pip reports "Installed" only when something changed
-#   - get_url skips a model already present with a matching checksum
 # ============================================================
 
 # ------------------------------------------------------------
@@ -185,32 +184,6 @@
   register: comfyui_requirements_install
   changed_when: "'Installed' in comfyui_requirements_install.stderr"
   notify: restart comfyui
-
-# ------------------------------------------------------------
-# Models
-# ------------------------------------------------------------
-
-- name: Create model folders
-  ansible.builtin.file:
-    path: "{{ comfyui_app_dir }}/models/{{ item }}"
-    state: directory
-    owner: "{{ comfyui_user }}"
-    group: "{{ comfyui_user }}"
-    mode: "0755"
-  loop: "{{ comfyui_models | map(attribute='folder') | unique }}"
-
-- name: Download models
-  ansible.builtin.get_url:
-    url: "{{ item.url }}"
-    dest: "{{ comfyui_app_dir }}/models/{{ item.folder }}/{{ item.url | basename }}"
-    checksum: "sha256:{{ item.sha256 }}"
-    owner: "{{ comfyui_user }}"
-    group: "{{ comfyui_user }}"
-    mode: "0644"
-    timeout: 60
-  loop: "{{ comfyui_models }}"
-  loop_control:
-    label: "{{ item.folder }}/{{ item.url | basename }}"
 
 # ------------------------------------------------------------
 # Service
