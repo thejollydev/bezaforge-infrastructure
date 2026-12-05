@@ -9,24 +9,22 @@ serving the same two pools.
 | `bezapool` | `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYY6U`, `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYUXK`, striped | `files` (the share), `vault`, `projects`, `vzdump` |
 | `backuppool` | `ata-ST2000DX002-2DV164_Z4ZCXJP4` | `forge-ops-backup`, `forge-erp-backup`, `gdrive` |
 
-**Written so far:** the storage parts (*Before you start*, parts 1 to 3, and 6
-to 9). They ran on a throwaway Arch VM standing in for forge-station on
+**What has been tested:** the storage parts (*Before you start*, parts 1 to
+3, and 6 to 9) ran on a throwaway Arch VM standing in for forge-station on
 2026-12-04 (#1967, PR #638). That VM had two pools created under
 forge-hypervisor's host ID and then exported, and it used forge-station's own
-host_vars.
+host_vars. Its playbook runs were limited to the storage play.
 
-**Still to write for #1969:**
-- Part 4, the Arch install.
-- Part 5, the inventory change.
-- What the first full run of the workstation plays needs.
-
-Each part lists what is already known.
+**Not tested anywhere:** part 4, the install, and part 5, the inventory
+change. Nor has a first run of the workstation plays on forge-station: the
+laptop is the only machine they have configured (part 6).
 
 **Undo:**
 - **Until part 4,** `zpool import` on forge-hypervisor puts everything back
   (part 3 says how).
-- **After part 4,** Proxmox is gone. The pools still import on any OpenZFS
-  2.4 or later.
+- **After part 4,** Proxmox is still on its own disk, without its guests
+  (part 4 says how to boot it). The pools also import on any OpenZFS 2.4 or
+  later.
 
 Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
 
@@ -41,12 +39,14 @@ Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
     first task.
   - sanoid's install fails.
   - Every nightly restic backup on forge-station fails.
-- **The guests are decided.**
-  - VM 105 forge-arcade (running, 250 GB on `vm-fast`) and VM 101 forge-ai
-    (stopped, on `vm-fast`) are lost with the install, unless their disks are
-    copied off first.
-  - The VM template 9002 is lost too.
-  - Which of them to keep is decided before part 4.
+- **The guests are decided.** Arch goes on the SN850X, which holds
+  `vm-fast` (decided 2026-12-04), so the install erases every disk image on
+  it:
+  - VM 105 forge-arcade (running, 250 GB) and VM 101 forge-ai (stopped).
+  - CT 104 forge-files' root disk, retired with #1968.
+  - The VM template 9002.
+
+  Which of them to copy off first is decided before part 4.
 - **forge-station's `vault.yml` carries the storage secrets.** Today they are
   in forge-hypervisor's `vault.yml`. Copy them across with
   `ansible-vault view` and `ansible-vault edit`; the names are:
@@ -69,7 +69,8 @@ Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
 
 ## 1. Save what the wipe takes
 
-The hypervisor's root disk holds things nothing else has:
+The install leaves Proxmox's own disk, the MX500, alone, but nothing watches
+that disk and what becomes of it is #1971's. Take what only it holds:
 
 - Proxmox's configuration.
 - The two rclone configs, with the Drive tokens rclone has refreshed since the
@@ -164,35 +165,140 @@ pvesm set bezapool-vzdump --disable 0
 Then reboot. Every unit stopped in part 2 is enabled, so the reboot starts
 them all again.
 
-## 4. Install Arch (to write for #1969)
+## 4. Install Arch
 
-Known so far:
+**The disk:** the WD_BLACK SN850X 1 TB,
+`nvme-WD_BLACK_SN850X_1000GB_24195V800070` (decided 2026-12-04). It holds
+Proxmox's `vm-fast` storage today, so the install erases VM 101, VM 105, CT
+104's root disk and template 9002 (*Before you start* says what is kept).
 
-- **The disk is not chosen yet.** The candidates are the Proxmox boot SSD
-  (`sdb`, a CT250MX500, 233 GB) or one of the NVMe drives (WD_BLACK SN850X
-  1 TB, SN770 500 GB).
-- **The installer must not touch the three pool disks.** On 2026-12-04 they
-  were `sda`, `sdc` and `sdd`. Device letters can change between boots, so
-  check the serials in the table above with `lsblk -o NAME,SIZE,MODEL,SERIAL`
-  before partitioning.
-- **The layout:** btrfs with separate `@` and `@home` subvolumes, and `/boot`
-  inside `@`, as on the laptop. The EFI partition is at `/efi`. This is set in
-  forge-station's host_vars and `POST-INSTALL.md`.
-- **The kernel:** `linux-lts` and its headers only. The zfs role's module is
-  built for it, and the VM run booted it before the first run, so ZFS loaded on
-  that first run without a reboot.
-- **The address:** 10.10.10.10 on the management VLAN, which Proxmox set
-  statically on `vmbr0` over `nic0` (MAC `d8:bb:c1:1b:32:af`).
+**Leave every other disk alone:**
 
-## 5. Point the inventory at forge-station (to write for #1969)
+| Disk (by ID) | Today | After the install |
+|---|---|---|
+| `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYY6U` | `bezapool` | `bezapool` |
+| `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYUXK` | `bezapool` | `bezapool` |
+| `ata-ST2000DX002-2DV164_Z4ZCXJP4` | `backuppool` | `backuppool` |
+| `ata-CT250MX500SSD1_1806E10DF664` | Proxmox's root | untouched: the way back (below) |
+| `nvme-WD_BLACK_SN770_500GB_233523801959` | `vm-scratch`, empty | untouched, unused |
 
-One pull request, landed before the first run. Known so far:
+Device names change between boots, so match the serials before writing a
+partition table:
 
-- **forge-station gets `ansible_host: 10.10.10.10`, and forge-hypervisor
-  leaves the inventory,** in the same change (forge-station's host_vars say
-  why).
-- **`health.yml` gains a play for the storage group,** next to the existing
-  ones:
+```bash
+lsblk -o NAME,SIZE,MODEL,SERIAL
+ls -l /dev/disk/by-id/ | grep -E 'SN850X|SN770|MX500|WD40EFPX|ST2000'
+```
+
+Use the `/dev/nvmeXn1` that `nvme-WD_BLACK_SN850X_1000GB_24195V800070` points
+at, and nothing else. The live ISO has no ZFS, so it cannot import or change
+the pools; only partitioning the wrong disk can harm them.
+
+**The installer** is not chosen. The Arch installation guide by hand and
+`archinstall` with manual partitioning both give what the roles need:
+
+- **Partitions:** GPT, an EFI system partition (1 GiB, FAT32) mounted at
+  `/efi`, and the rest btrfs. No swap partition: the base role sets up zram.
+- **btrfs subvolumes:** `@` at `/` and `@home` at `/home`. `/boot` is a
+  directory inside `@`, not a partition, so kernels are in snapper's
+  snapshots. This is the laptop's layout (forge-station's host_vars,
+  `btrfs: true`); the base role makes snapper's configs for both.
+- **Packages:** `base`, `linux-lts`, `linux-lts-headers`, `linux-firmware`,
+  `amd-ucode`, `btrfs-progs`, `grub`, `efibootmgr`, `networkmanager`,
+  `openssh`, `sudo` and `python`. Install no other kernel. The zfs role's
+  module is built for `linux-lts`, and the VM run booted it before its first
+  run, so ZFS loaded on that run without a reboot.
+- **Bootloader:** GRUB, written by hand. The roles configure it and never run
+  `grub-install` (the `POST-INSTALL.md` the playbook writes):
+
+  ```bash
+  grub-install --target=x86_64-efi --efi-directory=/efi --boot-directory=/boot --bootloader-id=GRUB
+  grub-mkconfig -o /boot/grub/grub.cfg
+  ```
+
+  Then `efibootmgr` should list `GRUB` first in `BootOrder`. Proxmox's entry
+  stays below it.
+- **Host name:** `forge-station`.
+- **The admin user:** the name in forge-station's `vault_workstation_user`,
+  in the `wheel` group, with a password, and `%wheel ALL=(ALL:ALL) ALL`
+  enabled with `visudo`. The playbook asks for that password
+  (`--ask-become-pass`). The base role adds pacman's passwordless rule
+  itself.
+
+**The address:** 10.10.10.10/24, gateway 10.10.10.1, on the onboard NIC
+(MAC `d8:bb:c1:1b:32:af`), untagged. Proxmox put the same address on `vmbr0`
+over that NIC with no VLAN tag, so the switch port needs no change. Enable
+the two services from the install's chroot:
+
+```bash
+systemctl enable NetworkManager sshd
+```
+
+Then, at the console after the first boot:
+
+```bash
+nmcli connection add type ethernet con-name <profile> ethernet.mac-address d8:bb:c1:1b:32:af \
+  ipv4.method manual ipv4.addresses 10.10.10.10/24 ipv4.gateway 10.10.10.1 ipv4.dns "<resolvers>"
+```
+
+`<profile>` is the name in forge-station's `vault_networking_dns_connections`,
+and `<resolvers>` are its `vault_networking_dns_servers`: roles/networking
+manages that profile by name from the first run. If the live ISO gets no
+DHCP lease on that port, give it the address by hand to reach the mirrors
+(`ip addr add 10.10.10.10/24 dev <nic>`, `ip route add default via
+10.10.10.1`, a resolver in `/etc/resolv.conf`).
+
+**SSH, two keys:**
+
+- The laptop's public key in the admin user's `~/.ssh/authorized_keys`, so
+  the playbook can reach it.
+- **forge-ops' ERPNext backup key in root's `~/.ssh/authorized_keys`.**
+  `forge-erp-backup.sh` on forge-ops copies the nightly backups over SSH as
+  `root@10.10.10.10` (roles/forge-erp), with a key limited to forge-ops'
+  management address. No role puts it on forge-station. Copy its line from
+  part 1's archive:
+
+  ```bash
+  tar xzf ~/forge-hypervisor-final_<date>.tgz -O root/.ssh/authorized_keys | grep 'forge-erp-backup@forge-ops'
+  ```
+
+  Arch's sshd allows root to log in with a key and never with a password, its
+  default; nothing here changes that.
+
+**Before part 5,** from the laptop:
+
+```bash
+ssh <admin>@10.10.10.10 'uname -r; findmnt -no SOURCE,OPTIONS / /home; findmnt /efi; python --version'
+```
+
+The kernel ends in `-lts`; `/` and `/home` are btrfs `subvol=/@` and
+`subvol=/@home`; `/efi` is the FAT partition. The host key changed with the
+install, so first drop the old one: `ssh-keygen -R 10.10.10.10`.
+
+**To undo after part 4:** Proxmox is still on the MX500, without its guests.
+Export both pools on forge-station if it imported them, then pick the MX500
+in the firmware's boot menu. On Proxmox, part 3's undo puts the pools back.
+
+## 5. Point the inventory at forge-station
+
+One pull request, landed after part 4 and before the first run. It holds only
+what the first run, the health checks and the monitoring need. Everything
+that still names forge-hypervisor but matches no host once it is gone is
+#1971's and #1981's (the end of this part).
+
+**In the pull request:**
+
+- **`inventory/hosts.yml`:** remove `hypervisor_hosts` and forge-hypervisor
+  with it. Rewrite forge-station's comment, which says it has no
+  `ansible_host` on purpose, and the `workstations` comment: forge-station is
+  in the fleet health checks now, through its storage play.
+- **forge-station's `vars.yml`:** `ansible_host: 10.10.10.10`, and the
+  *Connection* comment rewritten to say so. Both in the same change as the
+  removal, as that comment asks.
+- **forge-station's `vault.yml`,** encrypted, if it is not on main already.
+  It needs every name in its `vault.yml.example`: the workstation user, the
+  DNS profile from part 4, and the storage secrets *Before you start* lists.
+- **`health.yml`:** the forge-hypervisor play becomes the storage play:
 
   ```yaml
   - name: Verify the storage hosts' health
@@ -204,20 +310,86 @@ One pull request, landed before the first run. Known so far:
     tags: [health]
   ```
 
-  forge-station's host_vars already list the pools and mounts it checks.
-- **Prometheus:** the `node-exporter-forge-hypervisor` job in
-  `roles/monitoring/files/prometheus.yml` keeps its target, 10.10.10.10:9100.
-  Its job name and its `instance` and `role` labels become forge-station's.
-- **The scrub alert:** its description in `alert-rules.yaml` names Debian's
-  `/etc/cron.d/zfsutils-linux`. On forge-station the scrubs are the zfs role's
-  `zfs-scrub-monthly@<pool>.timer`. The 40-day threshold still fits.
-- **Terraform, NetBox and the rest** are #1971 and #1981.
+  The second play's pattern becomes `all:!workstations`. forge-station's
+  host_vars already list the pools and mounts it checks.
+- **Prometheus** (`roles/monitoring/files/prometheus.yml`): the
+  `node-exporter-forge-hypervisor` job keeps its target, 10.10.10.10:9100, and
+  becomes `node-exporter-forge-station`, with `instance: 'forge-station'` and
+  `role: 'storage'`. No alert or dashboard selects on either label. The
+  forge-edge job's comment, which says the hypervisor's job stays until the
+  wipe, goes.
+- **The two scrub alerts** (`grafana/provisioning/alerting/alert-rules.yaml`):
+  - *Scrub Overdue* names Debian's `/etc/cron.d/zfsutils-linux` as the
+    schedule. On forge-station it is the zfs role's
+    `zfs-scrub-monthly@<pool>.timer`. The 40-day threshold still fits.
+  - Both say to run `zpool status` on forge-hypervisor; that becomes
+    forge-station, with `sudo`.
+- **DNS** (`group_vars/all/vars.yml`): the rewrite
+  `forge-hypervisor.bezaforge.dev → 10.10.10.10` becomes
+  `forge-station.bezaforge.dev`, and `scripts/dns-parity-check.sh` checks
+  `forge-station` in its place.
+
+**After it lands,** from the repository's root on the laptop:
+
+```bash
+git switch main && git pull
+```
+
+```bash
+ansible-playbook ansible/site.yml --limit forge-ops,forge-edge --tags adguard,dnsmasq,monitoring --ask-become-pass --ask-vault-pass
+```
+
+```bash
+dig +short forge-station.bezaforge.dev
+```
+
+10.10.10.10 is wanted. Prometheus shows `node-exporter-forge-station` down,
+and Host Down fires for it, until part 6 installs the exporter. Both have
+since part 4 under the old name.
+
+**Not in this pull request:**
+
+- **Matches nothing, harmlessly** (#1971):
+  - `site.yml`'s and `update.yml`'s forge-hypervisor plays. With the group
+    gone, Ansible prints "no hosts matched" and moves on.
+  - `update.yml`'s reboot-order message and the resolver play's pattern.
+  - `fleet-update.sh`'s `qm status 101` and `gpu-handoff.sh`: VM 101 is gone.
+  - forge-hypervisor's host_vars directory, which no host reads once the
+    host is out of `hosts.yml`.
+- **Text in roles that live hosts run** (#1981): the common role's "Allow
+  NFS from forge-hypervisor" task name, forge-erp's one-time key message, and
+  restic-gcs' `restic_hostname` default. A change there is a new commit on a
+  role forge-ops runs, so Deploy Drift fires until it is deployed; batch them
+  with the other renames.
+- **Syncthing** (#1974): `syncthing_devices`' forge-hypervisor entry and the
+  laptop's Projects folder, which names it. forge-station takes them over in
+  #1974. Until then, do not run the syncthing role on the laptop.
+- **Terraform, NetBox, Uptime Kuma and the documents** (#1971, #1981).
 
 ## 6. Run the playbook
 
-The first run of `site.yml` limited to forge-station runs every play for its
-groups. The storage play comes after the workstation plays (base, networking,
-the firewall) and runs its roles in this order:
+From the repository's root on the laptop:
+
+```bash
+ansible-playbook ansible/site.yml --limit forge-station --ask-become-pass --ask-vault-pass
+```
+
+It runs every play for forge-station's groups. This is the first time the
+workstation plays configure any machine but the laptop, so expect to stop and
+fix things. Two are known:
+
+- **The base role's full upgrade can replace the running kernel.** Then
+  nothing can load a module until a reboot. The zfs role says "ZFS starts
+  after a reboot" and imports nothing; the services role says the same of
+  Docker. Reboot and run again; the pools import on that run. Installing on
+  the day of the cut-over leaves the upgrade little to replace. The VM run
+  did not cover this case: its runs were limited to the storage play, on the
+  kernel it had booted.
+- **A failed run is safe to repeat.** Run the same command again after a
+  fix; `--start-at-task` skips what passed.
+
+The storage play comes after the Arch base play (base, networking, the
+firewall) and runs its roles in this order:
 
 1. **`sata-lpm`:** pins the SATA link power policy at `max_performance`, a
    udev rule plus the hosts present now (#1101). It comes before anything that
