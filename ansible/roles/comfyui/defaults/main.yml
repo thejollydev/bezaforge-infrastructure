@@ -170,9 +170,3 @@ comfyui_memory_swap_max: "0"
 # Models are not this role's (decided 2026-12-05): they change too often to
 # pin, and they are downloaded by hand into models/<folder> under
 # comfyui_app_dir.
-# The rule for choosing them stands: Apache-2.0 only, because these images are
-# for a company and the FLUX dev / klein 9B and Ideogram 4 licences are
-# non-commercial. The set this role used to download (Qwen-Image-2512 and
-# Qwen-Image-Edit-2511 as GGUF Q5_K_M with the Edit Lightning 4-step LoRA,
-# Z-Image Turbo, FLUX.2 klein 4B fp8 with BFL's small decoder, and their
-# encoders and VAEs) is in git history before this change.
