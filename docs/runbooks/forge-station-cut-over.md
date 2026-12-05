@@ -46,9 +46,18 @@ Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
   - VM 101 forge-ai (stopped): Lemonade on forge-station replaces it (#1970).
   - CT 104 forge-files' root disk, retired with #1968.
   - The VM template 9002.
-- **forge-station's `vault.yml` carries the storage secrets.** Today they are
-  in forge-hypervisor's `vault.yml`. Copy them across with
-  `ansible-vault view` and `ansible-vault edit`; the names are:
+- **forge-station's `vault.yml` exists.** It holds the storage secrets,
+  which are in forge-hypervisor's `vault.yml` today, and the desktop user and
+  home DNS, which are the laptop's. `scripts/forge-station-vault-setup.py`
+  copies them without showing them, from the repository's root:
+
+  ```bash
+  python3 -I scripts/forge-station-vault-setup.py --profile <profile>
+  ```
+
+  `<profile>` is the name the install gives forge-station's wired
+  NetworkManager profile in part 4. Commit the encrypted file in part 5's
+  pull request. The storage names are:
   - `vault_restic_password`, `vault_gcs_credentials_json`,
     `vault_gcs_project_id`, `vault_gcs_bucket`
   - `vault_gdrive_replica_client_id`, `vault_gdrive_replica_client_secret`,
@@ -294,9 +303,9 @@ that still names forge-hypervisor but matches no host once it is gone is
 - **forge-station's `vars.yml`:** `ansible_host: 10.10.10.10`, and the
   *Connection* comment rewritten to say so. Both in the same change as the
   removal, as that comment asks.
-- **forge-station's `vault.yml`,** encrypted, if it is not on main already.
-  It needs every name in its `vault.yml.example`: the workstation user, the
-  DNS profile from part 4, and the storage secrets *Before you start* lists.
+- **forge-station's `vault.yml`,** encrypted, written by
+  `scripts/forge-station-vault-setup.py` (*Before you start*), if it is not on
+  main already.
 - **`health.yml`:** the forge-hypervisor play becomes the storage play:
 
   ```yaml
