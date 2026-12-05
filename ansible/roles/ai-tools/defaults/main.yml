@@ -2,27 +2,39 @@
 # ------------------------------------------------------------
 # AI coding CLIs and desktop agents
 # ------------------------------------------------------------
-# Antigravity 2.0 and Antigravity IDE come from the AUR (`antigravity`,
-# `antigravity-ide`) and update with the system through paru. Nothing here
-# pins them.
+# Antigravity 2.0 is Google's AppImage, which updates itself the way the
+# app does on every other platform: it checks Google's feed hourly,
+# downloads in the background and swaps the file on restart. The tarball
+# Google links for Linux cannot do that (its updater only replaces an
+# AppImage), which is why 2.0 sat at 2.6.0 from August to December. The
+# feed below is the one the app itself reads; it lists the AppImage and
+# its sha512, so the first download is checked against Google's own sum.
+ai_tools_antigravity_feed: "https://antigravity-hub-auto-updater-974169037036.us-central1.run.app/manifest/latest-x64-linux.yml"
+
+# A fixed name with no version in it, so the updater replaces the file in
+# place rather than writing a new one beside it. The directory must be the
+# user's own for the same reason.
+ai_tools_antigravity_appimage: "{{ ai_tools_opt }}/antigravity.appimage"
+
+# Antigravity IDE has no self-updating Linux build (Google ships only the
+# tarball, and its updater does nothing on Linux), so it comes from the AUR
+# (`antigravity-ide`) and updates with the system through paru.
 
 # The Antigravity CLI comes from Google's installer and updates itself in
 # place on launch, so this only decides what a bare install starts from.
 antigravity_cli_installer: "https://antigravity.google/cli/install.sh"
 
-# Antigravity 2.0 and the IDE were installed from Google's tarballs into
-# <opt>/antigravity and <opt>/antigravity-ide, with a launcher each in
-# <bin> and a desktop entry each in <desktop>, until 2026-12-04. These are
-# the paths the role removes so a machine is left with the AUR copies only.
-# They hold the applications alone: settings, sign-ins and history are in
-# ~/.config/Antigravity, ~/.config/Antigravity IDE, ~/.gemini and the
-# keyring, which the role never touches.
+# Until 2026-12-04 both apps were installed from Google's tarballs into
+# <opt>/antigravity and <opt>/antigravity-ide. These are what is left of
+# that install once the AppImage has taken over the 2.0 launcher and
+# desktop entry, and the role removes them. They hold the applications
+# alone: settings, sign-ins and history are in ~/.config/Antigravity,
+# ~/.config/Antigravity IDE, ~/.gemini and the keyring, which the role
+# never touches.
 ai_tools_antigravity_tarball_paths:
   - "{{ ai_tools_opt }}/antigravity"
   - "{{ ai_tools_opt }}/antigravity-ide"
-  - "{{ ai_tools_bin }}/antigravity"
   - "{{ ai_tools_bin }}/antigravity-ide"
-  - "{{ ai_tools_desktop }}/antigravity.desktop"
   - "{{ ai_tools_desktop }}/antigravity-ide.desktop"
 
 # User-local install roots. Explicit paths, never ansible_env.HOME — site.yml
@@ -33,6 +45,7 @@ ai_tools_home: "{{ workstation_home }}"
 ai_tools_opt: "{{ workstation_home }}/.local/opt"
 ai_tools_bin: "{{ workstation_home }}/.local/bin"
 ai_tools_desktop: "{{ workstation_home }}/.local/share/applications"
+ai_tools_icons: "{{ workstation_home }}/.local/share/icons/hicolor/512x512/apps"
 
 # Global npm packages that are AI CLIs. Kept here rather than in dev-tools so
 # every AI tool is reachable under one --tags ai-tools.

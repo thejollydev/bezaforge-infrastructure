@@ -277,9 +277,14 @@
       Launch each once from the application menu to complete first-run setup:
       **Antigravity** is 2.0, **Antigravity IDE** is the IDE. They are
       separate products: 2.0 is an agent-orchestration dashboard with no code
-      editor; the IDE is the editor. Both are AUR packages (`antigravity`,
-      `antigravity-ide`, in `/opt`) and update with the system through paru.
-      Extra flags for the IDE go in `~/.config/antigravity-ide-flags.conf`.
+      editor; the IDE is the editor.
+
+      2.0 is Google's AppImage at `~/.local/opt/antigravity.appimage` and
+      updates itself: it downloads in the background and offers **Restart to
+      Update**. Its automatic update check is on by default; leave it on.
+      The IDE is the AUR package `antigravity-ide` and updates with the system
+      through paru; extra flags for it go in
+      `~/.config/antigravity-ide-flags.conf`.
 
       If either fails to start with a `SUID sandbox helper` error, the kernel's
       unprivileged user namespaces are disabled. Fix:
