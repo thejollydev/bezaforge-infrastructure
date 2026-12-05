@@ -39,14 +39,13 @@ Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
     first task.
   - sanoid's install fails.
   - Every nightly restic backup on forge-station fails.
-- **The guests are decided.** Arch goes on the SN850X, which holds
-  `vm-fast` (decided 2026-12-04), so the install erases every disk image on
-  it:
-  - VM 105 forge-arcade (running, 250 GB) and VM 101 forge-ai (stopped).
+- **The guests go with the install, and none is copied off** (decided
+  2026-12-04). Arch goes on the SN850X, which holds `vm-fast`, so the install
+  erases every disk image on it:
+  - VM 105 forge-arcade (running, 250 GB): forge-station games natively.
+  - VM 101 forge-ai (stopped): Lemonade on forge-station replaces it (#1970).
   - CT 104 forge-files' root disk, retired with #1968.
   - The VM template 9002.
-
-  Which of them to copy off first is decided before part 4.
 - **forge-station's `vault.yml` carries the storage secrets.** Today they are
   in forge-hypervisor's `vault.yml`. Copy them across with
   `ansible-vault view` and `ansible-vault edit`; the names are:
@@ -170,7 +169,7 @@ them all again.
 **The disk:** the WD_BLACK SN850X 1 TB,
 `nvme-WD_BLACK_SN850X_1000GB_24195V800070` (decided 2026-12-04). It holds
 Proxmox's `vm-fast` storage today, so the install erases VM 101, VM 105, CT
-104's root disk and template 9002 (*Before you start* says what is kept).
+104's root disk and template 9002. None is copied off (*Before you start*).
 
 **Leave every other disk alone:**
 
