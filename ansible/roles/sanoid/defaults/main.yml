@@ -190,18 +190,25 @@ sanoid_scrub_metric_schedule: hourly
 # package puts them in /usr/bin.
 sanoid_bin_dir: "{{ (ansible_facts['os_family'] == 'Archlinux') | ternary('/usr/bin', '/usr/sbin') }}"
 
-# sanoid is in the AUR only. Its dependencies, and what Debian's package
-# recommends for syncoid (pv, mbuffer, lzop), come from the official
-# repositories first, so the AUR build pulls in nothing else; python runs
-# the scrub metric script.
+# sanoid is in the AUR only, and so is its Config::IniFiles dependency,
+# perl-config-inifiles (both kept by sanoid's maintainer; found on a VM
+# standing in for forge-station, 2026-12-04). Every other dependency of the
+# two, what perl-config-inifiles needs to build (perl-module-build), and what
+# Debian's package recommends for syncoid (pv, mbuffer, lzop) come from the
+# official repositories first, so the AUR builds pull in nothing else;
+# python runs the scrub metric script.
 sanoid_arch_packages:
   - perl-capture-tiny
-  - perl-config-inifiles
+  - perl-list-moreutils
+  - perl-io-stringy
+  - perl-module-build
   - pv
   - mbuffer
   - lzop
   - python
+# In order: sanoid depends on perl-config-inifiles.
 sanoid_aur_packages:
+  - perl-config-inifiles
   - sanoid
 # The AUR helper the arch group's base role installs.
 sanoid_aur_helper: paru
