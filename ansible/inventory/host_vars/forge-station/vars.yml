@@ -193,9 +193,20 @@ gcs_bucket: "{{ vault_gcs_bucket }}"
 # The machine's own name. Retention treats the repository as one history
 # (roles/restic-gcs), so forge-hypervisor's snapshots age out with the rest.
 restic_hostname: forge-station
-# restic's sources are the role's defaults. ADR 0016's home-folder list
-# (~/Projects, ~/Vaults, ~/Life and the rest) joins them here with #1974,
-# which creates those folders by Syncthing. Not before: restic exits
-# non-zero on a source that does not exist, and the job reports that as a
-# failed backup. ADR 0016 also asks for it to be read from a snapshot, which
-# waits on the home filesystem's choice.
+# restic's sources are the role's defaults without the vault copy's
+# Syncthing identity (/home/vaultsync/.local/state/syncthing), which is
+# forge-hypervisor's (ADR 0012) and does not exist here: restic exits
+# non-zero on a source that does not exist, the job reports that as a failed
+# backup, and the script stops before `forget --prune`, so retention never
+# runs (found on a VM standing in for this machine, 2026-12-04). This
+# machine's Syncthing runs as the desktop user (ADR 0015) and joins with
+# #1974, as does ADR 0016's home-folder list (~/Projects, ~/Vaults, ~/Life
+# and the rest), which creates those folders. ADR 0016 also asks for it to
+# be read from a snapshot, which waits on the home filesystem's choice.
+restic_backup_sources:
+  - /backuppool/forge-ops-backup
+  - /bezapool/vault
+  - /backuppool/forge-erp-backup
+  - /bezapool/files
+restic_backup_excludes:
+  - /bezapool/files/GoogleDrive

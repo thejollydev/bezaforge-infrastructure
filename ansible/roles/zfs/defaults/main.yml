@@ -80,15 +80,18 @@ zfs_arch_utils_package: zfs-utils
 # The archzfs pacman repository. archzfs.com is stale, and the
 # project now publishes a signed repository as GitHub release assets
 # (https://github.com/archzfs/archzfs/releases/tag/experimental).
-# The release key is pinned by its fingerprint, fetched from the project's
-# keyring repository and locally signed, which is the transitional
-# procedure the release notes give until an archzfs-keyring package ships.
+# The release key is pinned by its fingerprint, received from a keyserver
+# and locally signed, which is the transitional procedure the release notes
+# give until an archzfs-keyring package ships. Not from the keyring
+# repository: it stores each key split into packets, and the file at
+# <fingerprint>/<fingerprint>.asc is the bare primary key with no user ID,
+# which pacman-key cannot sign (found on a VM standing in for forge-station,
+# 2026-12-04). keyserver.ubuntu.com is Arch's default keyserver, and the
+# fingerprint is checked whatever the server returns.
 zfs_archzfs_repo_name: archzfs
 zfs_archzfs_repo_server: https://github.com/archzfs/archzfs/releases/download/experimental
 zfs_archzfs_key_fingerprint: 3A9917BF0DED5C13F69AC68FABEC0A1208037BE9
-zfs_archzfs_key_url: >-
-  https://raw.githubusercontent.com/archzfs/archzfs-keyring/master/keyring/packager/archzfs/{{
-  zfs_archzfs_key_fingerprint }}/{{ zfs_archzfs_key_fingerprint }}.asc
+zfs_archzfs_keyserver: hkps://keyserver.ubuntu.com
 
 # zpool, from zfs-utils. /usr/sbin is a link to /usr/bin on Arch.
 zfs_zpool_bin: /usr/bin/zpool

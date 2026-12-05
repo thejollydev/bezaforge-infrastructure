@@ -14,13 +14,13 @@
     quiet: true
 
 # --- packages --------------------------------------------------------
-# The module adds the key and signs it locally, so pacman trusts the
+# The module receives the key and signs it locally, so pacman trusts the
 # repository's signatures (SigLevel = Required below). The fingerprint is
-# pinned, and the download is checked against it.
+# pinned, and the key received is checked against it.
 - name: Trust the archzfs release key
   community.general.pacman_key:
     id: "{{ zfs_archzfs_key_fingerprint }}"
-    url: "{{ zfs_archzfs_key_url }}"
+    keyserver: "{{ zfs_archzfs_keyserver }}"
     state: present
 
 - name: Add the archzfs repository to pacman.conf
@@ -183,7 +183,9 @@
         echo "{{ zfs_arc_max_bytes }}" > "$f"
         echo changed
       register: zfs_arc_live
-      changed_when: "'changed' in zfs_arc_live.stdout"
+      # Not `'changed' in stdout`: "unchanged" contains it too, so every run
+      # reported a change (found on a VM standing in for forge-station).
+      changed_when: zfs_arc_live.stdout | trim == 'changed'
 
     - name: Check which pools are imported
       ansible.builtin.command: "{{ zfs_zpool_bin }} list -H -o name {{ item }}"
