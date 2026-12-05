@@ -6,9 +6,10 @@
 #   ansible-vault encrypt vault.yml
 #
 # Every value below is a placeholder. The storage values are the ones
-# forge-hypervisor's vault.yml holds today; they move here at the cut-over
-# (#1969), copied with ansible's VaultLib rather than through
-# `ansible-vault view`, which masks them.
+# forge-hypervisor's vault.yml holds today, and the user and DNS values are
+# the laptop's. scripts/forge-station-vault-setup.py writes the real file
+# from those two vaults for the cut-over (#1969), so no value is typed or
+# shown.
 
 # The desktop user the playbook configures. Home is /home/<this>.
 vault_workstation_user: alice
