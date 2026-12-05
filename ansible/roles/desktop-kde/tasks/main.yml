@@ -10,9 +10,9 @@
       - kate
       - konsole
       - ark
-      - kgamma
-      - wacomtablet
-      - kwin-x11
+      # No kwin-x11, kgamma or wacomtablet: none is in Arch's repositories
+      # with Plasma 6.8 (found 2026-12-05, when the laptop still had the
+      # 6.7 builds). A machine that has them keeps them as foreign packages.
       - qt5-wayland
       - qt6-wayland
       - sddm
