@@ -84,7 +84,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `terminal` | kitty, zellij, tmux | — |
 | `editor` | Neovim | — |
 | `dev-tools` | git, docker, languages, CLI utilities | — |
-| `ai-tools` | Antigravity CLI (`agy`), Antigravity 2.0, Antigravity IDE, Codex CLI, ChatGPT desktop, OpenCode, Never4gA, and Goose and Cherry Studio for the local models on forge-station's Lemonade. Install-if-absent — the Antigravity tools update themselves, so their pinned versions are bootstrap only, and Never4gA is installed from its repository's `main` and moves forward with `uv tool upgrade never4ga`. Auth is never automated; see `~/POST-INSTALL.md` | `ai_tools` |
+| `ai-tools` | Antigravity CLI (`agy`), Antigravity 2.0, Antigravity IDE, Codex CLI, ChatGPT desktop, OpenCode, Never4gA, and Goose and Cherry Studio for the local models on forge-station's Lemonade. Install-if-absent — Antigravity 2.0 and the IDE are AUR packages that update with the system through paru, `agy` updates itself, and Never4gA is installed from its repository's `main` and moves forward with `uv tool upgrade never4ga`. Auth is never automated; see `~/POST-INSTALL.md` | `ai_tools` |
 | `writing-check` | LanguageTool and writing-check, a local page that checks writing before it is submitted: grammar from LanguageTool, proofreading from Ollama, AI detection from Open Pangram on the GPU. Installed as a uv tool from its repository's `main`; the units are in the dotfiles `systemd` package and the gated model download is a manual step in `~/POST-INSTALL.md` | `writing_check` |
 | `apps` | firefox, discord, thunderbird, obsidian, libreoffice, etc. | — |
 | `apps-aur` | bitwarden, vscode, jetbrains-toolbox, slack, zoom, Claude Desktop, etc. | — |

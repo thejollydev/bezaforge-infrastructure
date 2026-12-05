@@ -6,34 +6,27 @@
 # desktop · OpenCode · Codex CLI · Never4gA · Goose · Cherry Studio.
 #
 # ⚠️ INSTALL-IF-ABSENT, NEVER CONVERGE-TO-VERSION.
-# Every tool here ships a self-updater. If these tasks asserted the pinned
-# version they would DOWNGRADE a self-updated install on every playbook run.
-# The guards below all key on "is the launcher present", not "is it version X".
+# What comes from pacman or the AUR updates with the system, agy updates
+# itself, and the npm and uv tools are upgraded by hand. If these tasks
+# asserted a version they would DOWNGRADE an updated install on every
+# playbook run, so every guard keys on "is it installed", never on "is it
+# version X".
 #
 # ⚠️ AUTHENTICATION IS DELIBERATELY NOT AUTOMATED.
 # Driving a vendor's authenticated client from a script is a terms problem,
 # not merely an inconvenient one. This role installs; the human logs in. The
 # required logins are written to ~/POST-INSTALL.md by the `services` role.
 
-# check_mode: false on every directory-creation task in this role.
-#
-# `unarchive` with --strip-components requires dest to be an EXISTING dir, so
-# under --check the mkdir is only simulated and every extract task then fails
-# with "must be an existing dir". A dry run that always fails at the same spot
-# is worse than no dry run: it teaches you to skip reading them. Creating an
-# empty directory is harmless and idempotent, and it is what makes --check able
-# to validate the tasks that actually matter (downloads, checksums, templates).
-- name: Ensure user-local install directories exist
+# check_mode: false so that --check can go on to judge the agy install below
+# against a directory that exists. Creating an empty directory is harmless
+# and idempotent.
+- name: Ensure the user-local bin directory exists
   become: false
   check_mode: false
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ ai_tools_bin }}"
     state: directory
     mode: "0755"
-  loop:
-    - "{{ ai_tools_bin }}"
-    - "{{ ai_tools_opt }}"
-    - "{{ ai_tools_desktop }}"
 
 # ------------------------------------------------------------
 # Antigravity CLI (agy)
@@ -91,132 +84,45 @@
         state: absent
 
 # ------------------------------------------------------------
-# Antigravity 2.0 (agent orchestration desktop — no code editor)
+# Antigravity 2.0 and Antigravity IDE (AUR)
 # ------------------------------------------------------------
-
-- name: Check whether Antigravity 2.0 is already installed
+# Two separate products: 2.0 is the agent-orchestration desktop with no code
+# editor, the IDE is the editor. Both AUR packages repackage Google's own
+# release tarballs, fetched from Google's download hosts and checked against
+# the b2sums in the PKGBUILD, so they update with the rest of the system
+# through paru, with the PKGBUILD review that roles/base keeps on.
+#
+#   antigravity      /opt/Antigravity, /usr/bin/antigravity,
+#                    antigravity.desktop ("Antigravity") and its icon
+#   antigravity-ide  /opt/antigravity-ide, /usr/bin/antigravity-ide (a
+#                    wrapper that adds ~/.config/antigravity-ide-flags.conf),
+#                    antigravity-ide.desktop, a URL-handler entry, shell
+#                    completions; it swaps the bundled @parcel/watcher for
+#                    the npm 2.5.6 build, which fixes a crash on exit
+#
+# Until 2026-12-04 the role installed the tarballs itself under ~/.local and
+# never updated them. The copies those left are removed below, after the
+# packages are in, so a failed build never leaves the machine with neither.
+- name: Install Antigravity 2.0 and Antigravity IDE
   become: false
-  ansible.builtin.stat:
-    path: "{{ ai_tools_opt }}/antigravity/antigravity"
-  register: antigravity_hub_installed
+  kewlfft.aur.aur:
+    name:
+      - antigravity
+      - antigravity-ide
+    state: present
+    use: paru
 
-- name: Install Antigravity 2.0
-  when: not antigravity_hub_installed.stat.exists
-  block:
-    - name: Download the Antigravity 2.0 tarball
-      become: false
-      ansible.builtin.get_url:
-        url: "{{ antigravity_hub_url }}"
-        dest: /tmp/antigravity-hub.tar.gz
-        checksum: "sha256:{{ antigravity_hub_sha256 }}"
-        mode: "0644"
-
-    - name: Create the Antigravity 2.0 install directory
-      become: false
-      check_mode: false
-      ansible.builtin.file:
-        path: "{{ ai_tools_opt }}/antigravity"
-        state: directory
-        mode: "0755"
-
-    # The archive's top level is "Antigravity-x64/"; strip it so the install
-    # path is a stable lowercase name we control rather than a vendor string
-    # that changes with the architecture.
-    - name: Extract Antigravity 2.0
-      become: false
-      ansible.builtin.unarchive:
-        src: /tmp/antigravity-hub.tar.gz
-        dest: "{{ ai_tools_opt }}/antigravity"
-        remote_src: true
-        extra_opts:
-          - --strip-components=1
-
-    - name: Remove the Antigravity 2.0 tarball
-      become: false
-      ansible.builtin.file:
-        path: /tmp/antigravity-hub.tar.gz
-        state: absent
-
-# ------------------------------------------------------------
-# Antigravity IDE (the editor — a separate product from 2.0)
-# ------------------------------------------------------------
-
-- name: Check whether Antigravity IDE is already installed
-  become: false
-  ansible.builtin.stat:
-    path: "{{ ai_tools_opt }}/antigravity-ide/antigravity-ide"
-  register: antigravity_ide_installed
-
-- name: Install Antigravity IDE
-  when: not antigravity_ide_installed.stat.exists
-  block:
-    - name: Download the Antigravity IDE tarball
-      become: false
-      ansible.builtin.get_url:
-        url: "{{ antigravity_ide_url }}"
-        dest: /tmp/antigravity-ide.tar.gz
-        checksum: "sha256:{{ antigravity_ide_sha256 }}"
-        mode: "0644"
-
-    - name: Create the Antigravity IDE install directory
-      become: false
-      check_mode: false
-      ansible.builtin.file:
-        path: "{{ ai_tools_opt }}/antigravity-ide"
-        state: directory
-        mode: "0755"
-
-    # Top level is "Antigravity IDE/" — with a space. Stripping it removes the
-    # need to quote this path anywhere downstream.
-    - name: Extract Antigravity IDE
-      become: false
-      ansible.builtin.unarchive:
-        src: /tmp/antigravity-ide.tar.gz
-        dest: "{{ ai_tools_opt }}/antigravity-ide"
-        remote_src: true
-        extra_opts:
-          - --strip-components=1
-
-    - name: Remove the Antigravity IDE tarball
-      become: false
-      ansible.builtin.file:
-        path: /tmp/antigravity-ide.tar.gz
-        state: absent
-
-# ------------------------------------------------------------
-# Launchers on PATH
-# ------------------------------------------------------------
-# For the IDE this links bin/antigravity-ide, not the top-level binary: the
-# bin/ entry is the VS Code-style CLI wrapper meant for terminal use
-# (`antigravity-ide .`), while the top-level binary is what the desktop entry
-# launches.
-
-- name: Link launchers onto PATH
+# The old desktop entries have the same IDs as the packages' own, and
+# ~/.local/share/applications wins over /usr/share/applications, so leaving
+# them would keep the menu on the old copies. The old launchers in
+# ~/.local/bin would likewise come before /usr/bin on PATH. Quit both apps
+# before a run that removes them.
+- name: Remove the Antigravity tarball installs
   become: false
   ansible.builtin.file:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-    state: link
-    force: true
-  loop:
-    - src: "{{ ai_tools_opt }}/antigravity/antigravity"
-      dest: "{{ ai_tools_bin }}/antigravity"
-    - src: "{{ ai_tools_opt }}/antigravity-ide/bin/antigravity-ide"
-      dest: "{{ ai_tools_bin }}/antigravity-ide"
-
-# ------------------------------------------------------------
-# Desktop entries
-# ------------------------------------------------------------
-
-- name: Install desktop entries
-  become: false
-  ansible.builtin.template:
-    src: "{{ item }}.desktop.j2"
-    dest: "{{ ai_tools_desktop }}/{{ item }}.desktop"
-    mode: "0644"
-  loop:
-    - antigravity
-    - antigravity-ide
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ ai_tools_antigravity_tarball_paths }}"
 
 # ------------------------------------------------------------
 # ChatGPT desktop (OpenAI's own pacman repository)
