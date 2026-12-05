@@ -15,16 +15,18 @@ serving the same two pools.
 forge-hypervisor's host ID and then exported, and it used forge-station's own
 host_vars. Its playbook runs were limited to the storage play.
 
-**Not tested anywhere:** part 4, the install, and part 5, the inventory
-change. Nor has a first run of the workstation plays on forge-station: the
-laptop is the only machine they have configured (part 6).
+**Parts 1 to 4 ran on the tower on 2026-12-05** (#1969). What that run found
+is written into them: part 3's snapshot takes one command per pool, and part
+4 needs Secure Boot off, the firmware's own disk order, and forge-hypervisor's
+host ID. A first run of the workstation plays on forge-station has not
+happened yet: the laptop is the only machine they have configured (part 6).
 
 **Undo:**
 - **Until part 4,** `zpool import` on forge-hypervisor puts everything back
   (part 3 says how).
-- **After part 4,** Proxmox is still on its own disk, without its guests
-  (part 4 says how to boot it). The pools also import on any OpenZFS 2.4 or
-  later.
+- **After part 4,** there is no Proxmox to go back to: it is retired at the
+  end of part 4 and its disk wiped (decided 2026-12-05). The pools import on
+  any OpenZFS 2.4 or later, and part 3's snapshots are the point to go back to.
 
 Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
 
@@ -77,27 +79,31 @@ Commands marked forge-hypervisor run as root there (`ssh root@10.10.10.10`).
 
 ## 1. Save what the wipe takes
 
-The install leaves Proxmox's own disk, the MX500, alone, but nothing watches
-that disk and what becomes of it is #1971's. Take what only it holds:
+Proxmox's own disk, the MX500, is wiped at the end of part 4. Take what only
+it holds:
 
 - Proxmox's configuration.
+- forge-hypervisor's host ID, `/etc/hostid`, which forge-station takes in
+  part 4 so that ZFS sees the same host.
 - The two rclone configs, with the Drive tokens rclone has refreshed since the
   vault's copy was written.
 - The vault copy's Syncthing identity (ADR 0012). #1974 needs it, and restic
   also has it.
 
-Run on the laptop:
+Run on the laptop. The archive goes with the other backups, in
+`~/GoogleDrive/Backups/Homelab/`, readable only by you: it holds keys and
+tokens.
 
 ```bash
-ssh root@10.10.10.10 'tar czf - /etc /var/lib/pve-cluster /home/vaultsync /home/bezashare /root' > ~/forge-hypervisor-final_$(date +%F).tgz
+ssh root@10.10.10.10 'tar czf - /etc /var/lib/pve-cluster /home/vaultsync /home/bezashare /root' > ~/GoogleDrive/Backups/Homelab/forge-hypervisor-final_$(date +%F).tgz && chmod 600 ~/GoogleDrive/Backups/Homelab/forge-hypervisor-final_$(date +%F).tgz
 ```
 
 ```bash
-tar tzf ~/forge-hypervisor-final_$(date +%F).tgz | grep -E 'rclone.conf|syncthing/cert.pem|pve-cluster/config.db'
+tar tzf ~/GoogleDrive/Backups/Homelab/forge-hypervisor-final_$(date +%F).tgz | grep -E 'rclone.conf|syncthing/cert.pem|pve-cluster/config.db|root/.ssh/authorized_keys|^etc/hostid$'
 ```
 
-Three or more lines are wanted: both `rclone.conf` files, `cert.pem` and
-`config.db`.
+Wanted: both `rclone.conf` files, `cert.pem`, `config.db`, root's
+`authorized_keys` and `etc/hostid`.
 
 ## 2. Stop everything that writes to the pools
 
@@ -121,7 +127,7 @@ the pool.
 ```bash
 systemctl stop sanoid.timer bezaforge-syncoid.timer gdrive-replica.timer bezaforge-restic-backup.timer bezaforge-restic-check.timer bezaforge-zpool-scrub-metric.timer bezaforge-syncthing-check.timer
 systemctl stop rclone-gdrive-mount.service smbd.service nfs-server.service syncthing@vaultsync.service
-qm shutdown 105; pct shutdown 104 2>/dev/null; true
+qm shutdown 105
 pvesm set bezapool --disable 1
 pvesm set bezapool-vzdump --disable 1
 ```
@@ -141,13 +147,18 @@ pruning. It is the point to go back to if the first week goes wrong. Destroy it
 after that week (part 9).
 
 ```bash
-zfs snapshot -r bezapool@pre-cut-over backuppool@pre-cut-over
+zfs snapshot -r bezapool@pre-cut-over
+zfs snapshot -r backuppool@pre-cut-over
 zpool export bezapool
 zpool export backuppool
 zpool list
 ```
 
 `zpool list` should show no pools.
+
+One snapshot per command: a single `zfs snapshot -r` naming both pools fails
+with "multiple snapshots of same fs not allowed" and makes nothing, because
+one call cannot span two pools.
 
 **Never** `zpool export -f`, and **never** `zpool upgrade`.
 
@@ -158,8 +169,14 @@ always there. Do not force the export.
 An exported pool imports on forge-station without force: that is what the VM
 run showed. A pool that was not exported refuses: "pool was previously in use
 from another system". The zfs role never forces an import, so the play stops
-there. The way out is `zpool import -f` at forge-station's console, as a
-deliberate decision.
+there. Part 4 gives forge-station forge-hypervisor's host ID, which also
+covers a pool Proxmox imported again after this part; failing that, the way
+out is `zpool import -f` at forge-station's console, as a deliberate
+decision.
+
+**Do not boot Proxmox again after this part.** Its per-pool import units
+import both pools at boot and its timers start again. On 2026-12-05 one
+accidental boot did exactly that, and shut down without an export.
 
 **To undo before part 4:**
 
@@ -187,7 +204,7 @@ Proxmox's `vm-fast` storage today, so the install erases VM 101, VM 105, CT
 | `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYY6U` | `bezapool` | `bezapool` |
 | `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYUXK` | `bezapool` | `bezapool` |
 | `ata-ST2000DX002-2DV164_Z4ZCXJP4` | `backuppool` | `backuppool` |
-| `ata-CT250MX500SSD1_1806E10DF664` | Proxmox's root | untouched: the way back (below) |
+| `ata-CT250MX500SSD1_1806E10DF664` | Proxmox's root | wiped at the end of this part |
 | `nvme-WD_BLACK_SN770_500GB_233523801959` | `vm-scratch`, empty | untouched, unused |
 
 Device names change between boots, so match the serials before writing a
@@ -201,6 +218,22 @@ ls -l /dev/disk/by-id/ | grep -E 'SN850X|SN770|MX500|WD40EFPX|ST2000'
 Use the `/dev/nvmeXn1` that `nvme-WD_BLACK_SN850X_1000GB_24195V800070` points
 at, and nothing else. The live ISO has no ZFS, so it cannot import or change
 the pools; only partitioning the wrong disk can harm them.
+
+**The firmware first** (MSI MAG X570 Tomahawk WiFi, BIOS E7C84AMS.1|0):
+
+- **Secure Boot off,** under *Settings → Advanced → Windows OS Configuration
+  → Secure Boot*. Proxmox boots through Microsoft-signed `SHIMX64.EFI`; the
+  GRUB written here is unsigned, and the firmware skips it without a message
+  and falls through to the next entry. `bootctl status` on the live ISO says
+  which it is.
+- **The boot menu is F11.** Pick the Ventoy drive there as *UEFI USB Hard
+  Disk*.
+
+**Type little at the console.** Set a root password on the live ISO with
+`passwd`, find its DHCP address with `ip -br addr`, and paste the rest from
+the laptop over `ssh -o UserKnownHostsFile=/dev/null -o
+StrictHostKeyChecking=no root@<address>`. On 2026-12-05 the one hand-typed
+command lost an `&&`, and `useradd` never ran.
 
 **The installer** is not chosen. The Arch installation guide by hand and
 `archinstall` with manual partitioning both give what the roles need:
@@ -221,11 +254,16 @@ the pools; only partitioning the wrong disk can harm them.
 
   ```bash
   grub-install --target=x86_64-efi --efi-directory=/efi --boot-directory=/boot --bootloader-id=GRUB
+  grub-install --target=x86_64-efi --efi-directory=/efi --boot-directory=/boot --removable
   grub-mkconfig -o /boot/grub/grub.cfg
   ```
 
-  Then `efibootmgr` should list `GRUB` first in `BootOrder`. Proxmox's entry
-  stays below it.
+  The second copy, at the fallback path `\EFI\BOOT\BOOTX64.EFI`, is one the
+  firmware finds by itself. The firmware also keeps a disk order of its own
+  and rewrites `BootOrder` from it at every boot, so `efibootmgr -o` alone
+  does not hold. After the first boot, put GRUB first in *Settings → Boot →
+  UEFI Hard Disk Drive BBS Priorities*, a submenu that appears only once two
+  bootable disks exist. Until then, boot it from F11.
 - **Host name:** `forge-station`.
 - **The admin user:** the name in forge-station's `vault_workstation_user`,
   in the `wheel` group, with a password, and `%wheel ALL=(ALL:ALL) ALL`
@@ -267,25 +305,54 @@ DHCP lease on that port, give it the address by hand to reach the mirrors
   part 1's archive:
 
   ```bash
-  tar xzf ~/forge-hypervisor-final_<date>.tgz -O root/.ssh/authorized_keys | grep 'forge-erp-backup@forge-ops'
+  tar xzf ~/GoogleDrive/Backups/Homelab/forge-hypervisor-final_<date>.tgz -O root/.ssh/authorized_keys | grep 'forge-erp-backup@forge-ops'
   ```
 
   Arch's sshd allows root to log in with a key and never with a password, its
   default; nothing here changes that.
 
+**forge-hypervisor's host ID.** ZFS records the host that last imported a
+pool, and part 3's export is undone by any later Proxmox boot. With the same
+host ID, forge-station is that host and imports without force. The zfs role
+runs `zgenhostid` only when `/etc/hostid` is missing, so it keeps this one.
+From the laptop:
+
+```bash
+tar xzf ~/GoogleDrive/Backups/Homelab/forge-hypervisor-final_<date>.tgz -O etc/hostid | ssh <admin>@10.10.10.10 'cat > /tmp/hostid && od -An -tx4 /tmp/hostid'
+```
+
+Then on forge-station, where `hostid` must print the same eight digits:
+
+```bash
+sudo install -m 644 -o root -g root /tmp/hostid /etc/hostid && rm /tmp/hostid && hostid
+```
+
+**Retire Proxmox** (decided 2026-12-05): wipe the MX500 and delete Proxmox's
+boot entries, so nothing can boot it and import the pools. On forge-station:
+
+```bash
+M=/dev/disk/by-id/ata-CT250MX500SSD1_1806E10DF664 && sudo wipefs -a ${M}-part3 ${M}-part2 ${M}-part1 && sudo wipefs -a $M && sudo blkdiscard -f $M && sudo blockdev --rereadpt $M && lsblk -o NAME,SIZE,FSTYPE,MODEL,SERIAL $M
+```
+
+```bash
+efibootmgr
+```
+
+Delete each entry whose `HD(…)` names the MX500's EFI partition (its
+PARTUUID, from `lsblk -no PARTUUID` before the wipe), `proxmox` and its
+`UEFI OS`, with `sudo efibootmgr -b <number> -B`.
+
 **Before part 5,** from the laptop:
 
 ```bash
-ssh <admin>@10.10.10.10 'uname -r; findmnt -no SOURCE,OPTIONS / /home; findmnt /efi; python --version'
+ssh <admin>@10.10.10.10 'uname -r; findmnt -no SOURCE,OPTIONS -M /; findmnt -no SOURCE,OPTIONS -M /home; findmnt /efi; python --version'
 ```
 
 The kernel ends in `-lts`; `/` and `/home` are btrfs `subvol=/@` and
 `subvol=/@home`; `/efi` is the FAT partition. The host key changed with the
-install, so first drop the old one: `ssh-keygen -R 10.10.10.10`.
-
-**To undo after part 4:** Proxmox is still on the MX500, without its guests.
-Export both pools on forge-station if it imported them, then pick the MX500
-in the firmware's boot menu. On Proxmox, part 3's undo puts the pools back.
+install, so first drop the old one: `ssh-keygen -R 10.10.10.10`. One
+`findmnt` per path: given two, it looks for one mount matching both and
+prints nothing.
 
 ## 5. Point the inventory at forge-station
 
@@ -545,3 +612,6 @@ should report `changed=0`.
   ```
 
 - **`bezapool/vzdump`** (101 GB of Proxmox backups) is #1971's to remove.
+- **The two spare SSDs,** the wiped MX500 (250 GB SATA) and the SN770 (500 GB
+  NVMe, still holding Proxmox's `vm-scratch` ext4), are unused. #1970 has a
+  proposal for them: Steam libraries and the AI models.

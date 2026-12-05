@@ -17,18 +17,20 @@
 # ZFS pool unimported. Ping said fine, SSH said fine, Samba was "active", and
 # the share was gone for ~24 h.
 
-# become mirrors site.yml: ansible_user is already root on forge-hypervisor,
-# so that play does not escalate.
-- name: Verify forge-hypervisor health
-  hosts: hypervisor_hosts
-  become: false
+# The storage hosts are workstations (forge-station, #1967), which the fleet
+# play skips, so their pools and mounts get a play of their own. Unlike
+# root-managed forge-hypervisor before them, they log in as the admin user
+# and escalate.
+- name: Verify the storage hosts' health
+  hosts: storage
+  become: true
   gather_facts: false
   roles:
     - health-check
   tags: [health]
 
 - name: Verify health of the rest of the fleet
-  hosts: all:!hypervisor_hosts:!workstations
+  hosts: all:!workstations
   become: true
   gather_facts: false
   roles:

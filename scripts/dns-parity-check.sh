@@ -62,7 +62,7 @@ VERBOSE=0
 #              the general case rather than the list having replaced it
 NAMES=(
   # host records (explicit on both sides)
-  forge-hypervisor forge-edge forge-ops forge-ops-mgmt omada
+  forge-station forge-edge forge-ops forge-ops-mgmt omada
   forge-ai forge-erp forge-dev
   # service names (wildcard -> Traefik)
   home traefik grafana git pm docs books erp netbox uptime langfuse

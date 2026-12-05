@@ -68,7 +68,8 @@ common_admin_ssh_sources:
 # `common`-managed set:
 #   - forge-ops, forge-ai,
 #     forge-edge           → run `common` → get this allow. ✓
-#   - forge-hypervisor     → pve-firewall (disabled), no UFW → reachable.
+#   - forge-station        → workstation-firewall's UFW, which opens 9100
+#                            to Prometheus (its host_vars) → reachable.
 #   - forge-erp            → no `common` BY DESIGN (a first-touch UFW
 #                            enable could lock it out, site.yml); no
 #                            active UFW → reachable. If UFW is ever
@@ -125,7 +126,7 @@ bezaforge_dns_rewrites:
   - {domain: "forge-ops.bezaforge.dev", answer: "10.10.20.20"}
   - {domain: "netbox.bezaforge.dev", answer: "10.10.20.20"}
   # --- real exceptions: these MUST differ from the wildcard -------------
-  - {domain: "forge-hypervisor.bezaforge.dev", answer: "10.10.10.10"}
+  - {domain: "forge-station.bezaforge.dev", answer: "10.10.10.10"}
   - {domain: "forge-edge.bezaforge.dev", answer: "10.10.10.30"}
   - {domain: "forge-ops-mgmt.bezaforge.dev", answer: "10.10.10.20"}
   - {domain: "omada.bezaforge.dev", answer: "10.10.10.5"}
