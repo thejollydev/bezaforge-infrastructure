@@ -309,9 +309,10 @@
 # installs. Run one machine with `--limit laptop`.
 #
 # A fleet update (update.yml) imports this playbook with fleet_update set.
-# Workstations are not part of that pass, so every workstation play starts
-# with the same step, ending the play for its hosts. It runs before facts are
-# gathered, so a fleet update never has to become root on a workstation.
+# Workstations are not part of that pass, so every workstation play but the
+# storage one starts with the same step, ending the play for its hosts. It
+# runs before facts are gathered, so a fleet update never becomes root on
+# the laptop. forge-station's storage play is the exception (see it below).
 # ------------------------------------------------------------
 - name: Workstations, Arch base
   hosts: arch
@@ -350,12 +351,20 @@
 # that suspends takes everything below with it. sata-lpm before anything that
 # does I/O against the pools, and zfs before every role that uses them, as in
 # the hypervisor's play.
+#
+# The one workstation play a fleet update runs: the pools serve the fleet,
+# so a merged change to their roles is deployed by the weekly pass like any
+# server's, and the stamp below gives Deploy Drift something the pass can
+# clear. It gathers its own facts, because in a fleet update the Arch base
+# play ended before it could.
 - name: Workstations, storage
   hosts: storage
   become: true
   gather_facts: false
   pre_tasks:
-    - *workstation_fleet_update_guard
+    - name: Gather facts
+      ansible.builtin.setup:
+      tags: always
   roles:
     - role: no-sleep
       tags: no-sleep

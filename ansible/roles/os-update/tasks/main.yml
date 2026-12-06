@@ -9,87 +9,27 @@
 #
 # Reports what needs a reboot; never reboots. See update.yml for the safe
 # host ordering and why it matters.
+#
+# One file per package manager: apt on the Debian and Ubuntu servers, pacman
+# on forge-station (Arch). Each sets the same three facts, osu_pending,
+# osu_reboot_required and osu_reboot_reason, which the report below and
+# update.yml's reboot summary read.
 
-# changed_when: false — a refreshed cache is not a change to the host. The
-# apt module reports one anyway on the Ubuntu hosts, on every run, which put
-# a standing changed=1 on forge-ai, forge-erp and forge-agents and made "a
-# second run changes nothing" unmeetable (#1378, seen 2026-10-05).
-- name: Refresh package lists
-  ansible.builtin.apt:
-    update_cache: true
-  register: osu_cache
-  changed_when: false
-  retries: 3
-  delay: 10
-  until: osu_cache is succeeded
+- name: Upgrade with apt
+  ansible.builtin.include_tasks: debian.yml
+  when: ansible_facts['os_family'] == 'Debian'
 
-# noqa justified: ansible.builtin.apt has no "tell me what WOULD upgrade"
-# read-only mode that returns the package list; a simulated apt-get run is
-# the only way to report the count before acting on it.
-- name: List packages that will be upgraded (before)  # noqa: command-instead-of-module
-  ansible.builtin.command: apt-get -s upgrade
-  register: osu_sim
-  changed_when: false
-
-- name: Record how many packages are pending
-  ansible.builtin.set_fact:
-    osu_pending: "{{ osu_sim.stdout_lines | select('match', '^Inst ') | list | length }}"
-
-- name: Upgrade packages
-  ansible.builtin.apt:
-    upgrade: "{{ os_update_upgrade_mode }}"
-    autoremove: "{{ os_update_autoremove }}"
-    autoclean: true
-  register: osu_upgrade
-  when: osu_pending | int > 0
-
-- name: Check whether a reboot is required
-  ansible.builtin.stat:
-    path: /var/run/reboot-required
-  register: osu_reboot_flag
-
-- name: Read which packages triggered the reboot requirement
-  ansible.builtin.slurp:
-    src: /var/run/reboot-required.pkgs
-  register: osu_reboot_pkgs
-  when: osu_reboot_flag.stat.exists
-  failed_when: false
-
-- name: Determine which packages triggered the reboot requirement
-  ansible.builtin.set_fact:
-    osu_reboot_reason: >-
-      {{ (osu_reboot_pkgs.content | b64decode).split() | unique | join(', ') }}
-  when:
-    - osu_reboot_flag.stat.exists
-    - osu_reboot_pkgs.content is defined
-
-# Same rule as roles/health-check: a host held by roles/kernel-pin that
-# already runs its pin, with only newer kernels pending, gains nothing from a
-# reboot (GRUB boots the pin again), so it is not listed as needing one.
-- name: Read the running kernel on a pinned host
-  ansible.builtin.slurp:
-    src: /proc/sys/kernel/osrelease
-  register: osu_running_kernel
-  when:
-    - osu_reboot_flag.stat.exists
-    - kernel_pin_version | default('') | length > 0
-
-- name: Decide whether the reboot is only a kernel the pin will not boot
-  ansible.builtin.set_fact:
-    osu_reboot_held_by_pin: >-
-      {{ osu_running_kernel.content is defined
-         and (osu_running_kernel.content | b64decode | trim) == kernel_pin_version
-         and osu_reboot_reason | default('', true) | length > 0
-         and (osu_reboot_reason.split(', ') | reject('match', '^linux-image-') | list | length) == 0 }}
-
-- name: Decide whether a reboot is required
-  ansible.builtin.set_fact:
-    osu_reboot_required: "{{ osu_reboot_flag.stat.exists and not (osu_reboot_held_by_pin | bool) }}"
+- name: Upgrade with pacman
+  ansible.builtin.include_tasks: archlinux.yml
+  when: ansible_facts['os_family'] == 'Archlinux'
 
 - name: Report per-host update result
+  vars:
+    osu_reboot_held_note: "{{ (osu_reboot_held_by_pin | default(false) | bool) | ternary('no, held by kernel-pin', 'no') }}"
   ansible.builtin.debug:
     msg:
       - "host            : {{ inventory_hostname }}"
       - "packages        : {{ osu_pending }} upgraded"
-      - "reboot required : {{ (osu_reboot_required | bool) | ternary('YES', (osu_reboot_held_by_pin | bool) | ternary('no, held by kernel-pin', 'no')) }}"
+      - "reboot required : {{ (osu_reboot_required | bool) | ternary('YES', osu_reboot_held_note) }}"
       - "triggered by    : {{ osu_reboot_reason | default('n/a', true) | trim }}"
+      - "kernel held back: {{ (osu_kernel_held | default(false) | bool) | ternary('YES, until archzfs builds ZFS for it (see archlinux.yml)', 'no') }}"

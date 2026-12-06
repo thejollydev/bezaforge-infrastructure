@@ -17,22 +17,8 @@ password, so it needs a real terminal.
    pushes `main` back to `origin`. The playbook then checks again that the
    checkout is `main` at the commit GitHub has. A stale checkout would put
    every image Renovate has moved since back on its old pin.
-2. **OS packages**, host by host: forge-hypervisor, then forge-edge (the
-   secondary resolver, #1966), then forge-ai, then forge-ops last because it
-   is DNS for every VLAN. (forge-erp came here
-   until ERPNext moved to forge-ops on 2026-11-29, #1965.)
-   forge-ai runs on demand (forge-arcade holds the GPU by default), so when it
-   is off the script borrows the card: `gpu-handoff.sh ai` before the playbook
-   (about five minutes, before the password prompts) and `gpu-handoff.sh
-   arcade` after it, even if the pass fails or is interrupted. It refuses while
-   a stream from forge-arcade is open. `--skip-ai`, or any `--limit`, leaves
-   forge-ai out instead of borrowing.
-   forge-arcade is not in Ansible: Bazzite updates itself (`uupd`), and a new
-   image takes effect at its next boot. A borrowed pass boots it fresh; any
-   other pass ends by saying whether an image is waiting.
-3. **`site.yml`.** Everything merged is deployed: container images, Ollama,
-   LangFuse and the rest. ERPNext is upgraded rather than recreated when its
-   image moved ([erpnext-upgrade.md](erpnext-upgrade.md)).
+2. **OS packages**, host by host: forge-station first, because its reboot takes the pools away (forge-ops' backup mount, File Browser's sources and the Samba share); then forge-edge (the secondary resolver, #1966); then forge-ops last because it is DNS for every VLAN. forge-station is Arch, so its packages move with `pacman -Syu`: repository packages only, never AUR ones. When Arch has shipped a kernel that ZFS has not been built for yet, pacman refuses the whole upgrade, so the pass upgrades everything else, holds the kernel back and says so in its per-host report; the kernel follows on a later pass. Until the tower's cut-over on 2026-12-05 (#1969) the pass also updated forge-hypervisor and borrowed the GPU from forge-arcade for forge-ai; all three went with Proxmox. (forge-erp came here until ERPNext moved to forge-ops on 2026-11-29, #1965.)
+3. **`site.yml`.** Everything merged is deployed: container images, LangFuse, ERPNext and the rest on the servers, and forge-station's storage roles (ZFS, NFS, Samba, sanoid, restic, the Drive replica). ERPNext is upgraded rather than recreated when its image moved ([erpnext-upgrade.md](erpnext-upgrade.md)). forge-station's other plays, the desktop, gaming and local AI, and its AUR packages are not part of the pass; they run with `ansible-playbook ansible/site.yml --limit forge-station --ask-become-pass --ask-vault-pass`, as the laptop's run with `--limit laptop`.
 4. **Resolvers.** Redeploying AdGuard leaves hosts on the secondary resolver.
    Each host's primary-DNS check is run now, and the pass fails if a host is
    still off the primary.
@@ -49,19 +35,11 @@ which.
 
 ## Then run it again
 
-A second run straight after should find nothing to do: `changed=0` on every
-host except forge-ops, where one task reports `changed` on every run by
-design (the ERPNext configurator container; see `roles/erpnext`). Anything
-else that changes twice is a defect in a role.
+A second run straight after should find nothing to do: `changed=0` on every host except forge-ops, where one task reports `changed` on every run by design (the ERPNext configurator container; see `roles/erpnext`). Anything else that changes twice is a defect in a role. forge-station included: at the cut-over a second run of its plays changed nothing but the deploy stamp, which moves whenever the commit does.
 
 ## Reboots
 
-Reboot by hand, in the order the summary prints, and only inside a window you
-chose: forge-hypervisor takes every VM down with it, forge-edge takes the
-secondary resolver, and forge-ops takes DNS and every service. Never reboot
-forge-edge and forge-ops together, and wait for forge-edge to answer
-(`dig +short @10.10.10.30 example.com`) before rebooting forge-ops; between
-them they are all the resolvers there are. Afterwards:
+Reboot by hand, in the order the summary prints, and only inside a window you chose: forge-station takes the pools away (and your desktop, if you are at it), forge-edge takes the secondary resolver, and forge-ops takes DNS and every service. Never reboot forge-edge and forge-ops together, and wait for forge-edge to answer (`dig +short @10.10.10.30 example.com`) before rebooting forge-ops; between them they are all the resolvers there are. forge-station needs a reboot only when its kernel moved, which the summary reports. Afterwards:
 
 ```bash
 scripts/fleet-update.sh --tags resolver,health
@@ -91,7 +69,7 @@ The "Deploy Drift" alert reports roles that have sat merged and undeployed
 | Wanted | Command |
 |---|---|
 | OS packages only | `scripts/fleet-update.sh --tags update` |
-| Deploy what is merged, no package upgrade | `ansible-playbook ansible/site.yml --ask-become-pass --ask-vault-pass` |
+| Deploy what is merged, no package upgrade | `ansible-playbook ansible/site.yml -e fleet_update=true --ask-become-pass --ask-vault-pass` (`fleet_update` keeps the laptop and forge-station's desktop plays out, as the pass does; without it `site.yml` configures every workstation too) |
 | Resolvers and health after a reboot | `scripts/fleet-update.sh --tags resolver,health` |
 | Health only | `ansible-playbook ansible/health.yml --ask-become-pass --ask-vault-pass` |
 
@@ -114,12 +92,13 @@ A failed host no longer ends the pass for the others. Most plays here have
 one host, and when every host in a play has failed Ansible abandons the rest
 of the playbook: on 2026-10-04 a failure on forge-agents meant forge-erp was
 never deployed, and on 2026-11-22 forge-ai's stopped the pass before
-forge-erp, forge-files, the resolver step and the health checks. So when a
+forge-erp, forge-files, the resolver step and the health checks (all four
+hosts are gone now). So when a
 pass stops before its last play, the wrapper runs it again without the hosts
 that failed, up to four passes, and ends with a line naming them:
 
 ```text
-LEFT OUT after failing: forge-ai. Every other host was updated and checked.
+LEFT OUT after failing: forge-station. Every other host was updated and checked.
 ```
 
 Hosts already done converge a second time, which changes nothing. The
