@@ -346,9 +346,10 @@
 
 # The storage pools and their jobs (#1967). Right after the Arch base, which
 # installs the LTS kernel ZFS is built for, and before the desktop, because
-# Insync's Drive folder is on bezapool. sata-lpm before anything that does
-# I/O against the pools, and zfs before every role that uses them, as in the
-# hypervisor's play.
+# Insync's Drive folder is on bezapool. no-sleep first, since a storage host
+# that suspends takes everything below with it. sata-lpm before anything that
+# does I/O against the pools, and zfs before every role that uses them, as in
+# the hypervisor's play.
 - name: Workstations, storage
   hosts: storage
   become: true
@@ -356,6 +357,8 @@
   pre_tasks:
     - *workstation_fleet_update_guard
   roles:
+    - role: no-sleep
+      tags: no-sleep
     - role: sata-lpm
       tags: sata-lpm
     - role: zfs

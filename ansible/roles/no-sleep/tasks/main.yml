@@ -1,0 +1,7 @@
+---
+# Masked, so systemd refuses to start them; a second run changes nothing.
+- name: Mask the sleep targets
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    masked: true
+  loop: "{{ no_sleep_targets }}"
