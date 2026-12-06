@@ -358,6 +358,14 @@ install, so first drop the old one: `ssh-keygen -R 10.10.10.10`. One
 `findmnt` per path: given two, it looks for one mount matching both and
 prints nothing.
 
+forge-ops holds the old key too, in root's `known_hosts`: the ERP backup connects as `root@10.10.10.10`, and its `StrictHostKeyChecking=accept-new` takes a host it has never seen but refuses one whose key changed. First compare the new key's fingerprint, `ssh-keygen -F 10.10.10.10 -l` on the laptop, with the one forge-station prints for `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Then, on forge-ops:
+
+```bash
+sudo ssh-keygen -f /root/.ssh/known_hosts -R 10.10.10.10
+```
+
+Part 7 runs the backup once, which records the new key. On 2026-12-05 this step was missing, and the first night's ERP backup failed with "Host key verification failed".
+
 ## 5. Point the inventory at forge-station
 
 One pull request, landed after part 4 and before the first run. It holds only
@@ -582,6 +590,12 @@ From elsewhere:
   ssh -t <admin>@10.10.20.20 sudo systemctl start bezaforge-db-dumps.timer bezaforge-backup-rsync.timer forge-erp-backup.timer
   ```
 
+  Run the ERP backup once, since it is the one writer that reaches forge-station over SSH rather than NFS. It should end with "ERP backup completed":
+
+  ```bash
+  ssh -t <admin>@10.10.20.20 'sudo systemctl start forge-erp-backup.service; journalctl -u forge-erp-backup.service -n 3 --no-pager'
+  ```
+
   ```bash
   ssh <admin>@10.10.20.20 'docker compose --project-directory /opt/bezaforge/filebrowser start'
   ```
@@ -615,7 +629,7 @@ whole run, that task alone).
 
 ## 9. After
 
-- **The first night:** the next morning, every job ran: forge-ops' rsync and
+- **The first night:** the next morning, every job ran: forge-ops' rsync, ERP backup and
   dumps landed, sanoid snapshotted, restic backed up, and nothing alerted.
 - **The `bezapool/vault` copy stops changing.** Its Syncthing receiver
   (`syncthing@vaultsync`, ADR 0012) went with Proxmox's root disk. restic keeps
