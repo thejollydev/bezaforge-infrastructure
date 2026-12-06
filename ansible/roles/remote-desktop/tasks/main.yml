@@ -76,6 +76,48 @@
     group: "{{ workstation_user }}"
     mode: "0755"
 
+- name: Create KRdp's certificate directory
+  ansible.builtin.file:
+    path: "{{ remote_desktop_krdp_certificate_dir }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+
+# Only when there is no key yet, so a certificate System Settings made, or
+# one already trusted by a client, is kept. umask 077 keeps the key private
+# from the moment it is written; the two tasks after give both files to the
+# user. A check run makes nothing, so it skips those two when the files are
+# still to be made.
+- name: Make KRdp's self-signed certificate
+  ansible.builtin.shell: |
+    set -eu
+    umask 077
+    openssl req -x509 -newkey rsa:2048 -nodes -sha256 \
+      -days {{ remote_desktop_krdp_certificate_days }} \
+      -subj "/CN={{ remote_desktop_krdp_certificate_name }}" \
+      -keyout {{ remote_desktop_krdp_certificate_key | quote }} \
+      -out {{ remote_desktop_krdp_certificate | quote }}
+  args:
+    creates: "{{ remote_desktop_krdp_certificate_key }}"
+  register: remote_desktop_krdp_certificate_made
+
+- name: Give KRdp's key to the user
+  ansible.builtin.file:
+    path: "{{ remote_desktop_krdp_certificate_key }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0600"
+  when: not (ansible_check_mode and remote_desktop_krdp_certificate_made is changed)
+
+- name: Give KRdp's certificate to the user
+  ansible.builtin.file:
+    path: "{{ remote_desktop_krdp_certificate }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  when: not (ansible_check_mode and remote_desktop_krdp_certificate_made is changed)
+
 - name: Configure the KRdp server
   community.general.ini_file:
     path: "{{ workstation_home }}/.config/krdpserverrc"
