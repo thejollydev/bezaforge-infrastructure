@@ -5,3 +5,10 @@ os_update_upgrade_mode: safe
 
 # Clean up orphaned dependencies + old kernels so /boot doesn't fill.
 os_update_autoremove: true
+
+# Arch only: the kernel packages to leave out when pacman refuses an upgrade
+# because ZFS is not yet built for the new kernel (tasks/archlinux.yml).
+# They match roles/zfs's zfs_arch_kernel, linux-lts, and its headers.
+os_update_arch_zfs_kernels:
+  - linux-lts
+  - linux-lts-headers

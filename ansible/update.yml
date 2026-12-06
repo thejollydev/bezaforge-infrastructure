@@ -14,9 +14,11 @@
 #
 #   0. refuse a checkout that is not main as GitHub has it
 #   1. OS packages, host by host, in the safe order below
-#   2. site.yml — everything merged gets deployed: container images, Ollama,
+#   2. site.yml — everything merged gets deployed: container images,
 #      LangFuse, ERPNext (which dumps its database and migrates when its
-#      image moved; see roles/erpnext)
+#      image moved; see roles/erpnext), and forge-station's storage roles
+#      (its other plays, desktop, gaming and AI, stay with
+#      `site.yml --limit forge-station`, as the laptop's do)
 #   3. every host put back on the primary resolver
 #   4. health.yml
 #   5. which hosts need a reboot
@@ -49,11 +51,14 @@
 #
 # WHY THIS ORDER FOR THE OS PLAYS (it is not arbitrary):
 #
-#   1. forge-hypervisor — rebooting it bounces every VM, so it goes first,
-#      while nothing else is mid-dpkg. AdGuard, the PRIMARY resolver, is a
-#      container on bare-metal forge-ops, so name resolution survives this
-#      reboot. It no longer takes the secondary with it: dnsmasq moved to
-#      forge-edge (#1966).
+#   1. forge-station — it holds the pools, so its reboot takes them away:
+#      forge-ops' backup mount and File Browser's sources over NFS, and the
+#      Samba share. It goes first, while nothing else is mid-upgrade. It is
+#      Arch, so its packages move with pacman (roles/os-update,
+#      archlinux.yml): repository packages only, the kernel held back when
+#      ZFS has not been built for it yet. AUR packages, the desktop, gaming
+#      and AI stay with `site.yml --limit forge-station`. Neither resolver
+#      runs here.
 #
 #   2. forge-edge — it runs dnsmasq, the SECONDARY resolver (#638), so from
 #      its reboot until it is back the fleet runs on a primary with no
@@ -63,23 +68,21 @@
 #      before forge-ops goes down. It also runs host-watch, the only thing
 #      that reports forge-ops being down.
 #
-#   3. the VMs (forge-ai) — freshly booted after step 1. forge-erp came
-#      here until ERPNext moved to forge-ops (#1965); it is out of the
-#      inventory, stopped, until it is decommissioned.
-#      (forge-files, CT 104, the File Browser container, came here until
-#      File Browser moved to forge-ops, #1968.)
-#      (forge-agents, bare metal, came here until it was retired on
-#      2026-10-21.)
-#
-#   4. forge-ops LAST — it runs AdGuard, which is DNS for EVERY VLAN. While
+#   3. forge-ops LAST — it runs AdGuard, which is DNS for EVERY VLAN. While
 #      forge-ops is down the fleet resolves through forge-edge alone, so no
-#      other host should be mid-apt. It also carries Traefik and every
-#      service. File Browser there reads its sources over NFS from the
-#      hypervisor, so while the hypervisor reboots in step 1 File Browser is
-#      down; nfs-remount brings it back (roles/common).
+#      other host should be mid-upgrade. It also carries Traefik, ERPNext and
+#      every service. File Browser there reads its sources over NFS from
+#      forge-station, so while forge-station reboots in step 1 File Browser
+#      is down; nfs-remount brings it back (roles/common).
 #
-# site.yml then runs in its own order, with forge-ops after the hypervisor
-# and forge-edge. That is safe where a reboot is not: a redeployed AdGuard
+#   Gone with Proxmox at the tower's cut-over (#1969, 2026-12-05):
+#   forge-hypervisor, which went first because its reboot bounced every VM,
+#   and the VMs after it, forge-ai last. forge-erp (ERPNext, now on forge-ops,
+#   #1965), forge-files (File Browser, now on forge-ops, #1968) and
+#   forge-agents (retired 2026-10-21) had left the pass before that.
+#
+# site.yml then runs in its own order: forge-edge, forge-ops, then
+# forge-station's storage play. That is safe where a reboot is not: a redeployed AdGuard
 # container is back in seconds, and the hosts after it resolve through the
 # secondary meanwhile.
 #
@@ -88,11 +91,12 @@
 # systemd-resolved does NOT fail back (#638). Since #663 each host's
 # primary-DNS check moves it back within two minutes; step 3 runs that same
 # check now and fails the pass if a host is still off the primary, so the
-# pass does not end on an assumption. The workstation carries the same check
-# (ansible-arch roles/networking) and heals itself the same way.
+# pass does not end on an assumption. The workstations carry the same check
+# (roles/networking) and heal themselves the same way, so the step leaves
+# them out.
 #
 # AFTER REBOOTING, RUN THE RESOLVER AND HEALTH STEPS AGAIN (the command
-# above). On 2026-07-25 a hypervisor reboot left the sharepool ZFS pool
+# above). On 2026-07-25 a reboot of the storage host left the sharepool pool
 # unimported and it went unnoticed for ~24 h. Ordering does not catch that;
 # verification does.
 
@@ -163,15 +167,18 @@
       when: not (update_require_main | bool)
   tags: [always]
 
-- name: Update forge-hypervisor (first — its reboot bounces all VMs)
-  hosts: forge-hypervisor
+# forge-station: the pools (see the order above). The storage group, which
+# is forge-station alone; its other groups are workstations, which the pass
+# leaves to `site.yml --limit forge-station`.
+- name: Update forge-station (first — its reboot takes the pools away)
+  hosts: storage
   become: true
   gather_facts: true
   roles:
     - os-update
-  tags: [update, hypervisor]
+  tags: [update, storage]
 
-# forge-edge: the secondary resolver (#1966). After the hypervisor and well
+# forge-edge: the secondary resolver (#1966). After forge-station and well
 # before forge-ops, so the fleet always has one resolver; see the order above.
 - name: Update forge-edge (the secondary resolver — never alongside forge-ops)
   hosts: edge_hosts
@@ -180,15 +187,6 @@
   roles:
     - os-update
   tags: [update, edge]
-
-- name: Update the Proxmox guest VMs
-  hosts: forge-ai
-  become: true
-  gather_facts: true
-  serial: 1
-  roles:
-    - os-update
-  tags: [update, vms]
 
 - name: Update forge-ops (last — it is DNS + Traefik for the whole fleet)
   hosts: forge-ops
@@ -209,11 +207,11 @@
   vars:
     fleet_update: true
 
-# forge-hypervisor is left out: it is root-only Proxmox and runs no
-# dns-client. forge-edge is included: it runs dns-client like every server,
-# with its own dnsmasq as the second entry.
+# Every server. forge-edge is included: it runs dns-client like every
+# server, with its own dnsmasq as the second entry. The workstations,
+# forge-station among them, run NetworkManager and heal themselves (above).
 - name: Put every host back on the primary resolver
-  hosts: all:!hypervisor_hosts:!workstations
+  hosts: all:!workstations
   become: true
   gather_facts: false
   tasks:
@@ -243,7 +241,7 @@
       ansible.builtin.debug:
         msg:
           - "hosts needing reboot : {{ osu_reboot_hosts | join(', ') if osu_reboot_hosts else 'none' }}"
-          - "reboot order         : forge-hypervisor -> forge-edge -> forge-ai -> forge-ops"
+          - "reboot order         : forge-station -> forge-edge -> forge-ops"
           - "why forge-ops last   : it runs AdGuard, DNS for every VLAN"
           - "after rebooting      : ansible-playbook ansible/update.yml --tags resolver,health"
       vars:

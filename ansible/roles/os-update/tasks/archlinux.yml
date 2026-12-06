@@ -1,0 +1,84 @@
+---
+# Arch hosts that are part of the fleet pass: forge-station, for the storage
+# it serves. The laptop is not in update.yml; its packages move when the
+# base role runs on it (`site.yml --limit laptop`).
+#
+# Repository packages only. pacman -Syu leaves AUR packages alone, and
+# those stay with the base and aur roles, which build them as the admin
+# user when site.yml runs on the host.
+#
+# The ZFS module is built for one exact kernel (roles/zfs, defaults), so
+# when Arch ships a kernel before archzfs has rebuilt for it, pacman
+# refuses the whole upgrade: "installing linux-lts (...) breaks dependency
+# 'linux-lts=...' required by zfs-linux-lts". Failing the host there would
+# leave every other package stale for that week, so the upgrade runs again
+# without the kernel and says so. The kernel follows on the next pass once
+# archzfs has caught up. Ignoring the kernel alone is safe: its modules
+# live in their own directory, and nothing else depends on its version.
+
+- name: Refresh the package databases
+  community.general.pacman:
+    update_cache: true
+  changed_when: false
+  retries: 3
+  delay: 10
+  register: osu_arch_cache
+  until: osu_arch_cache is succeeded
+
+# noqa justified: the pacman module has no read-only way to return the
+# pending list. `pacman -Qu` reads it from the databases just refreshed, and
+# exits 1 when nothing is pending.
+- name: List packages that will be upgraded  # noqa: command-instead-of-module
+  ansible.builtin.command: pacman -Qu
+  register: osu_arch_pending
+  changed_when: false
+  failed_when: osu_arch_pending.rc not in [0, 1]
+
+- name: Record how many packages are pending
+  ansible.builtin.set_fact:
+    osu_pending: "{{ osu_arch_pending.stdout_lines | reject('search', '\\[ignored\\]') | list | length }}"
+    osu_kernel_held: false
+
+- name: Upgrade packages
+  when: osu_pending | int > 0
+  block:
+    - name: Upgrade every repository package
+      community.general.pacman:
+        upgrade: true
+  rescue:
+    # pacman prints the "error:" line to stderr and the dependency that
+    # broke, on its "::" line, to stdout, so both are read.
+    - name: Stop unless ZFS holding the kernel back is the reason
+      vars:
+        osu_arch_output: >-
+          {{ ansible_failed_result.stdout | default('') }}
+          {{ ansible_failed_result.stderr | default('') }}
+      ansible.builtin.assert:
+        that:
+          - osu_arch_output is search('breaks dependency .*required by zfs-')
+        fail_msg: >-
+          pacman -Syu failed for a reason other than ZFS holding the kernel
+          back: {{ osu_arch_output | trim | default(ansible_failed_result.msg, true) }}
+        quiet: true
+
+    - name: Upgrade everything but the kernel ZFS is not built for yet
+      community.general.pacman:
+        upgrade: true
+        upgrade_extra_args: "--ignore {{ os_update_arch_zfs_kernels | join(',') }}"
+
+    - name: Record that the kernel was held back
+      ansible.builtin.set_fact:
+        osu_kernel_held: true
+
+# Arch removes a kernel's module directory when the kernel is upgraded, so
+# a running kernel whose directory has gone is one the next boot replaces.
+# Until that reboot, nothing can load a module the running kernel needs.
+- name: Check that the running kernel's modules are still installed
+  ansible.builtin.stat:
+    path: "/usr/lib/modules/{{ ansible_facts['kernel'] }}"
+  register: osu_arch_modules
+
+- name: Decide whether a reboot is required
+  ansible.builtin.set_fact:
+    osu_reboot_required: "{{ not osu_arch_modules.stat.exists }}"
+    osu_reboot_reason: "{{ osu_arch_modules.stat.exists | ternary('', 'the kernel was upgraded') }}"
