@@ -35,6 +35,33 @@
     - nfs_server_manage | bool
     - nfs_server_exports | length > 0
 
+# A bind mount in fstab, so it is back after a reboot before nfs-server
+# starts: systemd orders the mount after the filesystem its source is on.
+- name: Create the bind mounts' mount points
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ nfs_server_bind_mounts }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: nfs_server_manage | bool
+
+- name: Bind-mount the directories exported from a second path
+  ansible.posix.mount:
+    src: "{{ item.src }}"
+    path: "{{ item.path }}"
+    fstype: none
+    opts: bind
+    state: mounted
+  loop: "{{ nfs_server_bind_mounts }}"
+  loop_control:
+    label: "{{ item.src }} -> {{ item.path }}"
+  notify: re-export nfs
+  when: nfs_server_manage | bool
+
 - name: Deploy the managed exports
   ansible.builtin.template:
     src: exports.j2

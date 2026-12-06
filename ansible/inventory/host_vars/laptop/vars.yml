@@ -81,28 +81,29 @@ dotfiles_packages:
   - kitty
   - zellij
   - nvim
-  - claude
   - systemd
   - bin
   - writing-check
 # Stowed with --no-folding: only the files in the package are linked, never a
 # directory. Antigravity writes runtime state beside config/mcp_config.json,
 # and a folded ~/.gemini/config link would put that state in the repo.
+# Claude Code's the same: on a fresh machine with no ~/.claude yet, stow
+# linked the whole directory into the repo (forge-station, 2026-12-05), so
+# its sessions and credentials would have been written there.
 dotfiles_packages_no_folding:
   - gemini
+  - claude
 
-# Syncthing (roles/syncthing, ADR 0017). The vault and the one-way Projects
-# copy (ADR 0014), the laptop's ends of the folders forge-hypervisor carries.
-# It runs as the user's own service in the desktop session. Until 2026-11-29
-# this was configured by hand.
+# Syncthing (roles/syncthing). The vault and the shared home folders, both
+# ways with forge-station (ADR 0015, #1974; group_vars/all). It runs as the
+# user's own service in the desktop session. Until the cut-over it sent the
+# vault to bezapool and ~/Projects one way (ADR 0012, ADR 0014).
 syncthing_service_scope: user
 syncthing_user: "{{ workstation_user }}"
 syncthing_folder_path: "{{ workstation_home }}/Vaults/{{ knowledge_vault_name }}"
 syncthing_device_id: QMHDJY4-EMFDOSG-3ILTR3D-LRT6252-3NS4QZ6-A2WMOR7-UROF2ZQ-LHNKKQP
-syncthing_extra_folders:
-  - id: "{{ syncthing_projects_folder_id }}"
-    label: Projects
-    path: "{{ workstation_home }}/Projects"
-    type: sendonly
-    ignore_patterns: "{{ syncthing_projects_ignore_patterns }}"
-    devices: [forge-hypervisor]
+syncthing_extra_folders: "{{ syncthing_home_folders }}"
+
+# forge-station commits the vault, not this machine (ADR 0015, point 3):
+# roles/dotfiles keeps never4ga-vault-commit.timer stopped and disabled here.
+vault_committer: false

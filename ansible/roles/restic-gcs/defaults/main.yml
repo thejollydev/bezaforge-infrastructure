@@ -68,6 +68,19 @@ restic_backup_excludes:
   - /home/vaultsync/.local/state/syncthing/index-v2
   - /home/vaultsync/.local/state/syncthing/syncthing.lock
 
+# Folders read from a read-only btrfs snapshot instead of the live tree
+# (ADR 0016), so files that change during the run are backed up as they
+# were at one moment. Off unless restic_snapshot_subvolume is set: the
+# script snapshots that subvolume to restic_snapshot_path, backs up each of
+# restic_snapshot_sources inside it, and deletes the snapshot afterwards,
+# whatever happened. Sources and excludes are relative to the snapshot's
+# root; excludes may use restic's * and **. The path stays the same every
+# night, so each run finds the last one as its parent.
+restic_snapshot_subvolume: ""
+restic_snapshot_path: "{{ restic_snapshot_subvolume | regex_replace('/$', '') }}/.restic-snapshot"
+restic_snapshot_sources: []
+restic_snapshot_excludes: []
+
 # Daily fire at 04:00 — sanoid's 03:00 daily snapshot will already
 # include the latest rsync/dumps from 02:30+02:45, so restic backs
 # up a consistent steady-state.

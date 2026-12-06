@@ -4,10 +4,11 @@
 # (#1216), the workstations (ADR 0017), and any other folder a host
 # carries (syncthing_extra_folders)
 #
-# BezaForge ADR 0012 / Brizza ADR 0019: vault FILES sync two-way between
-# the laptop and bezapool (on forge-hypervisor), with `.git`,
-# `.obsidian` and `.trash` excluded. The laptop stays the only git actor;
-# its 15-minute commit picks up whatever the other copies wrote.
+# ADR 0015: the laptop and forge-station share the vault and their home
+# folders (syncthing_home_folders, group_vars/all) both ways. The vault's
+# `.git`, `.obsidian` and `.trash` stay out; Projects carries `.git` and
+# leaves build output behind. forge-station is the vault's only git actor
+# (vault_committer); its 15-minute commit picks up what the laptop wrote.
 #
 # The device list and folder are defined once in group_vars/all; per-host
 # user, path and device ID are in host_vars. Debian hosts install from
@@ -37,16 +38,6 @@
     syncthing_self: "{{ syncthing_devices | selectattr('name', 'equalto', inventory_hostname) | list }}"
     syncthing_peers: "{{ syncthing_devices | rejectattr('name', 'equalto', inventory_hostname) | selectattr('id') | list }}"
     syncthing_api: "http://{{ syncthing_gui_address }}"
-    # The vault first, as it always was, then anything else this host
-    # carries (syncthing_extra_folders in its host_vars).
-    syncthing_folders_all: >-
-      {{ [{'id': syncthing_folder_id,
-           'label': syncthing_folder_label,
-           'path': syncthing_folder_path,
-           'type': 'sendreceive',
-           'require_mount': syncthing_folder_require_mount,
-           'ignore_patterns': syncthing_ignore_patterns}]
-         + syncthing_extra_folders }}
 
 - name: Check the role's inputs
   ansible.builtin.assert:
@@ -54,13 +45,17 @@
       - syncthing_user | length > 0
       - syncthing_folder_path | length > 0
       - syncthing_self | length == 1
-      - syncthing_extra_folders | rejectattr('path', 'defined') | list | length == 0
-      - syncthing_folders_all | map(attribute='id') | unique | list | length == syncthing_folders_all | length
+      - >-
+        syncthing_extra_folders | rejectattr('path', 'defined')
+        | rejectattr('home_path', 'defined') | list | length == 0
+      - >-
+        ([syncthing_folder_id] + syncthing_extra_folders | map(attribute='id') | list)
+        | unique | list | length == syncthing_extra_folders | length + 1
     fail_msg: >-
       roles/syncthing needs syncthing_user and syncthing_folder_path in
       host_vars, exactly one entry named {{ inventory_hostname }} in
-      syncthing_devices (group_vars/all), a path on every entry in
-      syncthing_extra_folders, and no folder id used twice.
+      syncthing_devices (group_vars/all), a path or home_path on every entry
+      in syncthing_extra_folders, and no folder id used twice.
     quiet: true
 
 # ------------------------------------------------------------
@@ -133,19 +128,48 @@
 
 - name: Record the Syncthing user's state directory, ids and service
   ansible.builtin.set_fact:
+    syncthing_user_home: "{{ ansible_facts['getent_passwd'][syncthing_user][4] }}"
     syncthing_home: "{{ ansible_facts['getent_passwd'][syncthing_user][4] }}/.local/state/syncthing"
     syncthing_uid: "{{ ansible_facts['getent_passwd'][syncthing_user][1] }}"
     syncthing_gid: "{{ ansible_facts['getent_passwd'][syncthing_user][2] }}"
     syncthing_unit: "{{ 'syncthing.service' if syncthing_service_scope == 'user' else 'syncthing@' ~ syncthing_user ~ '.service' }}"
 
+# The vault first, as it always was, then anything else this host carries
+# (syncthing_extra_folders in its host_vars). An entry gives either `path`,
+# or `home_path` relative to the Syncthing user's home, as the shared home
+# folders in group_vars/all do (ADR 0015).
+- name: List every folder this host carries
+  ansible.builtin.set_fact:
+    syncthing_folders_all: >-
+      {{ [{'id': syncthing_folder_id,
+           'label': syncthing_folder_label,
+           'path': syncthing_folder_path,
+           'type': 'sendreceive',
+           'require_mount': syncthing_folder_require_mount,
+           'ignore_patterns': syncthing_ignore_patterns}]
+         + syncthing_extra_folders | selectattr('path', 'defined') | list
+         + syncthing_home_folders_resolved }}
+  vars:
+    syncthing_home_folders_resolved: >-
+      {%- set out = [] -%}
+      {%- for f in syncthing_extra_folders | rejectattr('path', 'defined') -%}
+      {%- set _ = out.append(f | combine({'path': syncthing_user_home ~ '/' ~ f.home_path})) -%}
+      {%- endfor -%}
+      {{ out }}
+
 # ------------------------------------------------------------
 # Identity and service
 # ------------------------------------------------------------
 
-- name: Generate this host's Syncthing identity (first run only)
+# Keyed on config.xml, not cert.pem: a host given an identity restored from
+# backup has the key and certificate but no config yet, and `generate`
+# keeps an existing key ("Key exists; will not overwrite", checked with
+# Syncthing 2.1.7) while writing the config beside it, with no default
+# folder. The check below then confirms the ID is the recorded one.
+- name: Generate this host's Syncthing identity and config (first run only)
   ansible.builtin.command:
     cmd: runuser -u {{ syncthing_user }} -- syncthing generate --home {{ syncthing_home }} --no-port-probing
-    creates: "{{ syncthing_home }}/cert.pem"
+    creates: "{{ syncthing_home }}/config.xml"
 
 - name: Read this host's device ID
   ansible.builtin.command:
@@ -374,7 +398,7 @@
   when: syncthing_ufw_allow_from | length > 0
 
 # ------------------------------------------------------------
-# Sync check (forge-hypervisor)
+# Sync check (forge-station)
 # ------------------------------------------------------------
 
 - name: Deploy the vault sync check

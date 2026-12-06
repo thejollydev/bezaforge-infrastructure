@@ -42,6 +42,16 @@ nfs_server_leases_enable: false
 nfs_server_exports: []
 nfs_server_exports_file: /etc/exports.d/bezaforge.exports
 
+# Directories made visible at a second path by a bind mount, before the
+# exports. A path inside a home directory is exported through one, so the
+# home keeps its 0700 and nothing depends on whether nfsd lets a squashed
+# client through a parent directory closed to others (not tested here).
+# Each entry is the directory and where to mount it:
+#   nfs_server_bind_mounts:
+#     - src: /home/someone/Projects
+#       path: /srv/nfs/projects
+nfs_server_bind_mounts: []
+
 # Arch: the NFS server is nfs-utils' nfs-server.service. On Debian,
 # nfs-kernel-server installs and enables it, and the hypervisor has had it
 # since before this role.

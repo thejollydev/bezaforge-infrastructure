@@ -1,5 +1,11 @@
 # Runbook — The Projects copy on bezapool
 
+> **Retired 2026-12-06 (#1974).** The copy stopped at the cut-over (#1969).
+> `~/Projects` now syncs both ways between the laptop and forge-station, and
+> File Browser reads forge-station's real folder:
+> `docs/runbooks/workstation-sync.md`. What follows is the record of the
+> old copy, not something to run.
+
 The laptop's `~/Projects` goes one way to the hypervisor by Syncthing and
 shows up read-only in File Browser as the `projects` source. It is the
 off-laptop copy of every working tree, including work that is not committed

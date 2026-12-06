@@ -119,13 +119,15 @@ sanoid_datasets:
     template: "forge_erp_backup"
     recursive: "no"
 
+  # bezapool/vault and bezapool/projects held the hypervisor's Syncthing
+  # copies of the vault and the laptop's ~/Projects. Since the workstation
+  # sync (ADR 0015, #1974) both live in forge-station's home, under snapper
+  # and restic, and nothing writes these two datasets. Their snapshots are
+  # kept until the datasets are destroyed.
   - dataset: "bezapool/vault"
     template: "vault"
     recursive: "no"
 
-  # The laptop's ~/Projects, received one way by Syncthing. A deletion on
-  # the laptop deletes here too, so these snapshots are what make the copy
-  # a backup.
   - dataset: "bezapool/projects"
     template: "share"
     recursive: "no"

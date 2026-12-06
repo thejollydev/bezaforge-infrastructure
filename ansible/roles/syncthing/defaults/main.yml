@@ -33,7 +33,9 @@ syncthing_folder_require_mount: false
 syncthing_device_id: ""
 
 # Further folders this host carries, beyond the vault. Each entry:
-#   id, label, path   as Syncthing knows them; id matches the other side
+#   id, label         as Syncthing knows them; id matches the other side
+#   path              the folder's path on this host, or
+#   home_path         the path relative to syncthing_user's home
 #   type              sendreceive (default), receiveonly or sendonly
 #   require_mount     true where path is a ZFS dataset
 #   ignore_patterns   written to the folder's .stignore
@@ -47,7 +49,8 @@ syncthing_extra_folders: []
 syncthing_gui_address: 127.0.0.1:8384
 
 # Hosts allowed to reach Syncthing's port through UFW. Empty on a host
-# without UFW (forge-hypervisor).
+# whose firewall is kept elsewhere (forge-station: roles/workstation-firewall)
+# or that has none.
 syncthing_ufw_allow_from: []
 syncthing_port: 22000
 
@@ -69,7 +72,7 @@ syncthing_options:
   autoUpgradeIntervalH: 0
   startBrowser: false
 
-# --- Sync check (forge-hypervisor) ---
+# --- Sync check (forge-station) ---
 # A timer that pushes two Uptime Kuma monitors: "in sync" and "conflict
 # copies". See templates/bezaforge-syncthing-check.py.j2.
 syncthing_check_enabled: false

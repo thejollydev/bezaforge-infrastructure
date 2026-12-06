@@ -46,3 +46,38 @@
     state: started
     scope: user
     daemon_reload: true
+
+# ------------------------------------------------------------
+# The vault's commit timer (ADR 0015, point 3)
+# ------------------------------------------------------------
+# One machine commits the vault: forge-station, which is always on. Its
+# vault arrives by Syncthing without .git, so the history is cloned in once
+# by hand (docs/runbooks/workstation-sync.md) before the timer can run.
+# never4ga-vault-commit.timer ships in the systemd package above; this only
+# decides where it runs. A host that leaves vault_committer out is not
+# touched.
+- name: Check that the vault has its history before committing it
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/Vaults/{{ knowledge_vault_name }}/.git"
+  register: dotfiles_vault_git
+  when: vault_committer is defined and vault_committer | bool
+
+- name: Refuse to start the commit timer on a vault without history
+  ansible.builtin.assert:
+    that: dotfiles_vault_git.stat.isdir | default(false)
+    fail_msg: >-
+      {{ inventory_hostname }} is the vault's committer (vault_committer),
+      but its vault has no .git. Clone the history in first
+      (docs/runbooks/workstation-sync.md, part 5), then run this again.
+    quiet: true
+  when: vault_committer is defined and vault_committer | bool
+
+- name: Run the vault commit timer on the committing machine only
+  become: false
+  ansible.builtin.systemd:
+    name: never4ga-vault-commit.timer
+    enabled: "{{ vault_committer | bool }}"
+    state: "{{ 'started' if vault_committer | bool else 'stopped' }}"
+    scope: user
+    daemon_reload: true
+  when: vault_committer is defined

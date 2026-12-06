@@ -77,11 +77,7 @@ displaylink: false     # laptop dock
 ios_tools: false       # the laptop's iPhone tooling, in laptop_hardware
 printing: true         # a replica of the laptop's desktop; CUPS finds the printer
 insync: true           # on both machines (plan step 10)
-# ADR 0015 runs Syncthing here, as the desktop user, with the shared home
-# folders. Off until #1974 gives it those folders, its device entry in
-# group_vars and its identity: on, the role stops at its assert, because
-# it has no folder to configure.
-syncthing: false
+syncthing: true         # ADR 0015, #1974: settings under "Workstation sync"
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true
 # Every standard collector plus systemd's, not the laptop's textfile only
@@ -115,14 +111,39 @@ dotfiles_packages:
   - kitty
   - zellij
   - nvim
-  - claude
   - systemd
   - bin
   - writing-check
 # Stowed with --no-folding, as on the laptop: only the files in the package
-# are linked, never a directory.
+# are linked, never a directory. claude moved here on 2026-12-06: the first
+# run found no ~/.claude and linked the whole directory into the repo, where
+# Claude Code would have written its sessions and credentials.
 dotfiles_packages_no_folding:
   - gemini
+  - claude
+
+# ------------------------------------------------------------
+# Workstation sync (roles/syncthing, roles/dotfiles; ADR 0015, #1974)
+# ------------------------------------------------------------
+# The vault and the shared home folders, both ways with the laptop
+# (group_vars/all), as the desktop user's own service.
+syncthing_service_scope: user
+syncthing_user: "{{ workstation_user }}"
+syncthing_folder_path: "{{ workstation_home }}/Vaults/{{ knowledge_vault_name }}"
+syncthing_extra_folders: "{{ syncthing_home_folders }}"
+# forge-hypervisor's identity, which the laptop already trusts. Its
+# cert.pem and key.pem came from the cut-over's archive of the hypervisor
+# (docs/runbooks/workstation-sync.md, part 2), so the laptop needs no new
+# pairing.
+syncthing_device_id: JF36NZO-2UEGQYX-2DGRU5K-W36QFD4-YNJ3XGR-2L63HRD-KCLPVQY-24PHTQO
+# This machine runs the sync check for the vault, as forge-hypervisor did.
+# The push URLs carry Uptime Kuma tokens, so they live in vault.yml; until
+# they are there the check runs and logs to the journal but reports nowhere.
+syncthing_check_enabled: true
+syncthing_check_insync_push_url: "{{ vault_syncthing_insync_push_url | default('') }}"
+syncthing_check_conflicts_push_url: "{{ vault_syncthing_conflicts_push_url | default('') }}"
+# The only machine that commits the vault (ADR 0015, point 3).
+vault_committer: true
 
 # ------------------------------------------------------------
 # Local AI (roles/lemonade, roles/comfyui)
@@ -192,10 +213,20 @@ nfs_server_exports:
     clients:
       - "10.10.20.20(ro,sync,no_subtree_check)"
       - "10.10.10.20(ro,sync,no_subtree_check)"
-  - path: /bezapool/projects
+  # File Browser's projects source: this machine's real ~/Projects,
+  # read-only, through a bind mount outside the 0700 home (below). It
+  # replaced the one-way, secret-free copy on bezapool/projects (ADR 0015
+  # point 5; the owner chose the real folder over a copy on 2026-12-06), so
+  # what the phone's login sees includes the secrets in project trees.
+  # fsid: the folder is on btrfs, where nfs-utils' automatic filesystem ID
+  # is not reliable for a path inside a subvolume; a fixed one is.
+  - path: /srv/nfs/projects
     clients:
-      - "10.10.20.20(ro,sync,no_subtree_check)"
-      - "10.10.10.20(ro,sync,no_subtree_check)"
+      - "10.10.20.20(ro,sync,no_subtree_check,fsid=101)"
+      - "10.10.10.20(ro,sync,no_subtree_check,fsid=101)"
+nfs_server_bind_mounts:
+  - src: "{{ workstation_home }}/Projects"
+    path: /srv/nfs/projects
 
 # The share on bezapool/files, the monthly Drive copy on backuppool/gdrive,
 # their snapshots and restic's sources are the roles' defaults, which
@@ -212,20 +243,34 @@ gcs_bucket: "{{ vault_gcs_bucket }}"
 # The machine's own name. Retention treats the repository as one history
 # (roles/restic-gcs), so forge-hypervisor's snapshots age out with the rest.
 restic_hostname: forge-station
-# restic's sources are the role's defaults without the vault copy's
-# Syncthing identity (/home/vaultsync/.local/state/syncthing), which is
-# forge-hypervisor's (ADR 0012) and does not exist here: restic exits
-# non-zero on a source that does not exist, the job reports that as a failed
-# backup, and the script stops before `forget --prune`, so retention never
-# runs (found on a VM standing in for this machine, 2026-12-04). This
-# machine's Syncthing runs as the desktop user (ADR 0015) and joins with
-# #1974, as does ADR 0016's home-folder list (~/Projects, ~/Vaults, ~/Life
-# and the rest), which creates those folders. ADR 0016 also asks for it to
-# be read from a snapshot, which waits on the home filesystem's choice.
+# restic's pool sources: the backup copies and the share. Not the vault copy
+# on bezapool, which nothing has fed since the cut-over: the vault is a home
+# folder now (ADR 0015) and goes with them below. Not forge-hypervisor's
+# Syncthing identity either: a source that does not exist fails the job
+# before `forget --prune` (found on a VM standing in for this machine,
+# 2026-12-04).
 restic_backup_sources:
   - /backuppool/forge-ops-backup
-  - /bezapool/vault
   - /backuppool/forge-erp-backup
   - /bezapool/files
 restic_backup_excludes:
   - /bezapool/files/GoogleDrive
+# ADR 0016: the shared home folders, the one list Syncthing shares, backed up
+# from a read-only btrfs snapshot of /home so the copy is consistent. The
+# Syncthing identity goes too, so a rebuilt machine keeps the device ID its
+# peer trusts; its index is rebuilt by rescanning.
+restic_snapshot_subvolume: /home
+restic_snapshot_sources: >-
+  {{ [workstation_user ~ '/Vaults']
+     + syncthing_home_folders | map(attribute='home_path')
+       | map('regex_replace', '^', workstation_user ~ '/') | list
+     + [workstation_user ~ '/.local/state/syncthing'] }}
+# Relative to the snapshot's root, as the sources are: what Syncthing leaves
+# out stays out of the backup too. Build output under ~/Projects, Claude's
+# per-project memory, and Syncthing's index and lock.
+restic_snapshot_excludes: >-
+  {{ syncthing_build_ignore_patterns
+       | map('regex_replace', '^[(][?]d[)]', workstation_user ~ '/Projects/**/') | list
+     + [workstation_user ~ '/.claude/projects/*/memory',
+        workstation_user ~ '/.local/state/syncthing/index-v2',
+        workstation_user ~ '/.local/state/syncthing/syncthing.lock'] }}
