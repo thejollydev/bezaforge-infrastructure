@@ -120,3 +120,18 @@
     scope: user
     daemon_reload: true
   when: vault_committer is defined
+
+# ~/dotfiles commits straight to main on a timer too, a standing exception
+# to branch-and-PR (2026-12-06). Syncthing shares it with .git between the
+# workstations, so a second committer would race the first: it commits
+# where the vault does. dotfiles-commit.timer ships in the systemd package
+# and the script in bin.
+- name: Run the dotfiles commit timer on the committing machine only
+  become: false
+  ansible.builtin.systemd:
+    name: dotfiles-commit.timer
+    enabled: "{{ vault_committer | bool }}"
+    state: "{{ 'started' if vault_committer | bool else 'stopped' }}"
+    scope: user
+    daemon_reload: true
+  when: vault_committer is defined
