@@ -160,16 +160,18 @@ bezaforge_dns_rewrites:
 wireguard_endpoint_fqdn: vpn.bezaforge.dev
 
 # ------------------------------------------------------------
-# Vault sync by Syncthing (roles/syncthing, #1216)
+# Workstation sync by Syncthing (roles/syncthing; ADR 0015, ADR 0016, #1974)
 # ------------------------------------------------------------
-# BezaForge ADR 0012: vault FILES sync two-way between the laptop and
-# bezapool (forge-hypervisor). forge-agents was the third peer until it was
-# retired on 2026-10-21. The laptop is the only git actor.
+# The laptop and forge-station share their home folders both ways, each
+# folder at the same path on both machines. Until the cut-over the vault
+# went to bezapool on forge-hypervisor (ADR 0012) and ~/Projects went there
+# one way without .git or secrets (ADR 0014); ADR 0015 replaced both.
+# forge-station commits the vault (roles/dotfiles, vault_committer).
 #
-# This is the one definition of the set. Every host running roles/syncthing
-# reads it, and the laptop is configured by hand to match
-# (docs/runbooks/vault-syncthing.md). ADR 0012 keeps the folder id, device
-# IDs and ignore patterns under version control.
+# This is the one definition of the set. Both hosts read it. ADR 0016 makes
+# the same list what is backed up off-site (restic_snapshot_sources on
+# forge-station), so a folder is added here and there together, or not at
+# all.
 #
 # Device IDs are identifiers, not secrets: a peer is accepted because its
 # ID is listed here, and with discovery and relays off (roles/syncthing
@@ -181,52 +183,86 @@ syncthing_folder_label: "{{ knowledge_vault_name }}"
 
 # Syncthing's syntax: no leading slash matches at any depth, a leading
 # slash only at the folder root. `.git` is excluded everywhere, so a nested
-# repository never syncs either.
+# repository never syncs either: the vault's history travels by its remotes,
+# and only forge-station commits it (ADR 0015, point 3).
 syncthing_ignore_patterns:
   - .git
   - /.obsidian
   - /.trash
 
-# A second, one-way folder: the laptop's ~/Projects, sent to bezapool so
-# every working tree, committed or not, has a copy off the laptop and can be
-# browsed in File Browser. The laptop is send-only and the hypervisor
-# receive-only, so nothing on the server side can change a working tree.
+# Build output and caches, rebuilt on each machine (ADR 0015, point 1).
+# `.git` is NOT here: in ~/Projects it syncs, so a branch and its
+# uncommitted work follow from one machine to the other. Secrets sync too,
+# between Joseph's own two machines.
 #
-# The laptop's .stignore must carry the same patterns: ignores are local,
-# and the sender's are what keep a file from ever leaving. The server's
-# copy is the second guard. `!` exceptions come first because Syncthing
-# takes the first pattern that matches.
-syncthing_projects_folder_id: projects
-syncthing_projects_ignore_patterns:
-  # Secrets stay on the laptop. The copy is readable on the hypervisor and
-  # in File Browser, the phone's login included.
-  - "!.env.example"
-  - .env
-  - .env.*
-  - "*.tfstate"
-  - "*.tfstate.*"
-  - "*.tfvars"
-  - .terraform
-  - "*.pem"
-  - "*.key"
-  - id_rsa*
-  - id_ed25519*
-  - settings.local.json
-  # Rebuildable output, caches and git internals. Each repository is on
-  # three forges already; what this copy adds is the working tree.
-  - .git
-  - node_modules
-  - .venv
-  - venv
-  - __pycache__
-  - .pytest_cache
-  - .mypy_cache
-  - .ruff_cache
-  - .cache
-  - .next
-  - target
-  - dist
-  - build
+# (?d) lets Syncthing delete an ignored file when it is all that stops a
+# directory being removed, so a project deleted on one machine does not
+# survive on the other as a tree of node_modules.
+syncthing_build_ignore_patterns:
+  - (?d)node_modules
+  - (?d).venv
+  - (?d)venv
+  - (?d)__pycache__
+  - (?d).pytest_cache
+  - (?d).mypy_cache
+  - (?d).ruff_cache
+  - (?d).cache
+  - (?d).next
+  - (?d)target
+  - (?d)dist
+  - (?d)build
+  - (?d).terraform
+
+# The shared folders besides the vault (ADR 0015 point 1, ADR 0016 point 1).
+# ~/Archives left the list on 2026-11-30, when Joseph moved every archive to
+# ~/GoogleDrive/Backups/. Each `home_path` is relative to the Syncthing
+# user's home (roles/syncthing resolves it).
+syncthing_home_folders:
+  - id: projects
+    label: Projects
+    home_path: Projects
+    ignore_patterns: "{{ syncthing_build_ignore_patterns }}"
+  - id: life
+    label: Life
+    home_path: Life
+  - id: documents
+    label: Documents
+    home_path: Documents
+  - id: pictures
+    label: Pictures
+    home_path: Pictures
+  - id: videos
+    label: Videos
+    home_path: Videos
+  - id: music
+    label: Music
+    home_path: Music
+  - id: desktop
+    label: Desktop
+    home_path: Desktop
+  - id: downloads
+    label: Downloads
+    home_path: Downloads
+  - id: calibre-library
+    label: Calibre Library
+    home_path: Calibre Library
+  # Claude Code's session transcripts, so `claude --resume` works on either
+  # machine (ADR 0015, point 2). Each project directory's memory/ stays
+  # machine-local, as Claude Code documents auto memory.
+  - id: claude-projects
+    label: Claude sessions
+    home_path: .claude/projects
+    ignore_patterns:
+      - /*/memory
+  # Codex's session files (ADR 0016), for `codex resume`. Its databases in
+  # ~/.codex are rewritten while Codex runs and stay machine-local.
+  - id: codex-sessions
+    label: Codex sessions
+    home_path: .codex/sessions
+  # The Antigravity CLI's conversations (ADR 0016).
+  - id: antigravity-conversations
+    label: Antigravity conversations
+    home_path: .gemini/antigravity-cli/conversations
 
 # `addresses` are where the others dial a device, and for a managed host
 # also what it listens on. `required: false` for the laptop, which is off or
@@ -238,7 +274,7 @@ syncthing_devices:
     id: "{{ hostvars['laptop']['syncthing_device_id'] | default('') }}"
     addresses: [dynamic]
     required: false
-  - name: forge-hypervisor
-    id: "{{ hostvars['forge-hypervisor']['syncthing_device_id'] | default('') }}"
+  - name: forge-station
+    id: "{{ hostvars['forge-station']['syncthing_device_id'] | default('') }}"
     addresses: ["tcp://10.10.10.10:22000", "quic://10.10.10.10:22000"]
     required: true

@@ -31,30 +31,70 @@
     quiet: true
   when: stf.require_mount | default(false) | bool
 
-# Only where the folder is a plain directory (on a host whose copy lives
-# under ~/Vaults); on the hypervisor it would be /bezapool, which is not ours.
-- name: "Create the folder's parent directory ({{ stf.id }})"
+# A folder reached through a symlink lands wherever the link points. On
+# forge-station ~/.claude was a link into the dotfiles repository, folded
+# by stow before claude was stowed --no-folding, so ~/.claude/projects
+# would have put the session history in the repository. Run the dotfiles
+# role first, or remove the link, and this passes.
+- name: "Resolve the folder's path ({{ stf.id }})"
+  ansible.builtin.command:
+    cmd: realpath --canonicalize-missing -- {{ stf.path | quote }}
+  register: syncthing_folder_realpath
+  changed_when: false
+  check_mode: false
+
+- name: "Refuse a folder whose path runs through a symlink ({{ stf.id }})"
+  ansible.builtin.assert:
+    that: syncthing_folder_realpath.stdout == stf.path
+    fail_msg: >-
+      {{ stf.path }} resolves to {{ syncthing_folder_realpath.stdout }}:
+      some part of the path is a symlink, and Syncthing would sync into
+      wherever it points. Replace the link with a directory first.
+    quiet: true
+
+# The folder and its parent are created where they are missing, and an
+# existing one keeps its mode: the parent of ~/Projects is the home
+# directory, 0700 on forge-station, and ~/.claude/projects is 0700 as
+# Claude Code makes it. A new one takes the user's umask. Only where the
+# folder is a plain directory; on a ZFS dataset the parent is the pool's.
+- name: "Check whether the folder and its parent exist ({{ stf.id }})"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ stf.path | dirname }}"
+    - "{{ stf.path }}"
+  register: syncthing_folder_dirs
+
+- name: "Create the folder's parent directory where it is missing ({{ stf.id }})"
   ansible.builtin.file:
     path: "{{ stf.path | dirname }}"
     state: directory
     owner: "{{ syncthing_user }}"
     group: "{{ syncthing_gid }}"
     mode: '0755'
-  when: not stf.require_mount | default(false) | bool
+  when:
+    - not stf.require_mount | default(false) | bool
+    - not syncthing_folder_dirs.results[0].stat.exists
 
-# .stfolder is Syncthing's marker. It will not sync a folder whose marker
-# is missing, which is what stops it treating an unmounted dataset as a
-# folder whose files were all deleted.
-- name: "Create the folder and its marker ({{ stf.id }})"
+- name: "Create the folder where it is missing ({{ stf.id }})"
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ stf.path }}"
     state: directory
     owner: "{{ syncthing_user }}"
     group: "{{ syncthing_gid }}"
     mode: '0755'
-  loop:
-    - "{{ stf.path }}"
-    - "{{ stf.path }}/.stfolder"
+  when: not syncthing_folder_dirs.results[1].stat.exists
+
+# .stfolder is Syncthing's marker. It will not sync a folder whose marker
+# is missing, which is what stops it treating an unmounted dataset as a
+# folder whose files were all deleted.
+- name: "Create the folder's marker ({{ stf.id }})"
+  ansible.builtin.file:
+    path: "{{ stf.path }}/.stfolder"
+    state: directory
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_gid }}"
+    mode: '0755'
 
 # Written before the folder is added, so the first scan already ignores
 # what it should.
@@ -66,7 +106,7 @@
     group: "{{ syncthing_gid }}"
     mode: '0644'
   vars:
-    syncthing_stignore_patterns: "{{ stf.ignore_patterns }}"
+    syncthing_stignore_patterns: "{{ stf.ignore_patterns | default([]) }}"
 
 - name: "Describe the folder as it should be ({{ stf.id }})"
   ansible.builtin.set_fact:

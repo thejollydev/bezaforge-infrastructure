@@ -148,11 +148,14 @@ filebrowser_manage: true
 # does, at the same address (10.10.10.10) and paths, so nothing here changes.
 # Each server lists the same paths in its nfs_server_exports, for this host's
 # two addresses only, with the share squashed to its owner (1500).
+# Projects is forge-station's real ~/Projects since 2026-12-06 (ADR 0015
+# point 5, #1974), exported through a bind mount at /srv/nfs/projects, not
+# the one-way copy on bezapool/projects that the cut-over left frozen.
 filebrowser_nfs_server: 10.10.10.10
 filebrowser_nfs_exports:
   files: /bezapool/files
   gdrive: /backuppool/gdrive
-  projects: /bezapool/projects
+  projects: /srv/nfs/projects
 
 # Where the three are mounted here.
 filebrowser_mount_root: /mnt/filebrowser

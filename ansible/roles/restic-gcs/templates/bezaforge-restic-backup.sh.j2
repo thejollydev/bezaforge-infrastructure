@@ -19,6 +19,28 @@ set -uo pipefail
 # shellcheck disable=SC1091
 source /etc/bezaforge/restic.env
 
+{% if restic_snapshot_subvolume | length > 0 %}
+# ------------------------------------------------------------
+# 0. A read-only snapshot of {{ restic_snapshot_subvolume }} (ADR 0016)
+# ------------------------------------------------------------
+# Taken fresh each run and deleted on exit, success or not. A snapshot left
+# by a run that was killed is deleted first.
+SNAP="{{ restic_snapshot_path }}"
+drop_snapshot() {
+    if [ -d "$SNAP" ]; then
+        btrfs subvolume delete --commit-after "$SNAP" >/dev/null \
+            || echo "could not delete the snapshot $SNAP" >&2
+    fi
+}
+drop_snapshot
+trap drop_snapshot EXIT
+echo "==> btrfs snapshot {{ restic_snapshot_subvolume }} -> $SNAP"
+if ! btrfs subvolume snapshot -r "{{ restic_snapshot_subvolume }}" "$SNAP" >/dev/null; then
+    echo "btrfs snapshot FAILED" >&2
+    exit 1
+fi
+
+{% endif %}
 # ------------------------------------------------------------
 # 1. Backup
 # ------------------------------------------------------------
@@ -30,8 +52,14 @@ if ! restic backup \
 {% for excl in restic_backup_excludes | default([]) %}
     --exclude "{{ excl }}" \
 {% endfor %}
+{% for excl in restic_snapshot_excludes %}
+    --exclude "{{ restic_snapshot_path }}/{{ excl }}" \
+{% endfor %}
 {% for src in restic_backup_sources %}
     "{{ src }}" \
+{% endfor %}
+{% for src in restic_snapshot_sources %}
+    "{{ restic_snapshot_path }}/{{ src }}" \
 {% endfor %}
     ; then
     echo "restic backup FAILED" >&2

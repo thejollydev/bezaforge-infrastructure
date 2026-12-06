@@ -66,7 +66,8 @@ filebrowser_sources:
     host_path: "{{ filebrowser_mount_root }}/gdrive"
     path: /srv/gdrive-replica
     writable: false
-  # The laptop's ~/Projects as Syncthing last delivered it, read-only.
+  # forge-station's ~/Projects, the working copy both workstations share
+  # (ADR 0015), read-only.
   - name: projects
     host_path: "{{ filebrowser_mount_root }}/projects"
     path: /srv/projects

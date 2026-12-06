@@ -1,5 +1,10 @@
 # Runbook — The vault on Syncthing
 
+> **Since #1974 the second copy is forge-station's home**, not
+> `bezapool/vault`, and forge-station is the vault's only git actor:
+> `docs/runbooks/workstation-sync.md`. The troubleshooting below still
+> applies; the paths and the hypervisor's `vaultsync` user do not.
+
 > **Placeholders:** `<admin>` is the admin account (`bezaforge_admin_user`), and `<vault>` is the knowledge vault's folder name (`knowledge_vault_name`). Both values are in the encrypted group vars.
 
 The knowledge vault's files sync two-way between two copies, the laptop and
