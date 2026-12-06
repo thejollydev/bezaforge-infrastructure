@@ -2,7 +2,8 @@
 
 > **Placeholders:** `<user>` is the workstation user (`workstation_user`),
 > and `<vault>` is the knowledge vault's folder name (`knowledge_vault_name`).
-> Both values are in the encrypted vars.
+> Both values are in the encrypted vars. `<gitea-user>` is your account on
+> the self-hosted Gitea.
 
 The laptop and forge-station keep the same home folders, both ways, by
 Syncthing (ADR 0015, ADR 0016, #1974). This replaces what the hypervisor did
@@ -168,7 +169,7 @@ git -C ~/Vaults/<vault> remote set-url --add --push origin git@gitlab.com:thejol
 ```
 
 ```bash
-git -C ~/Vaults/<vault> remote set-url --add --push origin ssh://git@git.bezaforge.dev:2222/joseph/<vault>.git
+git -C ~/Vaults/<vault> remote set-url --add --push origin ssh://git@git.bezaforge.dev:2222/<gitea-user>/<vault>.git
 ```
 
 forge-station's SSH key must be able to push to all three. Check with

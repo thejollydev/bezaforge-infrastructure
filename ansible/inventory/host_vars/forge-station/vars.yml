@@ -216,7 +216,7 @@ nfs_server_exports:
   # File Browser's projects source: this machine's real ~/Projects,
   # read-only, through a bind mount outside the 0700 home (below). It
   # replaced the one-way, secret-free copy on bezapool/projects (ADR 0015
-  # point 5; Joseph chose the real folder over a copy on 2026-12-06), so
+  # point 5; the owner chose the real folder over a copy on 2026-12-06), so
   # what the phone's login sees includes the secrets in project trees.
   # fsid: the folder is on btrfs, where nfs-utils' automatic filesystem ID
   # is not reliable for a path inside a subvolume; a fixed one is.

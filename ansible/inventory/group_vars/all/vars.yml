@@ -193,7 +193,7 @@ syncthing_ignore_patterns:
 # Build output and caches, rebuilt on each machine (ADR 0015, point 1).
 # `.git` is NOT here: in ~/Projects it syncs, so a branch and its
 # uncommitted work follow from one machine to the other. Secrets sync too,
-# between Joseph's own two machines.
+# between the owner's own two machines.
 #
 # (?d) lets Syncthing delete an ignored file when it is all that stops a
 # directory being removed, so a project deleted on one machine does not
@@ -214,7 +214,7 @@ syncthing_build_ignore_patterns:
   - (?d).terraform
 
 # The shared folders besides the vault (ADR 0015 point 1, ADR 0016 point 1).
-# ~/Archives left the list on 2026-11-30, when Joseph moved every archive to
+# ~/Archives left the list on 2026-11-30, when every archive moved to
 # ~/GoogleDrive/Backups/. Each `home_path` is relative to the Syncthing
 # user's home (roles/syncthing resolves it).
 syncthing_home_folders:
