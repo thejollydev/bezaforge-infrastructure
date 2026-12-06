@@ -19,6 +19,14 @@
 ansible_host: 10.10.10.10
 ansible_user: "{{ workstation_user }}"
 
+# No pseudo-terminal for module runs. Arch's /etc/pam.d/sudo starts a
+# pam_systemd session (class=none, systemd 262), which writes an OSC 3008
+# escape to the terminal when sudo exits. Over Ansible's default `ssh -tt`
+# that escape lands after the module's JSON, and every become task warned
+# "Module invocation had junk after the JSON data" (found 2026-12-05). The
+# become password still reaches sudo on stdin without a pty.
+ansible_ssh_use_tty: false
+
 # Machine identity. The name is the infrastructure's own, like forge-ops, so
 # it is not private and needs no vault entry.
 hostname: forge-station
@@ -28,9 +36,9 @@ console_font: ter-v24n               # as on the laptop; the screen is a large o
 console_font_package: terminus-font  # the package that ships it
 
 # Private values come from vault.yml beside this file, which is encrypted
-# with ansible-vault and is not in the tree yet. The names it must define
-# are listed in the report of #1975; the laptop's vault.yml.example shows
-# the shape. --syntax-check and --list-tasks do not need the vault.
+# with ansible-vault. The names it must define are listed in the report of
+# #1975; the laptop's vault.yml.example shows the shape. --syntax-check and
+# --list-tasks do not need the vault.
 workstation_user: "{{ vault_workstation_user }}"
 workstation_home: "/home/{{ workstation_user }}"
 
