@@ -9,6 +9,8 @@
 #   require_mount           true where path is a ZFS dataset
 #   ignore_patterns         written to the folder's .stignore
 #   devices                 peer names to share with; omitted means all
+#   marker_name             the marker Syncthing looks for; .stfolder
+#                           unless set
 # ============================================================
 
 - name: "Check whether the folder's dataset is mounted ({{ stf.id }})"
@@ -87,7 +89,9 @@
 
 # .stfolder is Syncthing's marker. It will not sync a folder whose marker
 # is missing, which is what stops it treating an unmounted dataset as a
-# folder whose files were all deleted.
+# folder whose files were all deleted. A folder whose application deletes
+# empty directories names another marker (marker_name), and the role
+# leaves .stfolder alone there.
 - name: "Create the folder's marker ({{ stf.id }})"
   ansible.builtin.file:
     path: "{{ stf.path }}/.stfolder"
@@ -95,6 +99,7 @@
     owner: "{{ syncthing_user }}"
     group: "{{ syncthing_gid }}"
     mode: '0755'
+  when: stf.marker_name | default('.stfolder') == '.stfolder'
 
 # Written before the folder is added, so the first scan already ignores
 # what it should.
@@ -117,6 +122,7 @@
       type: "{{ stf.type | default('sendreceive') }}"
       fsWatcherEnabled: true
       rescanIntervalS: 3600
+      markerName: "{{ stf.marker_name | default('.stfolder') }}"
       devices: >-
         {{ ([syncthing_device_id_live.stdout | trim] + (syncthing_folder_peers | map(attribute='id') | list))
            | map('community.general.dict_kv', 'deviceID') | list }}
@@ -161,6 +167,7 @@
       or syncthing_folder_live.json.type != syncthing_folder_wanted.type
       or syncthing_folder_live.json.fsWatcherEnabled != syncthing_folder_wanted.fsWatcherEnabled
       or syncthing_folder_live.json.rescanIntervalS != syncthing_folder_wanted.rescanIntervalS
+      or syncthing_folder_live.json.markerName != syncthing_folder_wanted.markerName
       or (syncthing_folder_live.json.devices | map(attribute='deviceID') | sort)
       != (syncthing_folder_wanted.devices | map(attribute='deviceID') | sort)
   changed_when: true
