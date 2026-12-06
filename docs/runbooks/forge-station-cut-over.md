@@ -466,10 +466,14 @@ fix things. Two are known:
 The storage play comes after the Arch base play (base, networking, the
 firewall) and runs its roles in this order:
 
-1. **`sata-lpm`:** pins the SATA link power policy at `max_performance`, a
+1. **`no-sleep`:** masks the sleep, suspend and hibernate targets. Plasma
+   suspends an idle session after 15 minutes, and forge-station's autologin
+   session put it to sleep 15 minutes after part 6 enabled the login manager
+   (2026-12-05).
+2. **`sata-lpm`:** pins the SATA link power policy at `max_performance`, a
    udev rule plus the hosts present now (#1101). It comes before anything that
    reads the disks.
-2. **`zfs`:**
+3. **`zfs`:**
    - Trusts the archzfs key (received from keyserver.ubuntu.com, fingerprint
      `3A9917BF…7BE9`) and adds the repository.
    - Installs `zfs-linux-lts` and `zfs-utils` (OpenZFS 2.4.5 on 2026-12-04,
@@ -479,31 +483,31 @@ firewall) and runs its roles in this order:
      stock scan and cache imports.
    - Imports both pools by ID, never forced, with no cachefile.
    - Schedules a monthly scrub of each pool.
-3. **`nfs-server`:** exports `/backuppool/forge-ops-backup`, `/bezapool/files`,
+4. **`nfs-server`:** exports `/backuppool/forge-ops-backup`, `/bezapool/files`,
    `/backuppool/gdrive` and `/bezapool/projects` to forge-ops' two addresses,
    with the same options forge-hypervisor uses.
-4. **`sanoid`:**
+5. **`sanoid`:**
    - Builds `perl-config-inifiles` and `sanoid` from the AUR through paru.
    - Writes the snapshot policy, the syncoid job (no replications) and the
      scrub metric.
-5. **`restic-gcs`:**
+6. **`restic-gcs`:**
    - The restic password, GCS credentials and scripts.
    - The 04:00 backup and the Sunday check.
    - `restic init` reports the existing repository and moves on.
    - Snapshots from here on carry the host name `forge-station`; retention
      treats the repository as one history.
-6. **`gdrive-replica`:**
+7. **`gdrive-replica`:**
    - The `vaultsync` user, at uid 900, which `projects`, `vault` and `gdrive`
      are owned by.
    - rclone's read-only Drive config and the monthly timer.
-7. **`fileshare`:**
+8. **`fileshare`:**
    - The `bezashare` (uid 1500) and `bezashare-ro` logins.
    - The rclone live Drive mount at `/bezapool/files/GoogleDrive`.
    - Samba's `files` share.
 
    The rclone mount stays through the cut-over (decided 2026-12-04). Insync's
    own Drive folder, a dataset on `bezapool`, comes after.
-8. **`deploy-stamp`:** stamps the roles that ran, for the Deploy Drift alert.
+9. **`deploy-stamp`:** stamps the roles that ran, for the Deploy Drift alert.
 
 The rclone configs are seeded from the vault only when none exists
 (`force: false`). If a Drive job fails on the token, copy the saved

@@ -1,0 +1,17 @@
+---
+# ============================================================
+# no-sleep — a storage host never suspends or hibernates
+# ============================================================
+# forge-station is a desktop and the storage server at once. Plasma 6
+# suspends an idle session after 15 minutes on mains power, and part 6 of
+# the cut-over (#1969) gave the machine an autologin session, so on
+# 2026-12-05 it went to sleep 15 minutes after its first login and took
+# NFS, Samba and forge-ops' backups with it. Masking the sleep targets makes
+# every request to sleep fail, whoever makes it (Plasma's idle timer, the
+# power key, `systemctl suspend`); the screen still blanks and locks.
+no_sleep_targets:
+  - sleep.target
+  - suspend.target
+  - hibernate.target
+  - hybrid-sleep.target
+  - suspend-then-hibernate.target
