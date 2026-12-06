@@ -269,9 +269,16 @@ syncthing_home_folders:
   # Claude Code's session transcripts, so `claude --resume` works on either
   # machine (ADR 0015, point 2). Each project directory's memory/ stays
   # machine-local, as Claude Code documents auto memory.
+  #
+  # The marker is .stignore, not .stfolder. Claude Code's periodic cleanup
+  # deletes empty directories under ~/.claude/projects, and .stfolder is
+  # one: on 2026-12-06 it ran at 17:00:49, and Syncthing stopped the folder
+  # three seconds later with "folder marker missing". .stignore is a file
+  # the role writes and Syncthing never syncs.
   - id: claude-projects
     label: Claude sessions
     home_path: .claude/projects
+    marker_name: .stignore
     ignore_patterns:
       - /*/memory
   # Codex's session files (ADR 0016), for `codex resume`. Its databases in

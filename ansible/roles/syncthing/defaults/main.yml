@@ -49,6 +49,8 @@ syncthing_device_id: ""
 #   ignore_patterns   written to the folder's .stignore
 #   devices           peer names (syncthing_devices) to share with;
 #                     omit to share with every peer
+#   marker_name       the folder marker Syncthing requires before it
+#                     syncs; .stfolder unless set
 # The sync check watches the vault only.
 syncthing_extra_folders: []
 
