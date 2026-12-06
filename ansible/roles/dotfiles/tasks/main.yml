@@ -13,7 +13,31 @@
     state: present
 
 # Unpinned and never pulled on purpose: the checkout is worked in daily, so
-# updating it is a git operation, not a convergence step.
+# updating it is a git operation, not a convergence step. Between the
+# workstations Syncthing keeps it the same, .git included
+# (syncthing_home_folders, group_vars/all).
+- name: Check whether the dotfiles repo is there
+  become: false
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/dotfiles/{{ item }}"
+  loop:
+    - .git
+    - .stfolder
+  register: dotfiles_repo_marks
+
+# On a new workstation the syncthing role, which runs first, makes
+# ~/dotfiles a shared folder before the other machine has sent anything,
+# and git will not clone into a directory that is not empty.
+- name: Wait for Syncthing to bring the dotfiles repo
+  ansible.builtin.assert:
+    that: dotfiles_repo_marks.results[0].stat.exists
+    fail_msg: >-
+      {{ workstation_home }}/dotfiles is a Syncthing folder with no .git
+      yet. Let the other workstation send it (Syncthing shows the dotfiles
+      folder Up to Date), then run this again.
+    quiet: true
+  when: dotfiles_repo_marks.results[1].stat.exists
+
 - name: Ensure dotfiles repo is cloned  # noqa: latest[git]
   become: false
   ansible.builtin.git:
@@ -21,6 +45,21 @@
     dest: "{{ workstation_home }}/dotfiles"
     update: false
     accept_newhostkey: true
+  when: not dotfiles_repo_marks.results[0].stat.exists
+
+# Syncthing's marker and ignore file sit at the folder's root, which is the
+# repository's root, and would show as untracked. info/exclude is inside
+# .git, so the other workstation gets it with the repository.
+- name: Keep Syncthing's own files out of git status
+  become: false
+  ansible.builtin.lineinfile:
+    path: "{{ workstation_home }}/dotfiles/.git/info/exclude"
+    line: "{{ item }}"
+    create: true
+    mode: '0644'
+  loop:
+    - /.stfolder
+    - /.stignore
 
 - name: Stow dotfiles packages
   become: false

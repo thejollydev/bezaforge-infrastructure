@@ -18,6 +18,7 @@ Both of those stopped at the cut-over (#1969) and are frozen as they were on
 | `projects` | `Projects` | `.git` included; build output stays out |
 | `life`, `documents`, `pictures`, `videos`, `music`, `desktop`, `downloads` | `Life`, `Documents`, … | |
 | `calibre-library` | `Calibre Library` | |
+| `dotfiles` | `dotfiles` | `.git` included, so both machines run the same checkout |
 | `claude-projects` | `.claude/projects` | each project's `memory/` stays out |
 | `codex-sessions` | `.codex/sessions` | |
 | `antigravity-conversations` | `.gemini/antigravity-cli/conversations` | |
@@ -88,7 +89,9 @@ The role keeps these files: `syncthing generate` writes `config.xml` next
 to an existing key and leaves the key alone. It then checks the device ID
 against `syncthing_device_id` in host_vars and stops if they differ.
 
-## 3. Replace forge-station's `~/.claude` link with a directory
+## 3. Clear the way on forge-station
+
+### The `~/.claude` link
 
 stow folded `~/.claude` into one link to the dotfiles repository on
 2026-12-05, before `claude` was stowed with `--no-folding`. Syncthing would
@@ -109,6 +112,31 @@ rm ~/.claude
 ```
 
 Part 6 stows the files back into a real directory.
+
+### The old dotfiles checkout
+
+forge-station's `~/dotfiles` is the clone the dotfiles role made on
+2026-12-05, still at #70, while the laptop's has moved on. If both trees
+met in Syncthing, every file that differs, `.git`'s own included, would
+end as a conflict. Move forge-station's aside **right before part 4**, so
+Syncthing fills an empty folder from the laptop. Until it does, the links
+stow made into `~/dotfiles` (`.zshrc` among them) point at nothing, so do
+it from a shell that is already open, and keep that shell until part 4 is
+done. On forge-station:
+
+```bash
+git -C ~/dotfiles status --short
+```
+
+It should print nothing; commit and push anything it lists first. Then:
+
+```bash
+mv ~/dotfiles ~/dotfiles.pre-sync
+```
+
+The links come back by themselves once Syncthing has sent the folder,
+because they are relative (`dotfiles/zsh/.zshrc`). Delete
+`~/dotfiles.pre-sync` once part 9 has passed.
 
 ## 4. Apply forge-station, then the laptop
 
@@ -181,7 +209,8 @@ forge-station's SSH key must be able to push to all three. Check with
 ansible-playbook ansible/site.yml --limit forge-station --tags dotfiles --ask-become-pass --ask-vault-pass
 ```
 
-This stows `claude` file by file into the new `~/.claude`, checks the vault
+This stows `claude` file by file into the new `~/.claude`, and every package
+again from the synced `~/dotfiles`, checks the vault
 has its `.git`, and enables `never4ga-vault-commit.timer`.
 
 ## 7. Point File Browser at the real Projects
