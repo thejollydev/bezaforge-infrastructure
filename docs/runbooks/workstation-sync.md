@@ -14,7 +14,7 @@ Both of those stopped at the cut-over (#1969) and are frozen as they were on
 
 | Folder | Path in each home | Notes |
 |---|---|---|
-| the vault | `Vaults/<vault>` | `.git`, `/.obsidian` and `/.trash` stay out |
+| the vault | `Vaults/<vault>` | `.git`, `/.trash` and Obsidian's window layout and cache stay out |
 | `projects` | `Projects` | `.git` included; build output stays out |
 | `life`, `documents`, `pictures`, `videos`, `music`, `desktop`, `downloads` | `Life`, `Documents`, … | |
 | `calibre-library` | `Calibre Library` | |
@@ -205,6 +205,20 @@ forge-station's SSH key must be able to push to all three. Check with
 
 ## 6. Turn on forge-station's vault commit
 
+First make sure forge-station's vault holds everything its history does.
+The vault's git tracks Obsidian's settings and plugins, and until
+2026-12-06 Syncthing left `.obsidian` out, so a commit from a copy without
+it would delete them from the history. On forge-station:
+
+```bash
+git -C ~/Vaults/<vault> status --short
+```
+
+Only what the laptop changed since its last commit belongs here. A line
+starting ` D .obsidian/` means `.obsidian` has not arrived yet: apply both
+machines with `--tags syncthing` (the vault's ignore patterns now let it
+through) and look again once the vault is Up to Date. Then:
+
 ```bash
 ansible-playbook ansible/site.yml --limit forge-station --tags dotfiles --ask-become-pass --ask-vault-pass
 ```
@@ -272,6 +286,17 @@ Uptime Kuma's "in sync" and "conflict copies" monitors again, copy
 `vault_syncthing_insync_push_url` and `vault_syncthing_conflicts_push_url`
 from forge-hypervisor's old encrypted vars into forge-station's
 `vault.yml`, then apply forge-station with `--tags syncthing`.
+
+## 11. Turn on Syncthing Tray
+
+The syncthing role installs Syncthing Tray on both workstations. Once on
+each: start **Syncthing Tray** from the application menu, let its setup
+wizard take the settings from the local Syncthing, and turn on its
+autostart. In Plasma, the **Syncthing** applet can stand in for the icon:
+System Tray Settings, Entries. The icon is plain when every folder is up
+to date on this machine; the other machine's progress is under its
+device in the tray's window. Dolphin shows each folder's state as an
+emblem.
 
 ---
 

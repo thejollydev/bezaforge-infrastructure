@@ -18,6 +18,14 @@ syncthing_apt_channel: stable-v2
 # workstation, where it runs in the desktop session.
 syncthing_service_scope: system
 
+# Installed where Syncthing runs as the user's service (a workstation).
+# syncthingtray is the tray icon, -plasma the Plasma 6 applet, -dolphin the
+# file manager's per-folder status.
+syncthing_tray_packages:
+  - syncthingtray
+  - syncthingtray-plasma
+  - syncthingtray-dolphin
+
 # --- Per host (required) ---
 # The user Syncthing runs as (syncthing@<user>.service). The role does not
 # create it.

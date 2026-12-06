@@ -185,9 +185,18 @@ syncthing_folder_label: "{{ knowledge_vault_name }}"
 # slash only at the folder root. `.git` is excluded everywhere, so a nested
 # repository never syncs either: the vault's history travels by its remotes,
 # and only forge-station commits it (ADR 0015, point 3).
+#
+# .obsidian syncs, less what the vault's own .gitignore keeps out: the
+# window layout and the cache are each machine's own. Its settings and
+# plugins are committed, and forge-station does the committing, so they
+# have to reach it; and Obsidian on either workstation then runs the same
+# plugins. Until 2026-12-06 all of .obsidian stayed out, from when the
+# other copies were servers with no Obsidian.
 syncthing_ignore_patterns:
   - .git
-  - /.obsidian
+  - /.obsidian/workspace.json
+  - /.obsidian/workspace-mobile.json
+  - /.obsidian/cache
   - /.trash
 
 # Build output and caches, rebuilt on each machine (ADR 0015, point 1).
