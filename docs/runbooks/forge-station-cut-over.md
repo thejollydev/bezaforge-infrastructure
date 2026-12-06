@@ -267,9 +267,13 @@ command lost an `&&`, and `useradd` never ran.
 - **Host name:** `forge-station`.
 - **The admin user:** the name in forge-station's `vault_workstation_user`,
   in the `wheel` group, with a password, and `%wheel ALL=(ALL:ALL) ALL`
-  enabled with `visudo`. The playbook asks for that password
-  (`--ask-become-pass`). The base role adds pacman's passwordless rule
-  itself.
+  enabled with `visudo` in `/etc/sudoers` itself. The playbook asks for that
+  password (`--ask-become-pass`). The base role adds pacman's passwordless
+  rule itself, as `/etc/sudoers.d/<admin>-pacman`. sudo takes the last rule
+  that matches, so the wheel rule must come before that one: a drop-in named
+  `/etc/sudoers.d/wheel` sorts after it, and then paru's `sudo pacman` asks
+  for a password and part 6 fails at the first AUR package (found
+  2026-12-05). If the rule goes in a drop-in, name it `00-wheel`.
 
 **The address:** 10.10.10.10/24, gateway 10.10.10.1, on the onboard NIC
 (MAC `d8:bb:c1:1b:32:af`), untagged. Proxmox put the same address on `vmbr0`
@@ -532,10 +536,17 @@ systemctl is-enabled zfs-import@bezapool zfs-import@backuppool zfs-import-scan z
 Wanted: `enabled enabled disabled disabled`.
 
 ```bash
-cat /sys/module/zfs/parameters/zfs_arc_max; cat /sys/class/scsi_host/host*/link_power_management_policy | sort | uniq -c
+cat /sys/module/zfs/parameters/zfs_arc_max
 ```
 
-Wanted: `8589934592`, and `max_performance` on every host.
+```bash
+for h in /sys/class/scsi_host/host*; do find $h/device/ -maxdepth 1 -name "target*" | grep -q . && cat $h/link_power_management_policy 2>/dev/null; done | sort | uniq -c
+```
+
+Wanted: `8589934592`, and `max_performance` on every port with a disk
+behind it (four on forge-station). The loop reads only those: an empty port
+reads `keep_firmware_settings` whatever is written to it, as the sata-lpm
+role explains, and a USB disk's host has no policy at all.
 
 ```bash
 sudo exportfs -v; testparm -s 2>/dev/null | grep -A6 '^\[files\]'; findmnt /bezapool/files/GoogleDrive
@@ -595,9 +606,12 @@ a month on the hypervisor.
 sudo systemctl reboot
 ```
 
-Afterwards, run part 7's first three checks and `systemctl --failed` again.
+Afterwards, run part 7's first four checks and `systemctl --failed` again.
 Run `site.yml` limited to forge-station a second time: the storage play
-should report `changed=0`.
+should report `changed=0`, apart from `deploy-stamp`'s "Stamp each role
+applied in this pass", which reports changed whenever the commit differs
+from the one the roles were last stamped at (2026-12-05: `changed=1` for the
+whole run, that task alone).
 
 ## 9. After
 
