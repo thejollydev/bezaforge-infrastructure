@@ -608,7 +608,10 @@ sudo systemctl reboot
 
 Afterwards, run part 7's first four checks and `systemctl --failed` again.
 Run `site.yml` limited to forge-station a second time: the storage play
-should report `changed=0`.
+should report `changed=0`, apart from `deploy-stamp`'s "Stamp each role
+applied in this pass", which reports changed whenever the commit differs
+from the one the roles were last stamped at (2026-12-05: `changed=1` for the
+whole run, that task alone).
 
 ## 9. After
 
