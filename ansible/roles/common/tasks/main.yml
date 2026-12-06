@@ -339,13 +339,20 @@
     state: present
   when: nfs_client | bool
 
+# Only while nothing is mounted there. Once the share is mounted, the
+# path is the export's root on the NFS server, and setting its mode here
+# changes the server's directory: 0755 on /mnt/filebrowser/files undid
+# roles/fileshare's 0775 on forge-station's /bezapool/files, and the two
+# roles changed it back and forth on every fleet update (2026-12-06).
 - name: Create NFS mount points
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: directory
     mode: '0755'
   loop: "{{ nfs_mounts }}"
-  when: nfs_client | bool
+  when:
+    - nfs_client | bool
+    - item.path not in (ansible_facts['mounts'] | map(attribute='mount') | list)
 
 - name: Mount NFS shares and add to fstab
   ansible.posix.mount:
