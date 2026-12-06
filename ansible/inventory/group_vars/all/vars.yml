@@ -246,6 +246,17 @@ syncthing_home_folders:
   - id: calibre-library
     label: Calibre Library
     home_path: Calibre Library
+  # The dotfiles repository, .git and all, as ~/Projects is (chosen
+  # 2026-12-06). roles/dotfiles cloned it once and never pulled, so the two
+  # machines drifted; synced, the files stow links to are the same on both,
+  # whichever branch is checked out. A new file in a --no-folding package
+  # still needs the dotfiles role (or stow --restow) on each machine to get
+  # its link.
+  - id: dotfiles
+    label: dotfiles
+    home_path: dotfiles
+    ignore_patterns:
+      - (?d)__pycache__
   # Claude Code's session transcripts, so `claude --resume` works on either
   # machine (ADR 0015, point 2). Each project directory's memory/ stays
   # machine-local, as Claude Code documents auto memory.
