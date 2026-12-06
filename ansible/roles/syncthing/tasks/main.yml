@@ -101,6 +101,18 @@
     state: present
   when: ansible_facts['os_family'] == 'Archlinux'
 
+# A workstation's status at a glance: Syncthing Tray's icon, its Plasma
+# applet and Dolphin's folder emblems. Each Syncthing knows how far its
+# peers have got with every folder, so one machine's icon also shows
+# whether the other has caught up.
+- name: Install Syncthing Tray (Arch workstation)
+  community.general.pacman:
+    name: "{{ syncthing_tray_packages }}"
+    state: present
+  when:
+    - ansible_facts['os_family'] == 'Archlinux'
+    - syncthing_service_scope == 'user'
+
 - name: Read the installed Syncthing version
   ansible.builtin.command:
     cmd: syncthing --version

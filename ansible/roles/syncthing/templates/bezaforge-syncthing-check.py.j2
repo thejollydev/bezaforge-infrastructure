@@ -42,8 +42,9 @@ STATE_FILE = os.path.join(
     os.environ.get("STATE_DIRECTORY", "/var/lib/bezaforge-syncthing-check"),
     "behind.json",
 )
-# Matches .stignore: `.git` anywhere, `.obsidian` and `.trash` at the root.
-SKIP_AT_ROOT = {".git", ".obsidian", ".trash", ".stfolder"}
+# Matches .stignore: `.git` anywhere, `.trash` at the root. `.obsidian`
+# syncs, so a conflict copy of a plugin's settings is reported like any other.
+SKIP_AT_ROOT = {".git", ".trash", ".stfolder"}
 
 
 def api_key():
