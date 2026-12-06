@@ -104,6 +104,7 @@ syncthing_folder_path: "{{ workstation_home }}/Vaults/{{ knowledge_vault_name }}
 syncthing_device_id: QMHDJY4-EMFDOSG-3ILTR3D-LRT6252-3NS4QZ6-A2WMOR7-UROF2ZQ-LHNKKQP
 syncthing_extra_folders: "{{ syncthing_home_folders }}"
 
-# forge-station commits the vault, not this machine (ADR 0015, point 3):
-# roles/dotfiles keeps never4ga-vault-commit.timer stopped and disabled here.
+# forge-station commits the vault and ~/dotfiles, not this machine (ADR 0015,
+# point 3): roles/dotfiles keeps never4ga-vault-commit.timer and
+# dotfiles-commit.timer stopped and disabled here.
 vault_committer: false

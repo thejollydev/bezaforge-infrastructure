@@ -32,6 +32,9 @@ What else this changes:
 - **forge-station commits the vault** (ADR 0015, point 3). It is the only
   machine with `never4ga-vault-commit.timer` enabled (`vault_committer`,
   `roles/dotfiles`). The laptop's timer is stopped and disabled.
+- **forge-station commits `~/dotfiles` too**, straight to `main` every
+  15 minutes (`dotfiles-commit.timer`), for the same reason: Syncthing
+  carries the repository's `.git`, so only one machine may commit it.
 - **forge-station runs the vault's sync check**, as the hypervisor did.
 - **File Browser's `projects` source is forge-station's real `~/Projects`**,
   read-only, with whatever secrets the project trees hold (chosen
@@ -272,8 +275,8 @@ The first run uploads everything new and takes a while.
   the other machine connected.
 - Change a file in the vault on the laptop. Within 15 minutes it is a commit
   on GitHub, made by forge-station.
-- `systemctl --user is-enabled never4ga-vault-commit.timer` says `disabled`
-  on the laptop and `enabled` on forge-station.
+- `systemctl --user is-enabled never4ga-vault-commit.timer dotfiles-commit.timer`
+  says `disabled` twice on the laptop and `enabled` twice on forge-station.
 - File Browser's `projects` source shows today's files, `.git` folders
   included.
 - `restic snapshots --latest 1` (as root, with `/etc/bezaforge/restic.env`
