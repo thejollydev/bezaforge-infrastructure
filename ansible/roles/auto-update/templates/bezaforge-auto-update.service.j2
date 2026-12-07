@@ -1,0 +1,9 @@
+# Managed by Ansible (roles/auto-update)
+[Unit]
+Description=Package updates ({{ auto_update_mode }}), reported to Discord
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/bezaforge-auto-update

@@ -356,3 +356,15 @@ erpnext_image_store: "{{ docker_containerd_data_root }}"
 # The push to the hypervisor leaves on the management VLAN, which this host
 # is on directly: `ip route get 10.10.10.10` gives src 10.10.10.20.
 forge_erp_backup_source_ip: "{{ management_ip }}"
+
+# Nightly package updates (roles/auto-update), never a reboot. After its own
+# backups, which finish around 03:45; a Docker update restarts every
+# container, so none of them may be mid-run.
+auto_update_mode: apply
+auto_update_schedule: "*-*-* 06:15:00"
+auto_update_wait_units:
+  - bezaforge-db-dumps.service
+  - bezaforge-minio-exports.service
+  - bezaforge-backup-rsync.service
+  - forge-erp-backup.service
+  - bezaforge-docker-prune.service

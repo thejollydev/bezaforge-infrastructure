@@ -68,6 +68,10 @@
     # discord.com while AdGuard is the thing that is down.
     - role: host-watch
       tags: host-watch
+    # Nightly package updates, never a reboot (roles/auto-update): the
+    # host's auto_update_mode says whether it updates or only reports.
+    - role: auto-update
+      tags: auto-update
     # Deploy stamp — must stay LAST, `tags: always` (#671). See the
     # hypervisor play above for why.
     - role: deploy-stamp
@@ -176,6 +180,10 @@
     # its tokens are in host_vars/forge-ops/vault.yml.
     - role: git-mirror-sync
       tags: git-mirror-sync
+    # Nightly package updates, never a reboot (roles/auto-update): the
+    # host's auto_update_mode says whether it updates or only reports.
+    - role: auto-update
+      tags: auto-update
     # Deploy stamp — must stay LAST, `tags: always` (#671). See the
     # hypervisor play above for why.
     - role: deploy-stamp
@@ -422,3 +430,7 @@
     # name: it enables the workstation's system and user units.
     - role: workstation-services
       tags: workstation-services
+    # Nightly package updates, never a reboot (roles/auto-update): the
+    # host's auto_update_mode says whether it updates or only reports.
+    - role: auto-update
+      tags: auto-update

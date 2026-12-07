@@ -4,6 +4,15 @@ One command brings every host up to what `main` says: OS packages, then every
 pinned service. It is run by hand, about once a week. Nothing here runs on a
 timer, and nothing merged is live until this pass has run.
 
+OS packages also move by themselves, every night (`roles/auto-update`, since
+2026-12-06). forge-edge, forge-station and forge-ops update after their own
+backups (forge-station's AUR packages included), and the laptop only says on
+Discord what is waiting. No machine reboots by itself: Discord says which one
+needs a reboot, and when. The log of a night's run is in
+`journalctl -u bezaforge-auto-update.service` on that host. When Arch posts a
+manual-intervention notice, an Arch host stops updating until the notice is
+dealt with and `sudo bezaforge-auto-update --ack-news` has been run.
+
 ```bash
 scripts/fleet-update.sh
 ```

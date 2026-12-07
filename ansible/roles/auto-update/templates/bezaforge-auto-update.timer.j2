@@ -1,0 +1,11 @@
+# Managed by Ansible (roles/auto-update)
+[Unit]
+Description=Package updates ({{ auto_update_mode }}) on a schedule
+
+[Timer]
+OnCalendar={{ auto_update_schedule }}
+# A run missed while the machine was off happens at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

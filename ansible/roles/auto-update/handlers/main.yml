@@ -1,0 +1,4 @@
+---
+- name: Reload systemd for the update timer
+  ansible.builtin.systemd:
+    daemon_reload: true

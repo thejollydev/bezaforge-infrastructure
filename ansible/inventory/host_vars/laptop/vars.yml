@@ -111,3 +111,9 @@ syncthing_extra_folders: "{{ syncthing_home_folders }}"
 # point 3): roles/dotfiles keeps never4ga-vault-commit.timer and
 # dotfiles-commit.timer stopped and disabled here.
 vault_committer: false
+
+# Package updates (roles/auto-update): reported, never applied. The laptop is
+# off as often as on, so once a day, or at the next boot when it was off,
+# Discord says what is waiting and whether it needs a reboot.
+auto_update_mode: notify
+auto_update_schedule: "*-*-* 09:00:00"
