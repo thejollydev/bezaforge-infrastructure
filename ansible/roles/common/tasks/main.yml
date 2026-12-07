@@ -225,7 +225,7 @@
     port: '53'
     proto: udp
 
-- name: Allow NFS from forge-hypervisor
+- name: Allow NFS from forge-station
   community.general.ufw:
     rule: allow
     src: 10.10.10.10

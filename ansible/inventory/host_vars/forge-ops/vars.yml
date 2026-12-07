@@ -353,8 +353,6 @@ erpnext_behind_local_traefik: true
 # Where this host keeps images (docker_containerd_data_root above), for the
 # upgrade's free-space check.
 erpnext_image_store: "{{ docker_containerd_data_root }}"
-# Not a VM, so no vzdump and no guest agent.
-forge_erp_guest_agent: false
 # The push to the hypervisor leaves on the management VLAN, which this host
 # is on directly: `ip route get 10.10.10.10` gives src 10.10.10.20.
 forge_erp_backup_source_ip: "{{ management_ip }}"

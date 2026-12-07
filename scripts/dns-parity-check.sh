@@ -63,7 +63,7 @@ VERBOSE=0
 NAMES=(
   # host records (explicit on both sides)
   forge-station forge-edge forge-ops forge-ops-mgmt omada
-  forge-ai forge-erp forge-dev
+  forge-dev
   # service names (wildcard -> Traefik)
   home traefik grafana git pm docs books erp netbox uptime langfuse
   # controls

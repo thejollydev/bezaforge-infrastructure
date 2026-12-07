@@ -46,11 +46,6 @@ forge_erp_backup_ssh_key: /root/.ssh/id_ed25519_forge_erp_backup
 # which is a new key and a new authorized_keys line.
 forge_erp_backup_source_ip: "{{ ansible_host }}"
 
-# --- qemu-guest-agent ---
-# For the nightly vzdump of the forge-erp VM. Off on forge-ops, which is not
-# a VM.
-forge_erp_guest_agent: true
-
 # --- Host timezone ---
 # forge-erp shipped on Etc/UTC while the rest of the fleet is America/Detroit,
 # which skews ERPNext's scheduler runs + financial report timestamps. Align it.

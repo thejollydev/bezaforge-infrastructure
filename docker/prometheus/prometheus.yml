@@ -23,14 +23,6 @@ scrape_configs:
           host: 'forge-ops'
           vlan: 'production'
 
-  # forge-ai host metrics
-  - job_name: 'node-forge-ai'
-    static_configs:
-      - targets: ['<forge-ai-ip>:9100']
-        labels:
-          host: 'forge-ai'
-          vlan: 'ai'
-
   # Docker container metrics (forge-ops)
   - job_name: 'cadvisor'
     static_configs:

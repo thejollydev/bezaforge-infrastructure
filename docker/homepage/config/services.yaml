@@ -16,11 +16,6 @@
         description: LLM observability + tracing
         icon: langfuse.png
         siteMonitor: https://langfuse.bezaforge.dev
-    - Ollama:
-        href: http://10.10.50.10:11434
-        description: Local LLM runtime · forge-ai
-        icon: ollama.png
-        ping: 10.10.50.10
     - Open WebUI:
         href: https://chat.bezaforge.dev
         description: Unified chat UI · Ollama
@@ -138,10 +133,10 @@
 # ─────────────────────────── Hosts tab ───────────────────────────
 
 - Hosts:
-    - forge-hypervisor:
-        href: https://10.10.10.10:8006
-        description: 10.10.10.10 · Proxmox VE 9.x · bezapool ZFS
-        icon: proxmox.png
+    # No web interface, so no link: the tile is its ping.
+    - forge-station:
+        description: 10.10.10.10 · Arch · RX 7900 XT · bezapool ZFS
+        icon: mdi-arch
         ping: 10.10.10.10
     # No web interface, so no link: the tile is its ping.
     - forge-edge:
@@ -153,11 +148,6 @@
         description: 10.10.20.20 · Debian · Docker services host
         icon: docker.png
         ping: 10.10.20.20
-    - forge-ai:
-        href: http://10.10.50.10:11434
-        description: 10.10.50.10 · VMID 101 · Ubuntu · GPU · Ollama
-        icon: ollama.png
-        ping: 10.10.50.10
 
 - External:
     - GitHub:
