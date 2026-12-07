@@ -41,7 +41,7 @@ ansible/roles/monitoring/files/grafana/dashboards/
 ### Option A — script (all dashboards, preferred)
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure
 
 # Token: Grafana → Administration → Service accounts → New token (Viewer is enough).
 # Store it in Bitwarden. Admin basic auth also works.

@@ -77,7 +77,7 @@ succeeded.
 ### 2. Install and generate identities (after the role's pull request is merged)
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure && git switch main && git pull && cd ansible && ansible-playbook site.yml -l forge-hypervisor,forge-agents --tags syncthing --ask-become-pass --ask-vault-pass
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && git switch main && git pull && cd ansible && ansible-playbook site.yml -l forge-hypervisor,forge-agents --tags syncthing --ask-become-pass --ask-vault-pass
 ```
 
 On each host this installs Syncthing 2.x, generates its identity, writes
@@ -167,7 +167,7 @@ drops it and sends its own `status` and `msg`.
 `vault_sync_webhook_token`, the retired clone's leftover:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-vault edit inventory/host_vars/forge-hypervisor/vault.yml
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && ansible-vault edit inventory/host_vars/forge-hypervisor/vault.yml
 ```
 
 Delete the `vault_sync_webhook_token:` line and add:
@@ -180,7 +180,7 @@ vault_syncthing_conflicts_push_url: "<Push URL of Vault sync — conflicts>"
 ### 5. Pair the servers (after the second pull request is merged)
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure && git switch main && git pull && cd ansible && ansible-playbook site.yml -l forge-hypervisor,forge-agents --tags syncthing --ask-become-pass --ask-vault-pass
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && git switch main && git pull && cd ansible && ansible-playbook site.yml -l forge-hypervisor,forge-agents --tags syncthing --ask-become-pass --ask-vault-pass
 ```
 
 Run it a second time. The recap must show `changed=0` for both hosts.

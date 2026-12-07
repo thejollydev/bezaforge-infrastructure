@@ -63,7 +63,7 @@ If it differs, update `network_mgmt_interface` and `network_prod_interface` (`<n
 ### 2. Apply the network role only
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible
 ansible-playbook site.yml -l forge-ops --tags network \
   --ask-become-pass --ask-vault-pass \
   -e ansible_host=<current-dhcp-address>

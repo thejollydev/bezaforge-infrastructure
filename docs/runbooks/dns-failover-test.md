@@ -315,7 +315,7 @@ forge-hypervisor resolves through `1.1.1.1` and was not part of the test.
 A failback is tried at most once per 30 minutes per host. If a restart does not land the host on the primary, the check leaves it alone and "DNS Not Using Primary" fires after its 30-minute window. That is the case to act on by hand:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible
 ansible forge-ops,forge-ai,forge-edge -i inventory/hosts.yml \
   -m systemd -a "name=systemd-resolved state=restarted" \
   --become --ask-become-pass --ask-vault-pass

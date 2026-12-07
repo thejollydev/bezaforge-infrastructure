@@ -28,7 +28,7 @@ container on forge-ops. Its compose file + env template live in
 From the repo root on your workstation:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible
 ansible-playbook -i inventory/hosts.yml site.yml \
   --limit forge-ops \
   --tags services \
@@ -71,8 +71,8 @@ cd /opt/bezaforge/homepage
 docker compose down
 
 # OR — revert just the YAML to a known-bad-but-working state
-git -C ~/Projects/bezaforge-infrastructure log --oneline docker/homepage/
-git -C ~/Projects/bezaforge-infrastructure checkout <prev-sha> -- docker/homepage/
+git -C ~/Projects/BezaCore-Labs/bezaforge-infrastructure log --oneline docker/homepage/
+git -C ~/Projects/BezaCore-Labs/bezaforge-infrastructure checkout <prev-sha> -- docker/homepage/
 # then re-run the ansible play
 ```
 
@@ -98,17 +98,17 @@ docker restart homepage
 ## Brand assets
 
 The PNGs in `docker/homepage/images/` were copied from
-`~/Projects/bezacore-labs/brand-assets/bezaforge/exports/` (transparent +
+`~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/` (transparent +
 favicon + apple + pwa exports, locked 2026-05-09). To refresh them after a
 brand re-export, re-copy the same five files:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure
-cp ~/Projects/bezacore-labs/brand-assets/bezaforge/exports/transparent/bezaforge-256.png  docker/homepage/images/bezaforge-mark.png
-cp ~/Projects/bezacore-labs/brand-assets/bezaforge/exports/transparent/bezaforge-512.png  docker/homepage/images/bezaforge-mark-512.png
-cp ~/Projects/bezacore-labs/brand-assets/bezaforge/exports/favicon/bezaforge.ico          docker/homepage/images/favicon.ico
-cp ~/Projects/bezacore-labs/brand-assets/bezaforge/exports/apple/bezaforge-apple-touch-icon.png  docker/homepage/images/apple-touch-icon.png
-cp ~/Projects/bezacore-labs/brand-assets/bezaforge/exports/pwa/bezaforge-maskable-512.png docker/homepage/images/bezaforge-pwa-512.png
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure
+cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/transparent/bezaforge-256.png  docker/homepage/images/bezaforge-mark.png
+cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/transparent/bezaforge-512.png  docker/homepage/images/bezaforge-mark-512.png
+cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/favicon/bezaforge.ico          docker/homepage/images/favicon.ico
+cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/apple/bezaforge-apple-touch-icon.png  docker/homepage/images/apple-touch-icon.png
+cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/pwa/bezaforge-maskable-512.png docker/homepage/images/bezaforge-pwa-512.png
 ```
 
 The `custom.css` token block at the top of the file holds the palette.

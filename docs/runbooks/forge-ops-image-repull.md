@@ -239,7 +239,7 @@ commit the play ran from, so a run from a branch stamps a commit `main` does
 not have:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure && git switch main && git pull --ff-only
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && git switch main && git pull --ff-only
 tmux new -s repull 'cd ansible && ansible-playbook site.yml -l forge-ops --ask-become-pass --ask-vault-pass 2>&1 | tee -a /tmp/repull-1244-site.log; exec zsh'
 ```
 
