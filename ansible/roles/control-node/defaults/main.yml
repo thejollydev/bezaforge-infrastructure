@@ -1,0 +1,25 @@
+---
+# ============================================================
+# control-node role defaults
+# ============================================================
+
+# Ansible itself and the two linters CI runs, so a change is checked here
+# before it is pushed. The `ansible` package carries ansible-core and the
+# community collections; the rest come from ansible/requirements.yml.
+control_node_packages:
+  - ansible
+  - ansible-lint
+  - yamllint
+
+# The key this machine signs in with. Not generated here: a missing key
+# stops the run and says how to make one.
+control_node_ssh_key: "{{ workstation_home }}/.ssh/id_ed25519"
+
+# The hosts this machine is set up to reach: every server, and itself,
+# since site.yml reaches a workstation at its own address over SSH.
+#
+# The laptop is left out on purpose. Its inventory entry is
+# `ansible_connection: local` (ADR ANSIB-0007), so a task delegated to it
+# from forge-station would run on forge-station. It joins once it is
+# managed over SSH.
+control_node_targets: "{{ groups['all'] | difference(groups['workstations']) | union([inventory_hostname]) }}"
