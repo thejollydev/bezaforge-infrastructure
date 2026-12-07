@@ -84,7 +84,7 @@ dnsmasq_manage: true
 # --- mail-relay (#1620) ---
 # An app password on a Google account that is not the one that receives this
 # mail. Both values are in vault.yml, because this repository is public; they
-# are the same values forge-hypervisor's vault.yml holds.
+# came from forge-hypervisor's, retired since.
 mail_relay_user: "{{ vault_mail_relay_user }}"
 mail_relay_password: "{{ vault_mail_relay_password }}"
 # Mail to root goes to the admin. On forge-hypervisor Proxmox did this with

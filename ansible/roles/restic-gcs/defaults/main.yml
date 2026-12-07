@@ -3,7 +3,7 @@
 # restic-gcs role defaults
 #
 # Daily restic backup of the sources below → Google
-# Cloud Storage Nearline bucket. Runs on forge-hypervisor.
+# Cloud Storage Nearline bucket. Runs on forge-station.
 # Per ADR 0001.
 #
 # Secrets (gcs_credentials_json, restic_password) MUST come
@@ -24,13 +24,9 @@ restic_backup_sources:
   # the originals on bezapool. A change to this list no longer strands
   # history (forget runs with --group-by '').
   - /backuppool/forge-ops-backup
-  # Knowledge vault clone (ADR 0002, 2026-06-06). Replaces the Drive-era
-  # exemption (ADR 0001 Alt F — "already off-site via Google Drive"): the
-  # vault left Drive, so it joins the GCS off-site set. ~140 MB, negligible.
-  # Repointed to the knowledge vault by #791 — until then this shipped the
-  # RETIRED Master-Mind vault offsite nightly while the live vault had no
-  # offsite copy at all. Size drops to ~25 MB with the smaller corpus.
-  - /bezapool/vault
+  # The knowledge vault is a home folder on the workstations since ADR 0015
+  # and goes off-site with them (restic_snapshot_sources), not from a
+  # dataset of its own.
   # /bezapool/brizza-backup REMOVED 2026-08-30 (Brizza v1 teardown). New
   # runs no longer back it up; snapshots already in GCS age out on the
   # repository's own retention rather than vanishing with this change.
@@ -124,4 +120,4 @@ restic_repository: "gs:{{ gcs_bucket }}:/"
 # Retention ignores it (`forget --group-by ''`), so a host that takes over
 # this job uses its own name and the snapshots under the old one age out
 # with the rest of the history.
-restic_hostname: "forge-hypervisor"
+restic_hostname: "{{ inventory_hostname }}"
