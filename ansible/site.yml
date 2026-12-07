@@ -334,7 +334,7 @@
       tags: writing-check
       when: writing_check | bool
 
-# The workstation the fleet is run from (forge-station since 2026-12-07):
+# Workstations the fleet is run from (either one, since 2026-12-07):
 # Ansible, pinned host keys, its key on every server, SSH aliases.
 - name: Workstations, control node
   hosts: control_node

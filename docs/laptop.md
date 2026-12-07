@@ -29,7 +29,7 @@ sudo pacman -S ansible
 ansible-galaxy collection install -r ansible/requirements.yml
 ```
 
-The laptop is managed locally (`ansible_connection: local`). Since 2026-12-07 the fleet is run from forge-station, which `roles/control-node` sets up; see `docs/runbooks/control-node.md`.
+The laptop is managed locally (`ansible_connection: local`). Since 2026-12-07 the fleet is run from either workstation; forge-station's access comes from `roles/control-node`; see `docs/runbooks/control-node.md`.
 
 ## Usage
 

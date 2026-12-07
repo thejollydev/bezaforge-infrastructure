@@ -1,6 +1,6 @@
 # Control node: running the fleet from forge-station
 
-Playbooks run from forge-station since 2026-12-07. The laptop is a way in to sessions there, not where the work runs. `roles/control-node`, applied to the `control_node` group, gives a workstation what the laptop was given by hand:
+Since 2026-12-07 work runs on either workstation, so playbooks run from the laptop or forge-station, whichever is in use. `roles/control-node`, applied to the `control_node` group, gives a workstation what the laptop was given by hand:
 
 - Ansible, `ansible-lint` and `yamllint` from the Arch repositories, and the collections in `ansible/requirements.yml`.
 - Every target's SSH host key pinned in `~/.ssh/known_hosts`. The keys are read from the targets over a connection the run already trusts, never scanned.

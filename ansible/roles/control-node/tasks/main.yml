@@ -2,9 +2,9 @@
 # ============================================================
 # control-node role — a workstation the fleet is run from
 # ============================================================
-# Since 2026-12-07 the work runs on forge-station, reached remotely from
-# the laptop or a phone, so forge-station is where playbooks and agent
-# sessions reach the fleet from. The laptop got there by hand
+# Since 2026-12-07 work runs on either workstation, the laptop or
+# forge-station, so both have to reach the fleet: playbooks and agent
+# sessions start from whichever one is in use. The laptop got there by hand
 # (docs/laptop.md's bootstrap, keys copied once); this role does the same
 # from version control, so a rebuilt machine gets it back:
 #
