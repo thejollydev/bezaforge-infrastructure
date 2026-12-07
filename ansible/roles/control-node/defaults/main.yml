@@ -22,4 +22,8 @@ control_node_ssh_key: "{{ workstation_home }}/.ssh/id_ed25519"
 # `ansible_connection: local` (ADR ANSIB-0007), so a task delegated to it
 # from forge-station would run on forge-station. It joins once it is
 # managed over SSH.
-control_node_targets: "{{ groups['all'] | difference(groups['workstations']) | union([inventory_hostname]) }}"
+#
+# Sorted, because difference and union do not keep an order: unsorted,
+# the ~/.ssh/config block came out in a different order from run to run
+# and was rewritten each time.
+control_node_targets: "{{ groups['all'] | difference(groups['workstations']) | union([inventory_hostname]) | sort }}"
