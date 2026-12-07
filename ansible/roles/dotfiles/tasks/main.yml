@@ -61,6 +61,19 @@
     - /.stfolder
     - /.stignore
 
+# ~/.agents holds a local .skill-lock.json beside the shared skills link.
+# Stowed into a home without it, stow links the whole directory into the
+# repository, and that file would land there; forge-station's first stow
+# did exactly that (2026-12-06). A real directory makes stow link only
+# skills, as on the laptop.
+- name: Make ~/.agents a real directory before stowing the agents package
+  become: false
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.agents"
+    state: directory
+    mode: '0755'
+  when: "'agents' in dotfiles_packages"
+
 - name: Stow dotfiles packages
   become: false
   ansible.builtin.command:

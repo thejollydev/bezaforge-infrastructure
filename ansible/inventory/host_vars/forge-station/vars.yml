@@ -114,6 +114,9 @@ dotfiles_packages:
   - systemd
   - bin
   - writing-check
+  # ~/.agents/skills, the one Skills folder every agent reads (2026-12-06,
+  # Never4gA work item 2014).
+  - agents
 # Stowed with --no-folding, as on the laptop: only the files in the package
 # are linked, never a directory. claude moved here on 2026-12-06: the first
 # run found no ~/.claude and linked the whole directory into the repo, where
