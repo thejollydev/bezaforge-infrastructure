@@ -207,6 +207,12 @@ syncthing_ignore_patterns:
 # (?d) lets Syncthing delete an ignored file when it is all that stops a
 # directory being removed, so a project deleted on one machine does not
 # survive on the other as a tree of node_modules.
+#
+# Only names that are always generated belong here. `build` and `dist` were
+# here until 2026-12-07 and matched at any depth, so they kept tracked source
+# (the brand kit's brand/build and brand/tokens/dist), a vendor theme's own
+# build folders and gate output off forge-station, and out of the off-site
+# backup, which excludes this same list (restic_snapshot_excludes).
 syncthing_build_ignore_patterns:
   - (?d)node_modules
   - (?d).venv
@@ -218,8 +224,6 @@ syncthing_build_ignore_patterns:
   - (?d).cache
   - (?d).next
   - (?d)target
-  - (?d)dist
-  - (?d)build
   - (?d).terraform
 
 # The shared folders besides the vault (ADR 0015 point 1, ADR 0016 point 1).
