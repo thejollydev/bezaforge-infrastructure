@@ -3,10 +3,12 @@
 # desktop keyring, so a run needs neither --ask-vault-pass nor
 # --ask-become-pass.
 #
-# ansible.cfg names the two links to this script, vault-pass and
-# become-pass, as vault_password_file and become_password_file. Ansible
-# runs an executable password file and reads the password from its
-# stdout; the name it was run as says which password to print.
+# ansible.cfg names two small wrappers, vault-pass and become-pass, as
+# vault_password_file and become_password_file. Ansible runs an
+# executable password file and reads the password from its stdout. Each
+# wrapper calls this with `vault` or `become`. They are scripts rather
+# than links because Ansible resolves a link before running it, so the
+# name it was run as never reaches this.
 #
 # The passwords live in the Secret Service (KWallet on the laptop), stored
 # once by the owner:
@@ -20,10 +22,10 @@
 # fails and says why.
 set -euo pipefail
 
-case "$(basename "$0")" in
-    vault-pass)  key=vault;  prompt="Vault password" ;;
-    become-pass) key=become; prompt="BECOME password" ;;
-    *) echo "Run this as vault-pass or become-pass, not $(basename "$0")." >&2; exit 2 ;;
+case "${1:-}" in
+    vault)  key=vault;  prompt="Vault password" ;;
+    become) key=become; prompt="BECOME password" ;;
+    *) echo "Usage: $(basename "$0") vault|become" >&2; exit 2 ;;
 esac
 
 if command -v secret-tool > /dev/null \
