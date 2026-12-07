@@ -84,4 +84,3 @@ jobs:
       - run: ansible-galaxy collection install -r ansible/requirements.yml
       - run: ansible-lint
         working-directory: ansible
-
