@@ -25,7 +25,8 @@ Both of those stopped at the cut-over (#1969) and are frozen as they were on
 
 The list is `syncthing_home_folders` in `group_vars/all`. Build output is
 `syncthing_build_ignore_patterns`, marked `(?d)` so Syncthing may delete
-an ignored directory that blocks a deletion.
+an ignored directory that blocks a deletion. Folders named `build` and
+`dist` are not in it: they sync, because some hold tracked source.
 
 What else this changes:
 
