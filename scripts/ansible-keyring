@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# ansible-keyring — hands Ansible its vault or become password from the
+# desktop keyring, so a run needs neither --ask-vault-pass nor
+# --ask-become-pass.
+#
+# ansible.cfg names the two links to this script, vault-pass and
+# become-pass, as vault_password_file and become_password_file. Ansible
+# runs an executable password file and reads the password from its
+# stdout; the name it was run as says which password to print.
+#
+# The passwords live in the Secret Service (KWallet on the laptop), stored
+# once by the owner:
+#   secret-tool store --label='BezaForge Ansible vault password' service bezaforge-ansible secret vault
+#   secret-tool store --label='BezaForge Ansible become password' service bezaforge-ansible secret become
+# secret-tool reads the password at a hidden prompt, so it never sits in a
+# shell's history or a file.
+#
+# Not in the keyring, or the keyring will not open: it asks on the
+# terminal instead, as --ask-vault-pass would. With no terminal either, it
+# fails and says why.
+set -euo pipefail
+
+case "$(basename "$0")" in
+    vault-pass)  key=vault;  prompt="Vault password" ;;
+    become-pass) key=become; prompt="BECOME password" ;;
+    *) echo "Run this as vault-pass or become-pass, not $(basename "$0")." >&2; exit 2 ;;
+esac
+
+if command -v secret-tool > /dev/null \
+    && secret="$(secret-tool lookup service bezaforge-ansible secret "${key}" 2> /dev/null)" \
+    && [[ -n "${secret}" ]]; then
+    printf '%s\n' "${secret}"
+    exit 0
+fi
+
+if { exec 3<> /dev/tty; } 2> /dev/null; then
+    printf '%s: ' "${prompt}" >&3
+    IFS= read -rs secret <&3
+    printf '\n' >&3
+    printf '%s\n' "${secret}"
+    exit 0
+fi
+
+echo "The ${key} password is not in the keyring (service bezaforge-ansible, secret ${key}), and there is no terminal to ask on." >&2
+exit 1

@@ -8,7 +8,7 @@ Ad-hoc automation scripts for BezaForge infrastructure management.
 
 | Script | What it is | Deployed by |
 |---|---|---|
-| `ansible-password` (run as `vault-pass` and `become-pass`) | Prints Ansible's vault or become password from the desktop keyring, so a run from the repository root asks for neither; `ansible.cfg` names the two links. Not in the keyring, it asks on the terminal. The owner stores each once with `secret-tool store` (the script's header has the two commands) | not deployed — Ansible runs it on the workstation |
+| `ansible-keyring` (run as `vault-pass` and `become-pass`) | Prints Ansible's vault or become password from the desktop keyring, so a run from the repository root asks for neither; `ansible.cfg` names the two links. Not in the keyring, it asks on the terminal. The owner stores each once with `secret-tool store` (the script's header has the two commands) | not deployed — Ansible runs it on the workstation |
 | `dns-parity-check.sh` | Asserts AdGuard and dnsmasq answer internal names identically (#638/#649) | `roles/dnsmasq` copies it verbatim to forge-edge |
 | `deploy-drift-check.py` | Reports roles merged to `main` but never deployed (#671) | `roles/monitoring` copies it verbatim to forge-ops |
 | `check-alert-rules.py` | Validates the Grafana alert provisioning file — it is excluded from both linters, so this is its only check (#671) | not deployed — runs in CI and by hand |

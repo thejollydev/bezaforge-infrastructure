@@ -96,7 +96,7 @@ log="${log_dir}/$(date +%Y-%m-%d_%H%M%S).log"
 ( umask 077 && : > "${log}" )
 
 # Both passwords once, for every pass: from the keyring, or asked for on
-# the terminal when they are not there (scripts/ansible-password).
+# the terminal when they are not there (scripts/ansible-keyring).
 secrets_dir="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/fleet-update.XXXXXX")"
 chmod 700 "${secrets_dir}"
 become_pass="$("${repo}/scripts/become-pass")"
