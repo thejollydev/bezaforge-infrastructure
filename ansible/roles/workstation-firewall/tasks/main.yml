@@ -98,13 +98,13 @@
   loop: "{{ workstation_firewall_streaming_sources | product(workstation_firewall_sunshine_udp_ports) | list }}"
   when: "'gaming' in group_names"
 
-- name: Allow KRdp from the home network and WireGuard
+- name: Allow KRdp from the home network, WireGuard and the probe on forge-ops
   community.general.ufw:
     rule: allow
     src: "{{ item }}"
     port: "{{ workstation_firewall_krdp_port | string }}"
     proto: tcp
-  loop: "{{ workstation_firewall_streaming_sources }}"
+  loop: "{{ workstation_firewall_streaming_sources + workstation_firewall_krdp_probe_sources }}"
   when: "'remote_desktop' in group_names"
 
 - name: Allow the Prometheus node_exporter scrape

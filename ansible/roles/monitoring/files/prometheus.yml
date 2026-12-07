@@ -184,6 +184,26 @@ scrape_configs:
   # Answering" reads probe_success with no job filter). What differs is the
   # path: these leave through the WAN, so with the internet connection down
   # every one of them fails at once, and Discord is unreachable too.
+  # forge-station's remote desktop (KRdp), probed by TCP connect. Its own
+  # job, so "Service Not Answering" stays about web services and "Remote
+  # Desktop Not Answering" says what is wrong.
+  - job_name: 'blackbox-rdp'
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    scrape_interval: 60s
+    scrape_timeout: 10s
+    static_configs:
+      - targets:
+          - 10.10.10.10:3389   # forge-station, KRdp
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: instance
+        replacement: forge-station-rdp
+      - target_label: __address__
+        replacement: blackbox:9115
+
   - job_name: 'blackbox-http-external'
     metrics_path: /probe
     params:

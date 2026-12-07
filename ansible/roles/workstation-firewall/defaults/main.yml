@@ -108,6 +108,10 @@ workstation_firewall_sunshine_udp_ports:
 # roles/remote-desktop.
 workstation_firewall_krdp_port: '3389'
 
+# Where the "Remote Desktop Not Answering" probe connects from: blackbox on
+# forge-ops, which leaves by either of its two addresses.
+workstation_firewall_krdp_probe_sources: "{{ workstation_firewall_nfs_sources }}"
+
 # ------------------------------------------------------------
 # node_exporter: hosts with `node_exporter: true`
 # ------------------------------------------------------------
