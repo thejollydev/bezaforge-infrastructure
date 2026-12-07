@@ -281,7 +281,7 @@ syncthing_home_folders:
   # since memory/ is not synced; the cleanup there deletes it, and without
   # (?d) this machine cannot follow, because the ignored memory/ is in the
   # way: "directory has been deleted on a remote device but contains ignored
-  # files" (2026-12-06, -home-joseph-Life-Gaming and a scratch workspace).
+  # files" (2026-12-06, two project directories with no transcript).
   # Durable memory lives in the vault, so a memory/ goes with its directory.
   - id: claude-projects
     label: Claude sessions
