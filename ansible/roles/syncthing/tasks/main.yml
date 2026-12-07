@@ -255,6 +255,57 @@
   check_mode: false
 
 # ------------------------------------------------------------
+# Syncthing Tray
+# ------------------------------------------------------------
+# Its settings, pointed at this machine's Syncthing, so the icon needs no
+# setup wizard: a file with one connection is not a first launch. Written
+# only where there is none, so a setting changed in the tray's own dialog
+# stays. It holds the API key, so it is the user's alone.
+- name: Give Syncthing Tray its connection where it has no settings
+  ansible.builtin.copy:
+    dest: "{{ syncthing_user_home }}/.config/syncthingtray.ini"
+    force: false
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_gid }}"
+    mode: "0600"
+    content: |
+      [tray]
+      connections\size=1
+      connections\1\label=This machine
+      connections\1\syncthingUrl={{ syncthing_api }}
+      connections\1\apiKey={{ syncthing_api_key }}
+      connections\1\autoConnect=true
+  no_log: true
+  when: syncthing_service_scope == 'user'
+
+- name: Create the autostart directory
+  ansible.builtin.file:
+    path: "{{ syncthing_user_home }}/.config/autostart"
+    state: directory
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_gid }}"
+    mode: "0755"
+  when: syncthing_service_scope == 'user'
+
+# The name is the one the tray's own "start at login" setting uses, so
+# turning that on or off acts on this entry rather than adding a second.
+- name: Start Syncthing Tray at login
+  ansible.builtin.copy:
+    dest: "{{ syncthing_user_home }}/.config/autostart/syncthingtray.desktop"
+    owner: "{{ syncthing_user }}"
+    group: "{{ syncthing_gid }}"
+    mode: "0644"
+    content: |
+      [Desktop Entry]
+      Type=Application
+      Name=Syncthing Tray
+      Comment=Managed by the syncthing role
+      Exec=syncthingtray qt-widgets-gui --wait --single-instance
+      Icon=syncthingtray
+      Terminal=false
+  when: syncthing_service_scope == 'user'
+
+# ------------------------------------------------------------
 # Options
 # ------------------------------------------------------------
 

@@ -64,6 +64,47 @@
       X-KDE-autostart-phase=2
   when: remote_desktop_lock_on_login | bool
 
+# An autologin never hands the account's password to the session, so a
+# login keyring locked with that password asks for it on screen after every
+# boot, the first time an app reads a secret. Here it is made open: a
+# keyring file with no password, which gnome-keyring reads as plain text.
+# Only where the account has no login keyring yet; one that exists, and
+# whichever keyring is already the default, are left as they are.
+- name: Create the keyrings directory
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.local/share/keyrings"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0700"
+  when: remote_desktop_open_keyring | bool
+
+- name: Make an open login keyring where there is none
+  ansible.builtin.copy:
+    dest: "{{ workstation_home }}/.local/share/keyrings/login.keyring"
+    force: false
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0600"
+    content: |
+      [keyring]
+      display-name=Login
+      ctime=0
+      mtime=0
+      lock-on-idle=false
+      lock-after=false
+  when: remote_desktop_open_keyring | bool
+
+- name: Make the login keyring the default where none is set
+  ansible.builtin.copy:
+    dest: "{{ workstation_home }}/.local/share/keyrings/default"
+    force: false
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0600"
+    content: login
+  when: remote_desktop_open_keyring | bool
+
 # ------------------------------------------------------------
 # KRdp
 # ------------------------------------------------------------
