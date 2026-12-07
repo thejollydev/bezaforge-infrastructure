@@ -197,6 +197,34 @@
     - writing_check | bool
     - not (ansible_check_mode and services_writing_check_units.results | rejectattr('stat.exists') | list | length > 0)
 
+# Never4gA's service, from the dotfiles `systemd` package; ai-tools installs
+# the program. The unit's sandbox names its data and state directories in
+# ReadWritePaths, and systemd will not start it while either is missing,
+# which on a new machine they are: forge-station's first start failed on
+# exactly that (2026-12-06).
+- name: Create Never4gA's data and state directories
+  become: false
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - .local/share/never4ga
+    - .local/state/never4ga
+  when: ai_tools | bool
+
+- name: Enable the Never4gA user service
+  become: false
+  ansible.builtin.systemd:
+    name: never4ga.service
+    enabled: true
+    state: started
+    daemon_reload: true
+    scope: user
+  when:
+    - ai_tools | bool
+    - not ansible_check_mode
+
 # Both exit once their work is done (dispatcher is D-Bus activated, and
 # xdg-user-dirs is a oneshot), so `state: started` restarted them and reported
 # changed on every run. Enabled is the state that matters.
