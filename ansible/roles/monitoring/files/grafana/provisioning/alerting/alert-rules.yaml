@@ -46,7 +46,7 @@ groups:
               datasourceUid: dfdseqn41ybk0e
               model:
                 editorMode: builder
-                expr: up{job!~"blackbox-http|node-exporter-workstation"}
+                expr: up{job!~"blackbox-http|blackbox-rdp|node-exporter-workstation"}
                 instant: true
                 intervalMs: 1000
                 legendFormat: __auto
@@ -513,7 +513,7 @@ groups:
               datasourceUid: dfdseqn41ybk0e
               model:
                 editorMode: code
-                expr: probe_success
+                expr: probe_success{job!="blackbox-rdp"}
                 instant: true
                 intervalMs: 1000
                 legendFormat: '{{ $labels.instance }}'
@@ -552,6 +552,68 @@ groups:
           annotations:
             summary: '{{ $labels.instance }} is not answering'
             description: 'The endpoint failed an HTTP probe from forge-ops. This means the SERVICE is unhealthy, not necessarily the host — the 2026-08-15 case (#676) had a healthy host, a running container, and a segfaulting Rails app behind an Apache that answered 502 for hours with nothing alerting. Probes go through AdGuard and Traefik on purpose, so this also fires for a DNS or router failure; if every target alerts at once, suspect Traefik or DNS before suspecting the services themselves. Diagnose with: curl -sSi https://<host> from the workstation, then docker logs <container> on the host that runs it. A probe counts as failed on 5xx, on connection refused, on TLS failure, and on timeout (5s) — the timeout case is the one a status-code check misses. Valid codes are listed in roles/monitoring/files/blackbox-config.yml and deliberately include 302 and 401, because six of these services redirect to a login page and Traefik answers 401. Coverage is the target list in roles/monitoring/files/prometheus.yml and nowhere else; verify it with count(probe_success), which must equal the number of targets there.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        # ============================================================
+        # Remote Desktop Not Answering (2026-12-06)
+        # ============================================================
+        # The owner signs in to forge-station by RDP from his phone and his
+        # laptop, often from away, and after a reboot it is only reachable if
+        # the autologin, the locked Plasma session and KRdp all came back.
+        # Nobody would know they had not until the moment he needed it.
+        #
+        # for: 5m, so a Plasma restart or a short network blip does not page.
+        - uid: bfg9rdpprobe001
+          title: Remote Desktop Not Answering
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: probe_success{job="blackbox-rdp"}
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.instance }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: OK
+          for: 5m
+          keepFiringFor: 5m
+          annotations:
+            summary: forge-station's remote desktop is not answering
+            description: 'forge-ops could not open a TCP connection to KRdp on 10.10.10.10:3389 for five minutes, so RDP from the phone or the laptop will fail too. After a reboot, check in order that the autologin ran (loginctl list-sessions on forge-station shows a seat0 session), that KRdp runs in it (systemctl --user status app-org.kde.krdpserver.service), and that it listens (ss -ltnp | grep 3389). The firewall allows 3389 from the home VLAN, WireGuard and forge-ops (roles/workstation-firewall). roles/remote-desktop sets up the autologin, lock and KRdp.'
           isPaused: false
           notification_settings:
             receiver: Discord

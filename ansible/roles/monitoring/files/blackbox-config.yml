@@ -80,3 +80,12 @@ modules:
       # quietly — a certificate or router misconfiguration is exactly the kind
       # of silent breakage this role exists to surface.
       fail_if_not_ssl: true
+
+  # Does forge-station's remote desktop accept a connection? (2026-12-06)
+  # The owner reaches it from his phone and laptop, and after a reboot it
+  # only comes back if the autologin, the Plasma session and KRdp all do.
+  # A TCP connect proves KRdp is listening and the firewall lets it through;
+  # it does not sign in.
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
