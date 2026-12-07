@@ -49,6 +49,24 @@ ai_tools_antigravity_tarball_paths:
 # User-local install roots. Explicit paths, never ansible_env.HOME — site.yml
 # runs with play-level `become: true`, so facts are gathered as root and
 # ansible_env.HOME resolves to /root (see the aur-audit fix, commit 4d4af10).
+# Claude Code's terminal CLI, from Anthropic's own installer: the native
+# build in ~/.local/share/claude, linked as ~/.local/bin/claude, and it
+# updates itself. Claude Desktop carries a Claude Code of its own, but that
+# one is not on PATH, so `claude --resume` (picking up a session the other
+# workstation started, whose transcript Syncthing has brought over) needs
+# this one.
+ai_tools_claude_installer: "https://claude.ai/install.sh"
+
+# Files a vendor installer might append a PATH line to. ~/.zshrc is a link
+# into the dotfiles repository, where such a line would be committed.
+ai_tools_shell_profiles:
+  - .zshrc
+  - .zprofile
+  - .zshenv
+  - .bashrc
+  - .bash_profile
+  - .profile
+
 ai_tools_user: "{{ workstation_user }}"
 ai_tools_home: "{{ workstation_home }}"
 ai_tools_opt: "{{ workstation_home }}/.local/opt"
