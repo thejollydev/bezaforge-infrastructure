@@ -130,8 +130,8 @@ bezaforge_dns_rewrites:
   - {domain: "forge-edge.bezaforge.dev", answer: "10.10.10.30"}
   - {domain: "forge-ops-mgmt.bezaforge.dev", answer: "10.10.10.20"}
   - {domain: "omada.bezaforge.dev", answer: "10.10.10.5"}
-  - {domain: "forge-ai.bezaforge.dev", answer: "10.10.50.10"}
-  - {domain: "forge-erp.bezaforge.dev", answer: "10.10.20.50"}
+  # forge-ai.bezaforge.dev (10.10.50.10) and forge-erp.bezaforge.dev
+  # (10.10.20.50) left with Proxmox at the cut-over (#1969, #1971).
   # forge-files.bezaforge.dev (10.10.20.60) left with CT 104 when File
   # Browser moved to forge-ops (#1968). The address is free once the
   # container is destroyed.

@@ -1,4 +1,10 @@
 apiVersion: 1
+# Rules taken out of this file stay in Grafana until they are deleted here.
+# Ollama Down watched forge-ai, which went with Proxmox at the cut-over
+# (#1969, #1971).
+deleteRules:
+    - orgId: 1
+      uid: efg8qt5s28xz4e
 groups:
     - orgId: 1
       name: BezaForge-Alerts
@@ -28,13 +34,7 @@ groups:
         # actually wanted. Nothing is silently unwatched by this — the
         # workstation was never covered by Host Down before, because it
         # was not scraped at all.
-        #
-        # ⚠️ THIRD EXCLUSION (#103, 2026-11-14). `node-exporter-forge-ai` is
-        # ON DEMAND: forge-arcade holds the RX 7900 XT by default and forge-ai
-        # is started by scripts/gpu-handoff.sh only when Ollama or ComfyUI is
-        # wanted, so its target is down most of the time by design. Ollama
-        # Down below still fires when forge-ai IS up and Ollama is not; it
-        # treats forge-ai being off (no series) as OK.
+
         - uid: afg8q41305tdsd
           title: Host Down
           condition: C
@@ -46,7 +46,7 @@ groups:
               datasourceUid: dfdseqn41ybk0e
               model:
                 editorMode: builder
-                expr: up{job!~"blackbox-http|node-exporter-workstation|node-exporter-forge-ai"}
+                expr: up{job!~"blackbox-http|node-exporter-workstation"}
                 instant: true
                 intervalMs: 1000
                 legendFormat: __auto
@@ -255,59 +255,6 @@ groups:
           isPaused: false
           notification_settings:
             receiver: Discord
-        - uid: efg8qt5s28xz4e
-          title: Ollama Down
-          condition: B
-          data:
-            - refId: A
-              relativeTimeRange:
-                from: 600
-                to: 0
-              datasourceUid: dfdseqn41ybk0e
-              model:
-                editorMode: builder
-                expr: node_systemd_unit_state{instance="forge-ai", name="ollama.service", state="active"}
-                instant: true
-                intervalMs: 1000
-                legendFormat: __auto
-                maxDataPoints: 43200
-                range: false
-                refId: A
-            - refId: B
-              datasourceUid: __expr__
-              model:
-                conditions:
-                    - evaluator:
-                        params:
-                            - 1
-                        type: lt
-                      operator:
-                        type: and
-                      query:
-                        params: []
-                      reducer:
-                        params: []
-                        type: avg
-                      type: query
-                datasource:
-                    name: Expression
-                    type: __expr__
-                    uid: __expr__
-                expression: A
-                intervalMs: 1000
-                maxDataPoints: 43200
-                refId: B
-                type: threshold
-          # forge-ai is on demand (#103): off means no series, which is not an outage.
-          noDataState: OK
-          execErrState: OK
-          for: 1m
-          keepFiringFor: 5m
-          annotations:
-            summary: forge-ai Ollama inference unavailable
-          isPaused: false
-          notification_settings:
-            receiver: Discord
         # Added 2026-07-26 after the sharepool incident: forge-hypervisor was
         # rebooted, the sharepool ZFS pool failed to import, and sanoid threw
         # CRITICAL every 15 minutes for ~24 h with nobody alerted. A failed
@@ -424,7 +371,7 @@ groups:
           for: 30m
           annotations:
             summary: '{{ $labels.instance }} is resolving via the SECONDARY DNS server, not AdGuard'
-            description: 'systemd-resolved failed over and has not come back to AdGuard. Since #663 every host fails itself back within about two minutes of AdGuard answering again (the dns-primary-check timer restarts resolved), so this firing means that did NOT work: either AdGuard is still not answering a direct query from that host, or a restart did not land it on the primary and the check is backing off (one attempt per 30 minutes). The cost of the state: the host loses ad-filtering and vanishes from AdGuard query logs. Check bezaforge_dns_failback_total for attempts, then: journalctl -u bezaforge-dns-primary-check on the host. Manual fix (about 1s of DNS interruption): ansible forge-ops,forge-ai,forge-erp -i inventory/hosts.yml -m systemd -a "name=systemd-resolved state=restarted" --become --ask-become-pass --ask-vault-pass, or on the workstation: sudo systemctl restart systemd-resolved.'
+            description: 'systemd-resolved failed over and has not come back to AdGuard. Since #663 every host fails itself back within about two minutes of AdGuard answering again (the dns-primary-check timer restarts resolved), so this firing means that did NOT work: either AdGuard is still not answering a direct query from that host, or a restart did not land it on the primary and the check is backing off (one attempt per 30 minutes). The cost of the state: the host loses ad-filtering and vanishes from AdGuard query logs. Check bezaforge_dns_failback_total for attempts, then: journalctl -u bezaforge-dns-primary-check on the host. Manual fix (about 1s of DNS interruption): ansible forge-ops,forge-edge -i inventory/hosts.yml -m systemd -a "name=systemd-resolved state=restarted" --become --ask-become-pass --ask-vault-pass, or on the workstation: sudo systemctl restart systemd-resolved.'
           isPaused: false
           notification_settings:
             receiver: Discord

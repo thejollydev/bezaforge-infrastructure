@@ -85,22 +85,3 @@ jobs:
       - run: ansible-lint
         working-directory: ansible
 
-  terraform:
-    name: terraform fmt + validate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: v1.17.2
-      - name: terraform fmt -check
-        run: terraform fmt -check -recursive
-        working-directory: terraform
-      # -backend=false: validate config without configuring/accessing remote
-      # state. Downloads providers but needs no Proxmox credentials.
-      - name: terraform init (no backend)
-        run: terraform init -backend=false
-        working-directory: terraform
-      - name: terraform validate
-        run: terraform validate
-        working-directory: terraform
