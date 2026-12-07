@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Ansible's vault password from the keyring (scripts/ansible-keyring).
+exec "$(dirname "$(readlink -f "$0")")/ansible-keyring" vault
