@@ -95,11 +95,12 @@ chmod 700 "${log_dir}"
 log="${log_dir}/$(date +%Y-%m-%d_%H%M%S).log"
 ( umask 077 && : > "${log}" )
 
-# Both passwords once, for every pass.
+# Both passwords once, for every pass: from the keyring, or asked for on
+# the terminal when they are not there (scripts/ansible-password).
 secrets_dir="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/fleet-update.XXXXXX")"
 chmod 700 "${secrets_dir}"
-read -rsp "BECOME password: " become_pass; echo
-read -rsp "Vault password: " vault_pass; echo
+become_pass="$("${repo}/scripts/become-pass")"
+vault_pass="$("${repo}/scripts/vault-pass")"
 ( umask 077
   printf '%s\n' "${become_pass}" > "${secrets_dir}/become"
   printf '%s\n' "${vault_pass}" > "${secrets_dir}/vault" )
