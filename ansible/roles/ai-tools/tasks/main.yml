@@ -2,7 +2,7 @@
 # ------------------------------------------------------------
 # AI coding CLIs and desktop agents
 # ------------------------------------------------------------
-# Covers: Antigravity CLI (agy) · Antigravity 2.0 · Antigravity IDE · ChatGPT
+# Covers: Claude Code CLI · Antigravity CLI (agy) · Antigravity 2.0 · Antigravity IDE · ChatGPT
 # desktop · OpenCode · Codex CLI · Never4gA · Goose · Cherry Studio.
 #
 # ⚠️ INSTALL-IF-ABSENT, NEVER CONVERGE-TO-VERSION.
@@ -32,6 +32,71 @@
     - "{{ ai_tools_agy_dir }}"
     - "{{ ai_tools_opt }}"
     - "{{ ai_tools_desktop }}"
+
+# ------------------------------------------------------------
+# Claude Code CLI
+# ------------------------------------------------------------
+
+- name: Check whether the Claude Code CLI is already installed
+  become: false
+  ansible.builtin.stat:
+    path: "{{ ai_tools_bin }}/claude"
+  register: ai_tools_claude_installed
+
+- name: Install the Claude Code CLI
+  when: not ai_tools_claude_installed.stat.exists
+  block:
+    # The installer's last step is `claude install`, which has no switch to
+    # keep it out of shell profiles. It added nothing on the laptop, where
+    # ~/.local/bin was already on PATH; the checksums below make sure.
+    - name: Record the shell profiles before the Claude Code installer
+      become: false
+      ansible.builtin.stat:
+        path: "{{ ai_tools_home }}/{{ item }}"
+        checksum_algorithm: sha256
+      loop: "{{ ai_tools_shell_profiles }}"
+      register: ai_tools_profiles_before
+
+    - name: Fetch the Claude Code installer
+      become: false
+      ansible.builtin.get_url:
+        url: "{{ ai_tools_claude_installer }}"
+        dest: /tmp/claude-install.sh
+        mode: "0755"
+
+    - name: Run the Claude Code installer
+      become: false
+      ansible.builtin.command:
+        argv:
+          - bash
+          - /tmp/claude-install.sh
+        creates: "{{ ai_tools_bin }}/claude"
+
+    - name: Remove the Claude Code installer
+      become: false
+      ansible.builtin.file:
+        path: /tmp/claude-install.sh
+        state: absent
+
+    - name: Record the shell profiles after the Claude Code installer
+      become: false
+      ansible.builtin.stat:
+        path: "{{ ai_tools_home }}/{{ item }}"
+        checksum_algorithm: sha256
+      loop: "{{ ai_tools_shell_profiles }}"
+      register: ai_tools_profiles_after
+
+    - name: Check the Claude Code installer left the shell profiles alone
+      ansible.builtin.assert:
+        that: >-
+          (ai_tools_profiles_before.results | map(attribute='stat.checksum', default='') | list)
+          == (ai_tools_profiles_after.results | map(attribute='stat.checksum', default='') | list)
+        fail_msg: >-
+          The Claude Code installer changed a shell profile
+          ({{ ai_tools_shell_profiles | join(', ') }}). ~/.zshrc is a link
+          into ~/dotfiles, so look at `git -C ~/dotfiles diff` and undo it.
+        quiet: true
+      when: not ansible_check_mode
 
 # ------------------------------------------------------------
 # Antigravity CLI (agy)
