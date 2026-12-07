@@ -1,0 +1,60 @@
+# Control node: running the fleet from forge-station
+
+Since 2026-12-07 work runs on either workstation, so playbooks run from the laptop or forge-station, whichever is in use. `roles/control-node`, applied to the `control_node` group, gives a workstation what the laptop was given by hand:
+
+- Ansible, `ansible-lint` and `yamllint` from the Arch repositories, and the collections in `ansible/requirements.yml`.
+- Every target's SSH host key pinned in `~/.ssh/known_hosts`. The keys are read from the targets over a connection the run already trusts, never scanned.
+- The workstation's `~/.ssh/id_ed25519.pub` let in for each target's Ansible user.
+- A managed `Host` block per target in `~/.ssh/config`, so `ssh forge-ops` works.
+
+The targets are every server plus the control node itself. The laptop is not one yet: its inventory entry is `ansible_connection: local`, so a task delegated to it from forge-station would run on forge-station. **Until that changes, never run `--limit laptop` from forge-station.**
+
+## 1. First run, from the laptop
+
+forge-station cannot reach the fleet before this has run, so the first run comes from the laptop, which can:
+
+```bash
+cd ~/Projects/bezaforge-infrastructure && git switch main && git pull && ansible-playbook ansible/site.yml --limit forge-station --tags control-node
+```
+
+`--limit forge-station` still reaches forge-ops and forge-edge: their host keys are read and the key is added there by delegation.
+
+## 2. The passwords, on forge-station
+
+`ansible.cfg` reads the vault and become passwords from the desktop keyring (`scripts/ansible-keyring`). Store them once, on forge-station, in its own terminal. Each prompts with the input hidden:
+
+```bash
+secret-tool store --label='BezaForge Ansible vault password' service bezaforge-ansible secret vault
+```
+
+```bash
+secret-tool store --label='BezaForge Ansible become password' service bezaforge-ansible secret become
+```
+
+## 3. The forge CLIs, on forge-station
+
+```bash
+gh auth login
+```
+
+```bash
+glab auth login
+```
+
+```bash
+gt auth login
+```
+
+## 4. Check it
+
+From forge-station, each should print the host's name without asking anything:
+
+```bash
+for h in forge-ops forge-edge forge-station; do ssh -o BatchMode=yes "$h" hostname; done
+```
+
+Then a run from forge-station itself should change nothing:
+
+```bash
+cd ~/Projects/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-station --tags control-node
+```

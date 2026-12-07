@@ -334,6 +334,18 @@
       tags: writing-check
       when: writing_check | bool
 
+# Workstations the fleet is run from (either one, since 2026-12-07):
+# Ansible, pinned host keys, its key on every server, SSH aliases.
+- name: Workstations, control node
+  hosts: control_node
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+  roles:
+    - role: control-node
+      tags: control-node
+
 - name: Workstations, desktop
   hosts: workstations
   become: true

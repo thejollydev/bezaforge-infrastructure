@@ -1,0 +1,103 @@
+---
+# ============================================================
+# control-node role — a workstation the fleet is run from
+# ============================================================
+# Since 2026-12-07 work runs on either workstation, the laptop or
+# forge-station, so both have to reach the fleet: playbooks and agent
+# sessions start from whichever one is in use. The laptop got there by hand
+# (docs/laptop.md's bootstrap, keys copied once); this role does the same
+# from version control, so a rebuilt machine gets it back:
+#
+#   1. Ansible, the linters and the collections the playbooks use.
+#   2. Every target's SSH host key, pinned in known_hosts. The keys are read
+#      from the targets over the connection the run already trusts, never
+#      scanned, so the first run, from the laptop, vouches for them.
+#   3. This machine's key let in for each target's Ansible user.
+#   4. A `Host` alias per target in ~/.ssh/config, so `ssh forge-ops`
+#      works here the way the runbooks write it.
+#
+# The first run has to come from a machine that already reaches the
+# fleet, the laptop: `ansible-playbook ansible/site.yml --limit
+# forge-station --tags control-node`. After it, forge-station runs it
+# itself.
+
+- name: Install Ansible and the linters CI runs
+  community.general.pacman:
+    name: "{{ control_node_packages }}"
+    state: present
+
+- name: Copy the collection list beside the user's collections
+  become: false
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/requirements.yml"
+    dest: "{{ workstation_home }}/.ansible/bezaforge-requirements.yml"
+    mode: "0644"
+
+- name: Install the collections the playbooks use
+  become: false
+  community.general.ansible_galaxy_install:
+    type: collection
+    requirements_file: "{{ workstation_home }}/.ansible/bezaforge-requirements.yml"
+
+- name: Check this machine has an SSH key
+  become: false
+  ansible.builtin.stat:
+    path: "{{ control_node_ssh_key }}.pub"
+  register: control_node_key_stat
+
+- name: Stop when it has none
+  ansible.builtin.assert:
+    that: control_node_key_stat.stat.exists
+    fail_msg: >-
+      {{ control_node_ssh_key }}.pub is missing on {{ inventory_hostname }}.
+      Make the key there first, then run this again:
+      ssh-keygen -t ed25519 -f {{ control_node_ssh_key }} -C {{ inventory_hostname }}
+    quiet: true
+
+- name: Read this machine's public key
+  become: false
+  ansible.builtin.slurp:
+    src: "{{ control_node_ssh_key }}.pub"
+  register: control_node_pubkey
+
+# Only the SSH host keys: the subset is small and needs no privilege.
+- name: Read each target's SSH host keys
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - ssh_pub_keys
+  delegate_to: "{{ item }}"
+  delegate_facts: true
+  loop: "{{ control_node_targets }}"
+
+- name: Pin each target's host key
+  become: false
+  ansible.builtin.known_hosts:
+    path: "{{ workstation_home }}/.ssh/known_hosts"
+    name: "{{ hostvars[item].ansible_host }}"
+    key: "{{ hostvars[item].ansible_host }} ssh-ed25519 {{ hostvars[item].ansible_ssh_host_key_ed25519_public }}"
+    state: present
+  loop: "{{ control_node_targets }}"
+
+- name: Let this machine's key in for each target's Ansible user
+  ansible.posix.authorized_key:
+    user: "{{ hostvars[item].ansible_user }}"
+    key: "{{ control_node_pubkey.content | b64decode | trim }}"
+    state: present
+  delegate_to: "{{ item }}"
+  loop: "{{ control_node_targets }}"
+
+- name: Name each target in the SSH client config
+  become: false
+  ansible.builtin.blockinfile:
+    path: "{{ workstation_home }}/.ssh/config"
+    create: true
+    mode: "0600"
+    marker: "# {mark} control-node (managed by ansible/roles/control-node)"
+    block: |
+      {% for host in control_node_targets %}
+      Host {{ host }}
+          HostName {{ hostvars[host].ansible_host }}
+          User {{ hostvars[host].ansible_user }}
+      {% endfor %}
