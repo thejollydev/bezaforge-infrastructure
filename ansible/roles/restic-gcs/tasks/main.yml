@@ -3,10 +3,10 @@
 # restic-gcs role — off-site backup to Google Cloud Storage
 #
 # Deploys restic, the GCS credentials, the backup + check
-# scripts, and their systemd timers on forge-hypervisor.
+# scripts, and their systemd timers on forge-station.
 # Per ADR 0001.
 #
-# Required vars (from ansible-vault inventory/host_vars/forge-hypervisor/vault.yml):
+# Required vars (from ansible-vault inventory/host_vars/forge-station/vault.yml):
 #   - vault_restic_password           (string)
 #   - vault_gcs_credentials_json      (string — full JSON contents)
 # Required vars (non-secret, but kept in vault.yml as vault_gcs_project_id

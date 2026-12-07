@@ -24,7 +24,7 @@
 #   2. Token minted on the laptop via `rclone config` with
 #      scope = drive.readonly (one-way pull never needs write).
 #   3. client_id / client_secret / token JSON →
-#      host_vars/forge-hypervisor/vault.yml (see template).
+#      host_vars/forge-station/vault.yml (see template).
 # ============================================================
 
 # rclone version pin — installed from the upstream .deb because
@@ -86,11 +86,13 @@ gdrive_replica_rclone_flags: "--fast-list --transfers 4 --checkers 8"
 # days for the monthly run.
 # The script pings only after a sync that succeeded, so a failed
 # run, a skipped run (held lock) and a timer that stops firing all
-# go quiet and turn the monitor down. Set on forge-hypervisor from
-# vault_gdrive_replica_heartbeat_url (#1287).
+# go quiet and turn the monitor down. Off since the pool reshape (#1972)
+# made the copy monthly: the Uptime Kuma push monitor expects a ping every
+# 26 h, and sanoid's monthly snapshot of backuppool/gdrive is the record
+# that a run happened (#1287).
 gdrive_replica_heartbeat_url: ""
 
-# Secrets — define in host_vars/forge-hypervisor/vault.yml:
+# Secrets — define in host_vars/forge-station/vault.yml:
 #   vault_gdrive_replica_client_id:     "….apps.googleusercontent.com"
 #   vault_gdrive_replica_client_secret: "GOCSPX-…"
 #   vault_gdrive_replica_token:         '{"access_token":"…","token_type":"Bearer","refresh_token":"…","expiry":"…"}'

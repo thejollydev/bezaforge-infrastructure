@@ -20,13 +20,24 @@
         state: present
       when: ansible_facts['os_family'] == 'Archlinux'
 
-    - name: Create the configuration directory
+    # /etc/bezaforge is shared, and its mode is the other roles' business:
+    # 0700 where restic keeps its password, 0755 where deploy-stamp's files
+    # must be readable (roles/pagecache-watch says how a role that set it
+    # flipped forge-ops's). This role only makes it where it is missing;
+    # its own file in it is 0600.
+    - name: Check for the configuration directory
+      ansible.builtin.stat:
+        path: /etc/bezaforge
+      register: auto_update_etc_dir
+
+    - name: Create the configuration directory where it is missing
       ansible.builtin.file:
         path: /etc/bezaforge
         state: directory
         owner: root
         group: root
         mode: '0755'
+      when: not auto_update_etc_dir.stat.exists
 
     - name: Write the Discord webhook for the update reports
       ansible.builtin.copy:

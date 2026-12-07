@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# sanoid role — ZFS snapshot policy on forge-hypervisor
+# sanoid role — ZFS snapshot policy on forge-station
 #
 # Manages /etc/sanoid/sanoid.conf and ensures the sanoid
 # systemd timer is enabled. Idempotent — safe to re-run.

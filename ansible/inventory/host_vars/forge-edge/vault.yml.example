@@ -5,8 +5,8 @@
 #   cp vault.yml.example vault.yml   # fill in, then:
 #   ansible-vault encrypt vault.yml
 #
-# Every value below is a placeholder. The real ones are the values of the
-# same names in forge-hypervisor's vault.yml.
+# Every value below is a placeholder. The real ones were copied from
+# forge-hypervisor's vault, retired since, and live only in vault.yml.
 #
 # Nothing else forge-edge uses is vaulted here: the admin account and its
 # email address come from group_vars/all, and host-watch's Discord webhook

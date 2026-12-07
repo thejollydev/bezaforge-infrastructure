@@ -179,17 +179,13 @@ zfs_pools:
   - bezapool
   - backuppool
 
-# What health.yml checks here, as on forge-hypervisor. No play reads these
-# until the cut-over (#1969) gives this machine an address and health.yml a
-# play for it (docs/runbooks/forge-station-cut-over.md).
+# What health.yml checks here.
 health_expected_zpools:
   - bezapool
   - backuppool
 health_expected_mounts:
   - {path: /bezapool/files, fstype: zfs}
-  - {path: /bezapool/vault, fstype: zfs}
   - {path: /backuppool/forge-ops-backup, fstype: zfs}
-  - {path: /bezapool/projects, fstype: zfs}
 
 # The same two WD Reds whose links flapped under the kernel's default SATA
 # power policy on the hypervisor (#1101). The pin moves with the disks.
@@ -236,8 +232,7 @@ nfs_server_bind_mounts:
 # their snapshots and restic's sources are the roles' defaults, which
 # describe the layout after the reshape (#1972) on either machine.
 # Insync's Drive folder on bezapool is not snapshotted: the monthly copy is
-# its undo. The heartbeat is off for the reason forge-hypervisor's
-# host_vars give.
+# its undo. The heartbeat is off for the reason roles/gdrive-replica gives.
 gdrive_replica_heartbeat_url: ""
 
 # The off-site copy to GCS (ADR 0016). The same repository and bucket as
@@ -247,12 +242,10 @@ gcs_bucket: "{{ vault_gcs_bucket }}"
 # The machine's own name. Retention treats the repository as one history
 # (roles/restic-gcs), so forge-hypervisor's snapshots age out with the rest.
 restic_hostname: forge-station
-# restic's pool sources: the backup copies and the share. Not the vault copy
-# on bezapool, which nothing has fed since the cut-over: the vault is a home
-# folder now (ADR 0015) and goes with them below. Not forge-hypervisor's
-# Syncthing identity either: a source that does not exist fails the job
-# before `forget --prune` (found on a VM standing in for this machine,
-# 2026-12-04).
+# restic's pool sources: the backup copies and the share. The vault is a
+# home folder (ADR 0015) and goes with them below. A source that does not
+# exist fails the job before `forget --prune` (found on a VM standing in
+# for this machine, 2026-12-04).
 restic_backup_sources:
   - /backuppool/forge-ops-backup
   - /backuppool/forge-erp-backup

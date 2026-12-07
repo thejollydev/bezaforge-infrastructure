@@ -1,7 +1,7 @@
 ---
 # ============================================================
 # fileshare — Samba share + live RW rclone Google Drive mount
-# on forge-hypervisor (ADR 0003 Bucket B)
+# on forge-station (ADR 0003 Bucket B)
 # ============================================================
 
 # --- service user ----------------------------------------------------

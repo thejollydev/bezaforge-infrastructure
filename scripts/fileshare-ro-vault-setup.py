@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the read-only share login's password into forge-hypervisor's vars.
+"""Write the read-only share login's password into forge-station's vars.
 
 The password is the one typed into the phone's SMB app (#49), so it is
 chosen by the person running this, not generated. It is read into an
@@ -8,7 +8,7 @@ encrypted file as the editor of `ansible-vault edit`:
 
     read -rs 'FILESHARE_RO_PASSWORD?Password for bezashare-ro: ' && export FILESHARE_RO_PASSWORD && \\
     EDITOR="python3 -I scripts/fileshare-ro-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/host_vars/forge-hypervisor/vault.yml; \\
+    ansible-vault edit ansible/inventory/host_vars/forge-station/vault.yml; \\
     unset FILESHARE_RO_PASSWORD
 
 ansible-vault decrypts the file to a temporary copy, runs this on it, and

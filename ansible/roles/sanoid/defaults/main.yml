@@ -63,17 +63,6 @@ sanoid_templates:
   # snapshotted — it already holds point-in-time VM backups, and snapshotting a
   # backup dataset pinned every pruned-out daily backup (1.44 TB dead weight;
   # one stale weekly snapshot alone held 619 GB). See the datasets list below.
-  # vault: the knowledge vault git clone (ADR 0002; was Master-Mind
-  # until the #791 repoint — this dataset spent a fortnight snapshotting
-  # a retired vault hourly). Same posture as
-  # gdrive had — hottest dataset, hourly granularity genuinely useful.
-  # Git history overlaps this protection but snapshots also cover
-  # untracked/ignored files and a corrupted-clone scenario.
-  vault:
-    hourly: 24
-    daily: 14
-    weekly: 8
-    monthly: 12
   # The documents share (ADR 0003 Bucket B). Moderate doc
   # churn — no hourly; generous dailies/weeklies as the first safety
   # layer on a single-disk pool.
@@ -117,19 +106,6 @@ sanoid_datasets:
   # the financial history past the 14-day prune on forge-ops.
   - dataset: "backuppool/forge-erp-backup"
     template: "forge_erp_backup"
-    recursive: "no"
-
-  # bezapool/vault and bezapool/projects held the hypervisor's Syncthing
-  # copies of the vault and the laptop's ~/Projects. Since the workstation
-  # sync (ADR 0015, #1974) both live in forge-station's home, under snapper
-  # and restic, and nothing writes these two datasets. Their snapshots are
-  # kept until the datasets are destroyed.
-  - dataset: "bezapool/vault"
-    template: "vault"
-    recursive: "no"
-
-  - dataset: "bezapool/projects"
-    template: "share"
     recursive: "no"
 
   # The documents share (ADR 0003 Bucket B), on bezapool since the reshape.

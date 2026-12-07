@@ -4,6 +4,11 @@ Step 7 of the tower plan, #1969. The tower stops being a Proxmox host and
 becomes forge-station: Arch on bare metal, at the same address, 10.10.10.10,
 serving the same two pools.
 
+> Done on 2026-12-05. forge-hypervisor's settings and vault, and
+> `scripts/forge-station-vault-setup.py`, were removed from the repository
+> afterwards, so this runbook is a record of how the cut-over went rather
+> than steps that can be run again as written.
+
 | Pool | Disks (by ID) | Holds |
 |---|---|---|
 | `bezapool` | `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYY6U`, `ata-WDC_WD40EFPX-68C6CN0_WD-WX52D35FYUXK`, striped | `files` (the share), `vault`, `projects`, `vzdump` |

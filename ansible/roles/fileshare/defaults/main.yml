@@ -22,7 +22,7 @@
 #      sharepool/files` (done before first run).
 #   2. A read-WRITE rclone token (scope = drive, NOT drive.readonly):
 #      mint via `rclone config` on the laptop, then put client_id /
-#      client_secret / token into host_vars/forge-hypervisor/vault.yml.
+#      client_secret / token into host_vars/forge-station/vault.yml.
 # ============================================================
 
 # --- rclone (reuse the gdrive-replica pin; binary already installed) ---
@@ -108,7 +108,7 @@ fileshare_allowed_networks:
 #   vault_fileshare_smb_password — inventory/group_vars/all/vault.yml
 #     (moved from host_vars 2026-07-02, FORGE-85: the fileshare-client
 #     role on forge-ai reads the same credential)
-# Define in host_vars/forge-hypervisor/vault.yml (server-only):
+# Define in host_vars/forge-station/vault.yml (server-only):
 #   vault_fileshare_smb_ro_password — the read-only login's password;
 #     written by scripts/fileshare-ro-vault-setup.py
 #   vault_fileshare_drive_client_id:     "….apps.googleusercontent.com"
