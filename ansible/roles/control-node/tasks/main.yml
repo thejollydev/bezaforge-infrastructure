@@ -60,6 +60,27 @@
     src: "{{ control_node_ssh_key }}.pub"
   register: control_node_pubkey
 
+# The other workstation is reached like any target when it answers, and
+# left for the next run when it is away or off.
+- name: Find the address each other workstation answers on
+  ansible.builtin.include_role:
+    name: workstation-reach
+  vars:
+    workstation_reach_host: "{{ control_node_other }}"
+  loop: "{{ groups['workstations'] | difference([inventory_hostname]) | sort }}"
+  loop_control:
+    loop_var: control_node_other
+
+- name: Start the list of other workstations that answered
+  ansible.builtin.set_fact:
+    control_node_workstations: []
+
+- name: List the other workstations that answered
+  ansible.builtin.set_fact:
+    control_node_workstations: "{{ control_node_workstations + [item] }}"
+  loop: "{{ groups['workstations'] | difference([inventory_hostname]) | sort }}"
+  when: hostvars[item].workstation_reachable | default(false) | bool
+
 # Only the SSH host keys: the subset is small and needs no privilege.
 - name: Read each target's SSH host keys
   ansible.builtin.setup:
@@ -71,14 +92,29 @@
   delegate_facts: true
   loop: "{{ control_node_targets }}"
 
-- name: Pin each target's host key
+# At every address a target may be reached on: a workstation's
+# workstation_addresses (the laptop has three), a server's ansible_host.
+- name: Start the list of addresses to pin
+  ansible.builtin.set_fact:
+    control_node_pins: []
+
+- name: List each target with every address it may be reached on
+  ansible.builtin.set_fact:
+    control_node_pins: >-
+      {{ control_node_pins
+         + ([item] | product(hostvars[item].workstation_addresses | default([hostvars[item].ansible_host])) | list) }}
+  loop: "{{ control_node_targets }}"
+
+- name: Pin each target's host key at each of its addresses
   become: false
   ansible.builtin.known_hosts:
     path: "{{ workstation_home }}/.ssh/known_hosts"
-    name: "{{ hostvars[item].ansible_host }}"
-    key: "{{ hostvars[item].ansible_host }} ssh-ed25519 {{ hostvars[item].ansible_ssh_host_key_ed25519_public }}"
+    name: "{{ item.1 }}"
+    key: "{{ item.1 }} ssh-ed25519 {{ hostvars[item.0].ansible_ssh_host_key_ed25519_public }}"
     state: present
-  loop: "{{ control_node_targets }}"
+  loop: "{{ control_node_pins }}"
+  loop_control:
+    label: "{{ item.0 }} {{ item.1 }}"
 
 - name: Let this machine's key in for each target's Ansible user
   ansible.posix.authorized_key:
@@ -88,7 +124,11 @@
   delegate_to: "{{ item }}"
   loop: "{{ control_node_targets }}"
 
-- name: Name each target in the SSH client config
+# Every host, reachable this run or not, so the block does not change with
+# where the laptop is. A host with several addresses gets one Match line per
+# address, in order: ssh keeps the first HostName that matches, so `ssh
+# laptop` goes to whichever address answers.
+- name: Name each host in the SSH client config
   become: false
   ansible.builtin.blockinfile:
     path: "{{ workstation_home }}/.ssh/config"
@@ -96,8 +136,18 @@
     mode: "0600"
     marker: "# {mark} control-node (managed by ansible/roles/control-node)"
     block: |
-      {% for host in control_node_targets %}
+      {% for host in groups['all'] | sort %}
+      {% set addresses = hostvars[host].workstation_addresses | default([hostvars[host].ansible_host]) %}
+      {% if addresses | length > 1 %}
+      {% for address in addresses %}
+      Match originalhost {{ host }} exec "timeout 1 bash -c '</dev/tcp/{{ address }}/22' 2>/dev/null"
+          HostName {{ address }}
+      {% endfor %}
       Host {{ host }}
-          HostName {{ hostvars[host].ansible_host }}
           User {{ hostvars[host].ansible_user }}
+      {% else %}
+      Host {{ host }}
+          HostName {{ addresses | first }}
+          User {{ hostvars[host].ansible_user }}
+      {% endif %}
       {% endfor %}

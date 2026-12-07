@@ -17,7 +17,7 @@ A single playbook that fully configures an Arch Linux workstation from a minimal
 **Targets:**
 | Host | Role | Connection |
 |------|------|------------|
-| `laptop` | Physical dev laptop (NVIDIA, Hyprland, DisplayLink) | local |
+| `laptop` | Physical dev laptop (NVIDIA, Hyprland, DisplayLink) | local on itself, SSH from forge-station |
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ sudo pacman -S ansible
 ansible-galaxy collection install -r ansible/requirements.yml
 ```
 
-The laptop is managed locally (`ansible_connection: local`). Since 2026-12-07 the fleet is run from either workstation; forge-station's access comes from `roles/control-node`; see `docs/runbooks/control-node.md`.
+Since 2026-12-07 work runs on either workstation. A run that starts on the laptop configures it locally, as before; a run from forge-station reaches it over SSH at the first of its addresses that answers (docked Ethernet, home Wi-Fi, WireGuard), and leaves it out of the run when none does (`group_vars/workstations`, `roles/workstation-reach`). forge-station's access comes from `roles/control-node`; see `docs/runbooks/control-node.md`.
 
 ## Usage
 

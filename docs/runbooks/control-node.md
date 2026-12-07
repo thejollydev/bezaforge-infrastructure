@@ -7,7 +7,7 @@ Since 2026-12-07 work runs on either workstation, so playbooks run from the lapt
 - The workstation's `~/.ssh/id_ed25519.pub` let in for each target's Ansible user.
 - A managed `Host` block per target in `~/.ssh/config`, so `ssh forge-ops` works.
 
-The targets are every server plus the control node itself. The laptop is not one yet: its inventory entry is `ansible_connection: local`, so a task delegated to it from forge-station would run on forge-station. **Until that changes, never run `--limit laptop` from forge-station.**
+The targets are every server, the control node itself, and the other workstation when it answers during the run. A run configures the workstation it starts on locally and reaches the other one over SSH (`group_vars/workstations`): `roles/workstation-reach` tries each address in its `workstation_addresses` and uses the first that answers on port 22, and a workstation that answers on none is left out of the run instead of failing it. The laptop has three addresses (docked Ethernet, home Wi-Fi, WireGuard), so its host key is pinned at all three, and `ssh laptop` picks whichever answers.
 
 ## 1. First run, from the laptop
 

@@ -1,0 +1,12 @@
+---
+# ============================================================
+# workstation-reach role defaults
+# ============================================================
+
+# The workstation to find. site.yml finds the host its play is running on;
+# roles/control-node passes each other workstation it has to reach.
+workstation_reach_host: "{{ inventory_hostname }}"
+
+# Seconds to wait for SSH on each address. An address that is down costs
+# this once per run, since the answer is kept for the rest of the run.
+workstation_reach_timeout: 3

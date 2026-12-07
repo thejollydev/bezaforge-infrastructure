@@ -1,0 +1,47 @@
+---
+# ============================================================
+# workstation-reach role — which address a workstation answers on
+# ============================================================
+# Work runs on either workstation (2026-12-07), so a run may start on the
+# laptop or on forge-station, and the other one may be anywhere or off.
+# group_vars/workstations makes the machine the run starts on `local`; every
+# other workstation is reached over SSH at the first address in its
+# `workstation_addresses` that answers on port 22. The laptop has three: its
+# docked Ethernet, home Wi-Fi and WireGuard.
+#
+# This records two facts on the workstation, kept for the rest of the run:
+#   workstation_reachable  whether it can be reached at all
+#   ansible_host           the address that answered (set_fact outranks the
+#                          inventory, so every later task connects there)
+# A workstation nothing answers for is left out by site.yml rather than
+# failing the run: being away or switched off is not an error.
+
+- name: Try each of the workstation's addresses for SSH
+  ansible.builtin.wait_for:
+    host: "{{ item }}"
+    port: 22
+    timeout: "{{ workstation_reach_timeout }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  failed_when: false
+  register: workstation_reach_probe
+  loop: "{{ hostvars[workstation_reach_host].workstation_addresses }}"
+  when:
+    - hostvars[workstation_reach_host].workstation_reachable is not defined
+    - hostvars[workstation_reach_host].ansible_connection != 'local'
+
+# wait_for returns `state` only when the port answered.
+- name: Record whether and where it answers
+  ansible.builtin.set_fact:
+    workstation_reachable: "{{ workstation_reach_local or (workstation_reach_answering | length > 0) }}"
+    ansible_host: "{{ workstation_reach_answering | first | default(hostvars[workstation_reach_host].workstation_addresses | first) }}"
+  delegate_to: "{{ workstation_reach_host }}"
+  delegate_facts: true
+  when: hostvars[workstation_reach_host].workstation_reachable is not defined
+  vars:
+    workstation_reach_local: "{{ hostvars[workstation_reach_host].ansible_connection == 'local' }}"
+    workstation_reach_answering: >-
+      {{ workstation_reach_probe.results | default([])
+         | selectattr('state', 'defined')
+         | map(attribute='item') | list }}
