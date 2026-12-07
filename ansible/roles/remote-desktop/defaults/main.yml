@@ -39,6 +39,16 @@ remote_desktop_dm_config: /etc/plasmalogin.conf
 # lock appears and that KRdp can still connect afterwards.
 remote_desktop_lock_on_login: true
 
+# Secrets an app keeps for the account (Claude Desktop's sign-in, for one)
+# go to the login keyring, gnome-keyring's. Behind an autologin the session
+# never has the password to unlock one, so the role makes it open, with no
+# password, and nothing asks after a reboot. The disk is not encrypted, so
+# whoever has the drive can read what is in it; whoever is at the keyboard
+# already has the session. KWallet is the same: its `kdewallet` is made by
+# hand in KWallet Manager, with no password, as gnome-keyring's open file has
+# no KWallet equivalent that can be written ahead.
+remote_desktop_open_keyring: "{{ remote_desktop_autologin }}"
+
 # ------------------------------------------------------------
 # KRdp
 # ------------------------------------------------------------

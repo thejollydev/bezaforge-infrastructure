@@ -292,10 +292,11 @@ from forge-hypervisor's old encrypted vars into forge-station's
 
 ## 11. Turn on Syncthing Tray
 
-The syncthing role installs Syncthing Tray on both workstations. Once on
-each: start **Syncthing Tray** from the application menu, let its setup
-wizard take the settings from the local Syncthing, and turn on its
-autostart. In Plasma, the **Syncthing** applet can stand in for the icon:
+The syncthing role installs Syncthing Tray on both workstations, writes
+its settings (`~/.config/syncthingtray.ini`, one connection to the local
+Syncthing) where it has none, and starts it at login. Nothing to do by
+hand: after the apply it is in the tray from the next login, or at once
+if started from the application menu. In Plasma, the **Syncthing** applet can stand in for the icon:
 System Tray Settings, Entries. The icon is plain when every folder is up
 to date on this machine; the other machine's progress is under its
 device in the tray's window. Dolphin shows each folder's state as an
