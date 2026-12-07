@@ -217,6 +217,22 @@
       ansible.builtin.meta: end_play
       when: fleet_update | default(false) | bool
       tags: always
+    # Then find the address the workstation answers on, or leave it out of
+    # the play: the machine the run starts on is local, the other one may be
+    # away or off (roles/workstation-reach, group_vars/workstations). Every
+    # workstation play repeats both steps; the answer is found once a run.
+    - &workstation_reach
+      name: Find the address the workstation answers on
+      ansible.builtin.include_role:
+        name: workstation-reach
+        apply:
+          tags: always
+      tags: always
+    - &workstation_skip_unreachable
+      name: Leave the workstation out when nothing answers
+      ansible.builtin.meta: end_host
+      when: not (workstation_reachable | default(true) | bool)
+      tags: always
     - name: Gather facts
       ansible.builtin.setup:
       tags: always
@@ -255,6 +271,8 @@
   become: true
   gather_facts: false
   pre_tasks:
+    - *workstation_reach
+    - *workstation_skip_unreachable
     - name: Gather facts
       ansible.builtin.setup:
       tags: always
@@ -286,6 +304,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: gpu-nvidia
       tags: gpu-nvidia
@@ -298,6 +318,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: gpu-amd
       tags: gpu-amd
@@ -308,6 +330,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: hardware
       tags: hardware
@@ -318,6 +342,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: shell
       tags: shell
@@ -342,6 +368,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: control-node
       tags: control-node
@@ -352,6 +380,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: audio
       tags: audio
@@ -383,6 +413,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: remote-desktop
       tags: remote-desktop
@@ -396,6 +428,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: lemonade
       tags: lemonade
@@ -412,6 +446,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: gaming
       tags: gaming
@@ -424,6 +460,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     - role: winboat
       tags: winboat
@@ -437,6 +475,8 @@
   gather_facts: false
   pre_tasks:
     - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
   roles:
     # The laptop's `services`, renamed because the servers have one by that
     # name: it enables the workstation's system and user units.

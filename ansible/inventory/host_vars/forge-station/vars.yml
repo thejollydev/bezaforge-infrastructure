@@ -11,21 +11,17 @@
 # site.yml), written against the pool layout after the reshape (#1972).
 
 # Connection
-# It is managed over SSH, so there is no `ansible_connection: local` as on
-# the laptop. Its address is 10.10.10.10, the hypervisor's, so the NFS,
-# Samba, backup and Syncthing settings that name it stay right (chosen
-# 2026-12-01). The cut-over (#1969) set it here in the same change that
-# removed forge-hypervisor from the inventory, once Arch held the address.
+# Local when a run starts on forge-station, SSH from anywhere else, with the
+# user and the no-pty setting that go with it (group_vars/workstations).
+# Its address is 10.10.10.10, the hypervisor's, so the NFS, Samba, backup
+# and Syncthing settings that name it stay right (chosen 2026-12-01). The
+# cut-over (#1969) set it here in the same change that removed
+# forge-hypervisor from the inventory, once Arch held the address.
+# ansible_host stays for the plays that do not run roles/workstation-reach
+# (update.yml, health.yml); workstation_addresses is what that role tries.
 ansible_host: 10.10.10.10
-ansible_user: "{{ workstation_user }}"
-
-# No pseudo-terminal for module runs. Arch's /etc/pam.d/sudo starts a
-# pam_systemd session (class=none, systemd 262), which writes an OSC 3008
-# escape to the terminal when sudo exits. Over Ansible's default `ssh -tt`
-# that escape lands after the module's JSON, and every become task warned
-# "Module invocation had junk after the JSON data" (found 2026-12-05). The
-# become password still reaches sudo on stdin without a pty.
-ansible_ssh_use_tty: false
+workstation_addresses:
+  - 10.10.10.10
 
 # Machine identity. The name is the infrastructure's own, like forge-ops, so
 # it is not private and needs no vault entry.

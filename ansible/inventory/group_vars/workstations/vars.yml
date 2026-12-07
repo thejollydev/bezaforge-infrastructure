@@ -1,0 +1,23 @@
+---
+# ============================================================
+# How Ansible reaches a workstation
+# ============================================================
+# Work runs on either workstation, the laptop or forge-station, whichever
+# is in use (2026-12-07). So the machine a run starts on configures itself
+# with a local connection, as the laptop always has (ADR ANSIB-0007), and
+# reaches the other one over SSH. The test compares the machine the run
+# starts on with each workstation's own `hostname` (its host_vars).
+#
+# Which address SSH uses is decided per run by roles/workstation-reach,
+# from each workstation's `workstation_addresses`, and a workstation that
+# answers on none of them is left out of the run rather than failing it.
+ansible_connection: "{{ 'local' if (lookup('ansible.builtin.pipe', 'uname -n') | lower) == (hostname | lower) else 'ssh' }}"
+ansible_user: "{{ workstation_user }}"
+
+# No pseudo-terminal for module runs over SSH. Arch's /etc/pam.d/sudo starts
+# a pam_systemd session (class=none, systemd 262), which writes an OSC 3008
+# escape to the terminal when sudo exits. Over Ansible's default `ssh -tt`
+# that escape lands after the module's JSON, and every become task warned
+# "Module invocation had junk after the JSON data" (found on forge-station
+# 2026-12-05). The become password still reaches sudo on stdin without a pty.
+ansible_ssh_use_tty: false

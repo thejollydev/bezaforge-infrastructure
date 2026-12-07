@@ -1,6 +1,13 @@
 ---
 # Connection
-ansible_connection: local
+# Local when a run starts on the laptop, SSH from anywhere else
+# (group_vars/workstations). Over SSH it is reached at the first of these
+# that answers, in this order, and left out of the run when none does
+# (roles/workstation-reach). All three are Omada DHCP reservations.
+workstation_addresses:
+  - 10.10.10.101   # docked at the desk, Ethernet
+  - 10.10.40.99    # home Wi-Fi
+  - 10.10.99.99    # WireGuard, away from home
 
 # Machine identity
 # The machine's own hostname is private (#1335), so it is in vault.yml.
