@@ -275,12 +275,20 @@ syncthing_home_folders:
   # one: on 2026-12-06 it ran at 17:00:49, and Syncthing stopped the folder
   # three seconds later with "folder marker missing". .stignore is a file
   # the role writes and Syncthing never syncs.
+  #
+  # The same cleanup is why memory/ is (?d), deletable. A project directory
+  # with no transcript but an empty memory/ reaches the other machine empty,
+  # since memory/ is not synced; the cleanup there deletes it, and without
+  # (?d) this machine cannot follow, because the ignored memory/ is in the
+  # way: "directory has been deleted on a remote device but contains ignored
+  # files" (2026-12-06, -home-joseph-Life-Gaming and a scratch workspace).
+  # Durable memory lives in the vault, so a memory/ goes with its directory.
   - id: claude-projects
     label: Claude sessions
     home_path: .claude/projects
     marker_name: .stignore
     ignore_patterns:
-      - /*/memory
+      - (?d)/*/memory
   # Codex's session files (ADR 0016), for `codex resume`. Its databases in
   # ~/.codex are rewritten while Codex runs and stay machine-local.
   - id: codex-sessions
