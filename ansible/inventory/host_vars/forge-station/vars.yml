@@ -278,3 +278,21 @@ restic_snapshot_excludes: >-
      + [workstation_user ~ '/.claude/projects/*/memory',
         workstation_user ~ '/.local/state/syncthing/index-v2',
         workstation_user ~ '/.local/state/syncthing/syncthing.lock'] }}
+
+# Nightly package updates (roles/auto-update), the AUR included, never a
+# reboot. After the 04:00 backup; it waits while a backup, snapshot copy or
+# scrub is still running, and gives up for the night at 08:00. The kernel is
+# held back when ZFS is not built for it, as in the fleet update.
+auto_update_mode: apply
+auto_update_schedule: "*-*-* 05:45:00"
+auto_update_wait_units:
+  - bezaforge-restic-backup.service
+  - bezaforge-restic-check.service
+  - bezaforge-syncoid.service
+  - sanoid.service
+  - gdrive-replica.service
+  - zfs-scrub@bezapool.service
+  - zfs-scrub@backuppool.service
+auto_update_zfs_kernels:
+  - linux-lts
+  - linux-lts-headers

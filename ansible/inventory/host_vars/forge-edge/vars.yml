@@ -103,3 +103,8 @@ host_watch_targets:
     address: 10.10.20.20
     dns_name: bezaforge.dev
 host_watch_discord_webhook_url: "{{ hostvars['forge-ops'].grafana_discord_webhook_url }}"
+
+# Nightly package updates (roles/auto-update), never a reboot. First of the
+# three, while AdGuard on forge-ops is up to answer for it.
+auto_update_mode: apply
+auto_update_schedule: "*-*-* 05:15:00"

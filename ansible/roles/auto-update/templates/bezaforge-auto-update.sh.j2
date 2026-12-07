@@ -1,0 +1,214 @@
+#jinja2: comment_start_string:'[%#', comment_end_string:'#%]'
+#!/usr/bin/env bash
+# ============================================================
+# bezaforge-auto-update — managed by Ansible (roles/auto-update)
+#
+# {{ auto_update_mode }} mode on {{ inventory_hostname }}.
+#   apply   update every package, then report anything that needs the
+#           owner: a failure, a held kernel, a skipped night, a reboot
+#   notify  report what is waiting, and change nothing
+#
+# Never reboots. Reports go to Discord; a run with nothing to say posts
+# nothing. The log is in the journal:
+#   journalctl -u bezaforge-auto-update.service
+#
+# --ack-news   (Arch) the owner has read Arch's latest manual-intervention
+#              notice and dealt with it; nightly updates resume.
+# ============================================================
+set -uo pipefail
+
+HOST="{{ inventory_hostname }}"
+MODE="{{ auto_update_mode }}"
+OS="{{ 'arch' if ansible_facts['os_family'] == 'Archlinux' else 'debian' }}"
+STATE_DIR=/var/lib/bezaforge-auto-update
+NEWS_ACK="${STATE_DIR}/news-acknowledged"
+ENV_FILE=/etc/bezaforge/auto-update.env
+WAIT_UNITS=({% for u in auto_update_wait_units %}"{{ u }}" {% endfor %})
+DEADLINE="{{ auto_update_deadline }}"
+{% if ansible_facts['os_family'] == 'Archlinux' %}
+AUR_USER="{{ workstation_user }}"
+AUR="{{ auto_update_aur | bool | lower }}"
+ZFS_KERNELS="{{ auto_update_zfs_kernels | join(',') }}"
+{% endif %}
+
+# shellcheck source=/dev/null
+[[ -r "${ENV_FILE}" ]] && . "${ENV_FILE}"
+
+log() { echo "$*"; }
+
+# One Discord message. The text goes through python's json, so quotes and
+# newlines in package output cannot break the payload.
+notify() {
+    local text="$1"
+    log "report: ${text}"
+    if [[ -z "${DISCORD_WEBHOOK_URL:-}" ]]; then
+        log "no webhook configured; report not sent"
+        return 0
+    fi
+    python3 -c 'import json, sys; print(json.dumps({"content": sys.argv[1][:1900]}))' "${text}" \
+        | curl -fsS --retry 5 --retry-delay 30 --retry-all-errors \
+            -H 'Content-Type: application/json' --data-binary @- \
+            "${DISCORD_WEBHOOK_URL}" > /dev/null \
+        || log "the Discord report failed"
+}
+
+fail() {
+    notify "**${HOST}**: the nightly update failed: $1"$'\n```\n'"$(tail -n 15 "${OUT}" 2>/dev/null)"$'\n```'
+    exit 1
+}
+
+OUT="$(mktemp)"
+trap 'rm -f "${OUT}"' EXIT
+
+# ------------------------------------------------------------
+# --ack-news
+# ------------------------------------------------------------
+if [[ "${1:-}" == "--ack-news" ]]; then
+    mkdir -p "${STATE_DIR}"
+    date -u +%s > "${NEWS_ACK}"
+    echo "Arch news acknowledged; the next nightly run updates again."
+    exit 0
+fi
+
+# ------------------------------------------------------------
+# Reboot needed? Read before and after an update.
+# ------------------------------------------------------------
+reboot_reason() {
+    if [[ "${OS}" == "arch" ]]; then
+        # Arch removes a kernel's modules when it is upgraded, so a running
+        # kernel with no module directory is one the next boot replaces.
+        [[ -d "/usr/lib/modules/$(uname -r)" ]] || echo "the kernel was upgraded (running $(uname -r))"
+    else
+        [[ -f /var/run/reboot-required ]] && echo "$(cat /var/run/reboot-required.pkgs 2>/dev/null | sort -u | tr '\n' ' ' | sed 's/ $//') asked for one"
+    fi
+    return 0
+}
+
+# ------------------------------------------------------------
+# notify: say what is waiting, change nothing
+# ------------------------------------------------------------
+if [[ "${MODE}" == "notify" ]]; then
+    repo=0 aur=0
+    if [[ "${OS}" == "arch" ]]; then
+        # checkupdates reads a copy of the databases, so this never leaves
+        # the system half-synced the way a bare pacman -Sy would.
+        repo="$(checkupdates 2> /dev/null | wc -l)"
+        [[ "${AUR}" == "true" ]] && aur="$(runuser -u "${AUR_USER}" -- paru -Qua 2> /dev/null | grep -vc '\[ignored\]')"
+        how='`sudo pacman -Syu && paru -Sua`'
+    else
+        apt-get update -qq > /dev/null 2>&1
+        repo="$(apt-get -s --with-new-pkgs upgrade | grep -c '^Inst ')"
+        how='`sudo apt update && sudo apt upgrade`'
+    fi
+    reason="$(reboot_reason)"
+    msg=""
+    if (( repo + aur > 0 )); then
+        msg="**${HOST}**: ${repo} package update(s)"
+        (( aur > 0 )) && msg+=" and ${aur} AUR update(s)"
+        msg+=" waiting. ${how}"
+    fi
+    [[ -n "${reason}" ]] && msg+="${msg:+$'\n'}**${HOST}** needs a reboot: ${reason}."
+    [[ -n "${msg}" ]] && notify "${msg}"
+    log "notify: ${repo} repository, ${aur} AUR, reboot: ${reason:-no}"
+    exit 0
+fi
+
+# ------------------------------------------------------------
+# apply: wait for the backups, then update
+# ------------------------------------------------------------
+deadline_s="$(date -d "${DEADLINE}" +%s)"
+while :; do
+    busy=()
+    for u in "${WAIT_UNITS[@]}"; do
+        systemctl is-active --quiet "${u}" && busy+=("${u}")
+    done
+    (( ${#busy[@]} == 0 )) && break
+    if (( $(date +%s) >= deadline_s )); then
+        notify "**${HOST}**: no update tonight. ${busy[*]} was still running at ${DEADLINE}; tomorrow night tries again."
+        exit 0
+    fi
+    log "waiting for ${busy[*]}"
+    sleep 60
+done
+
+summary=()
+
+if [[ "${OS}" == "arch" ]]; then
+    # Arch posts a notice when an upgrade needs a hand. A blind -Syu past
+    # one can break the machine, so the nightly run stops until the owner
+    # has read it and run --ack-news.
+    mkdir -p "${STATE_DIR}"
+    [[ -f "${NEWS_ACK}" ]] || date -u +%s > "${NEWS_ACK}"
+    news="$(curl -fsS --retry 3 --max-time 60 https://archlinux.org/feeds/news/ 2> /dev/null \
+        | python3 -c '
+import sys, email.utils, xml.etree.ElementTree as ET
+ack = float(sys.argv[1])
+try:
+    root = ET.fromstring(sys.stdin.read())
+except ET.ParseError:
+    sys.exit(0)
+for item in root.iter("item"):
+    title = item.findtext("title") or ""
+    when = email.utils.parsedate_to_datetime(item.findtext("pubDate") or "").timestamp()
+    if when > ack and "intervention" in title.lower():
+        print(title + " — " + (item.findtext("link") or ""))
+' "$(cat "${NEWS_ACK}")")"
+    if [[ -n "${news}" ]]; then
+        notify "**${HOST}**: no update tonight. Arch posted a notice that needs a hand first:"$'\n'"${news}"$'\n'"Once it is dealt with: \`sudo bezaforge-auto-update --ack-news\`"
+        exit 0
+    fi
+
+    # checkupdates syncs a copy of the databases, so the count is current
+    # without a pacman -Sy of its own.
+    pending="$(checkupdates 2> /dev/null | wc -l)"
+    log "pacman -Syu"
+    if ! pacman -Syu --noconfirm > "${OUT}" 2>&1; then
+        # The ZFS module is built for one exact kernel. When Arch ships a
+        # kernel before archzfs has rebuilt for it, pacman refuses the whole
+        # upgrade; everything else goes ahead and the kernel waits.
+        if [[ -n "${ZFS_KERNELS}" ]] && grep -q 'breaks dependency .*required by zfs-' "${OUT}"; then
+            log "ZFS is not built for the new kernel; holding ${ZFS_KERNELS}"
+            pacman -Syu --noconfirm --ignore "${ZFS_KERNELS}" > "${OUT}" 2>&1 || fail "pacman -Syu, with the kernel held back"
+            summary+=("held back ${ZFS_KERNELS}: ZFS is not built for the new kernel yet")
+        else
+            fail "pacman -Syu"
+        fi
+    fi
+    cat "${OUT}"
+    summary+=("${pending} package(s) updated")
+
+    if [[ "${AUR}" == "true" ]]; then
+        log "paru -Sua"
+        # As the user: makepkg refuses root, and paru installs what it built
+        # through the user's sudo rule for pacman (roles/base).
+        if ! runuser -u "${AUR_USER}" -- env HOME="$(getent passwd "${AUR_USER}" | cut -d: -f6)" \
+                paru -Sua --noconfirm --skipreview > "${OUT}" 2>&1; then
+            cat "${OUT}"
+            fail "paru -Sua (the AUR)"
+        fi
+        cat "${OUT}"
+    fi
+else
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq > "${OUT}" 2>&1 || fail "apt-get update"
+    pending="$(apt-get -s --with-new-pkgs upgrade | grep -c '^Inst ')"
+    log "apt-get upgrade (${pending} pending)"
+    # --with-new-pkgs takes a new kernel, never removes a package; the old
+    # configuration files stay where a package ships a new one.
+    apt-get -y -o DPkg::Lock::Timeout=900 \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+        --with-new-pkgs upgrade > "${OUT}" 2>&1 || fail "apt-get upgrade"
+    cat "${OUT}"
+    apt-get -y -o DPkg::Lock::Timeout=900 autoremove --purge > "${OUT}" 2>&1 || fail "apt-get autoremove"
+    summary+=("${pending} package(s) updated")
+fi
+
+reason="$(reboot_reason)"
+log "done: ${summary[*]}; reboot: ${reason:-no}"
+msg=""
+for s in "${summary[@]}"; do
+    [[ "${s}" == held* ]] && msg+="**${HOST}**: ${s}."$'\n'
+done
+[[ -n "${reason}" ]] && msg+="**${HOST}** needs a reboot: ${reason}. It will not reboot by itself."
+[[ -n "${msg}" ]] && notify "${msg}"
+exit 0

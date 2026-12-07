@@ -1,0 +1,39 @@
+---
+# ============================================================
+# Package updates on a timer (2026-12-06)
+# ============================================================
+# The owner's ruling: every machine takes its updates daily, the AUR
+# included, and a machine never reboots by itself. When one needs a reboot
+# he hears about it on Discord, so a reboot never drops a session he is
+# using from somewhere else.
+#
+#   apply   the servers and forge-station: update nightly, after their own
+#           backups, and report a failure, a held kernel, a skipped night
+#           or a reboot that is needed
+#   notify  the laptop, which is off as often as on: once a day, or at the
+#           next boot when it was off, say what is waiting
+#   off     nothing (the default)
+auto_update_mode: "off"
+
+# systemd OnCalendar for the timer. Persistent, so a run missed while the
+# machine was off happens at the next boot.
+auto_update_schedule: "*-*-* 05:30:00"
+
+# apply only: units that must not be running while packages change, such as
+# the backups. The run waits for them to finish, and gives up for the night
+# at auto_update_deadline (HH:MM, local) rather than cut one short.
+auto_update_wait_units: []
+auto_update_deadline: "08:00"
+
+# Arch, apply only: build and install AUR updates too, as the workstation
+# user (paru -Sua), unreviewed. The owner chose this on 2026-12-06; paru's
+# review stays on for every run he makes by hand (roles/base).
+auto_update_aur: true
+
+# Arch only: the kernel packages to leave out when pacman refuses an upgrade
+# because ZFS is not built for the new kernel yet, as the fleet update does
+# (roles/os-update). Empty on a machine without ZFS.
+auto_update_zfs_kernels: []
+
+# Where reports go: the Discord webhook Grafana alerts through.
+auto_update_discord_webhook_url: "{{ hostvars['forge-ops'].grafana_discord_webhook_url }}"

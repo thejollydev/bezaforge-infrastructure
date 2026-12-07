@@ -1,0 +1,75 @@
+---
+# Package updates on a timer, never a reboot (defaults/main.yml). A host
+# with auto_update_mode "off" has the timer stopped, if it ever had one.
+
+# The workstations' services play does not gather facts, and a run with
+# --tags auto-update may reach this before anything else has.
+- name: Read the operating system
+  ansible.builtin.setup:
+    gather_subset: [min]
+  when: ansible_facts['os_family'] is not defined
+
+- name: Set up the update timer
+  when: auto_update_mode != 'off'
+  block:
+    # checkupdates, which counts pending updates from a copy of the
+    # package databases.
+    - name: Install pacman-contrib
+      community.general.pacman:
+        name: pacman-contrib
+        state: present
+      when: ansible_facts['os_family'] == 'Archlinux'
+
+    - name: Create the configuration directory
+      ansible.builtin.file:
+        path: /etc/bezaforge
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Write the Discord webhook for the update reports
+      ansible.builtin.copy:
+        dest: /etc/bezaforge/auto-update.env
+        content: "DISCORD_WEBHOOK_URL={{ auto_update_discord_webhook_url }}\n"
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+
+    - name: Install the update script
+      ansible.builtin.template:
+        src: bezaforge-auto-update.sh.j2
+        dest: /usr/local/sbin/bezaforge-auto-update
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install the update service and timer
+      ansible.builtin.template:
+        src: "bezaforge-auto-update.{{ item }}.j2"
+        dest: "/etc/systemd/system/bezaforge-auto-update.{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - service
+        - timer
+      notify: Reload systemd for the update timer
+
+    - name: Reload systemd before enabling the timer
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable the update timer
+      ansible.builtin.systemd:
+        name: bezaforge-auto-update.timer
+        enabled: true
+        state: started
+
+- name: Stop the update timer where updates are off
+  ansible.builtin.systemd:
+    name: bezaforge-auto-update.timer
+    enabled: false
+    state: stopped
+  when: auto_update_mode == 'off'
+  failed_when: false
