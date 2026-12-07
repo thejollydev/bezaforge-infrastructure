@@ -192,7 +192,9 @@ def _fields(b, path="", depth=0):
     return out
 
 
-PROJECT_PATH = re.compile(rb"/(?:home|Users)/[^/\s\"']+/Projects/([A-Za-z0-9._-]+)")
+# A repository is the first lowercase folder under ~/Projects or ~/Life: a capitalised
+# folder only groups repositories (layout A, 2026-12-07), as in Projects/BezaCore-Labs/never4ga.
+PROJECT_PATH = re.compile(rb"/(?:home|Users)/[^/\s\"']+/(?:Projects|Life)/(?:[A-Z][A-Za-z0-9._-]*/)*([a-z0-9][A-Za-z0-9._-]*)")
 
 
 def read_antigravity(path, unknown):

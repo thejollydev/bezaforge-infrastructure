@@ -56,7 +56,7 @@ Adds the receive-only folder, its snapshots, and the read-only NFS export
 to forge-ops.
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-hypervisor --tags syncthing,sanoid,nfs-server --ask-vault-pass
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-hypervisor --tags syncthing,sanoid,nfs-server --ask-vault-pass
 ```
 
 ### 3. File Browser
@@ -65,7 +65,7 @@ Mounts the export on forge-ops and starts File Browser with it
 (`docs/runbooks/filebrowser-on-forge-ops.md`).
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-ops --tags common,docker,filebrowser --ask-become-pass --ask-vault-pass
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && ansible-playbook site.yml --limit forge-ops --tags common,docker,filebrowser --ask-become-pass --ask-vault-pass
 ```
 
 ### 4. The laptop side (by hand)
@@ -74,14 +74,14 @@ The ignore file goes first, so the first scan already leaves secrets out.
 Write it from the same list the server uses:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && { echo '// Same patterns as syncthing_projects_ignore_patterns (group_vars/all). Not synced; keep them in step.'; python3 -c 'import yaml; [print(p) for p in yaml.safe_load(open("inventory/group_vars/all/vars.yml"))["syncthing_projects_ignore_patterns"]]'; } > ~/Projects/.stignore && mkdir -p ~/Projects/.stfolder && cat ~/Projects/.stignore
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && { echo '// Same patterns as syncthing_projects_ignore_patterns (group_vars/all). Not synced; keep them in step.'; python3 -c 'import yaml; [print(p) for p in yaml.safe_load(open("inventory/group_vars/all/vars.yml"))["syncthing_projects_ignore_patterns"]]'; } > ~/Projects/.stignore && mkdir -p ~/Projects/.stfolder && cat ~/Projects/.stignore
 ```
 
 Then add the folder, send-only, shared with the hypervisor (its ID is
 `syncthing_device_id` in `host_vars/forge-hypervisor`):
 
 ```bash
-K=$(grep -o '<apikey>[^<]*' ~/.local/state/syncthing/config.xml | cut -d'>' -f2); ME=$(syncthing device-id); HV=$(grep -oP '^syncthing_device_id: \K\S+' ~/Projects/bezaforge-infrastructure/ansible/inventory/host_vars/forge-hypervisor/vars.yml); curl -fsS -X POST -H "X-API-Key: $K" -H 'Content-Type: application/json' http://127.0.0.1:8384/rest/config/folders -d "{\"id\":\"projects\",\"label\":\"Projects\",\"path\":\"$HOME/Projects\",\"type\":\"sendonly\",\"fsWatcherEnabled\":true,\"rescanIntervalS\":3600,\"devices\":[{\"deviceID\":\"$ME\"},{\"deviceID\":\"$HV\"}]}" && echo "folder added"
+K=$(grep -o '<apikey>[^<]*' ~/.local/state/syncthing/config.xml | cut -d'>' -f2); ME=$(syncthing device-id); HV=$(grep -oP '^syncthing_device_id: \K\S+' ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible/inventory/host_vars/forge-hypervisor/vars.yml); curl -fsS -X POST -H "X-API-Key: $K" -H 'Content-Type: application/json' http://127.0.0.1:8384/rest/config/folders -d "{\"id\":\"projects\",\"label\":\"Projects\",\"path\":\"$HOME/Projects\",\"type\":\"sendonly\",\"fsWatcherEnabled\":true,\"rescanIntervalS\":3600,\"devices\":[{\"deviceID\":\"$ME\"},{\"deviceID\":\"$HV\"}]}" && echo "folder added"
 ```
 
 The first send is about 43 GB, most of it `video-projects`.

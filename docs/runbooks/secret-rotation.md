@@ -141,7 +141,7 @@ docker exec -it gitea-db psql -U gitea -c "ALTER USER gitea WITH PASSWORD '<new>
 exit
 
 # 3. Edit the vault file
-cd ~/Projects/bezaforge-infrastructure
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure
 ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml --ask-vault-pass
 # update the gitea_db_password: value to <new>
 
@@ -176,13 +176,13 @@ One token, two consumers: Traefik's DNS-01 challenge and the `cloudflare-ddns` c
 2. Update the variable:
 
    ```bash
-   cd ~/Projects/bezaforge-infrastructure && ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml --ask-vault-pass
+   cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml --ask-vault-pass
    ```
 
 3. Deploy to both consumers. Both containers are recreated, so every route behind Traefik drops for a few seconds:
 
    ```bash
-   cd ~/Projects/bezaforge-infrastructure && ansible-playbook ansible/site.yml --tags traefik,services --limit forge-ops --ask-become-pass --ask-vault-pass
+   cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible/site.yml --tags traefik,services --limit forge-ops --ask-become-pass --ask-vault-pass
    ```
 
 4. Verify read-only on forge-ops. `cloudflare-ddns` checks the token when it starts, and both hashes must match:

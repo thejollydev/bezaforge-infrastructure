@@ -14,7 +14,7 @@ The targets are every server, the control node itself, and the other workstation
 forge-station cannot reach the fleet before this has run, so the first run comes from the laptop, which can:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure && git switch main && git pull && ansible-playbook ansible/site.yml --limit forge-station --tags control-node
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && git switch main && git pull && ansible-playbook ansible/site.yml --limit forge-station --tags control-node
 ```
 
 `--limit forge-station` still reaches forge-ops and forge-edge: their host keys are read and the key is added there by delegation.
@@ -56,5 +56,5 @@ for h in forge-ops forge-edge forge-station; do ssh -o BatchMode=yes "$h" hostna
 Then a run from forge-station itself should change nothing:
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-station --tags control-node
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-station --tags control-node
 ```

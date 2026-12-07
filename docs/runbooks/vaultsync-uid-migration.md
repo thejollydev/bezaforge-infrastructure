@@ -22,7 +22,7 @@ Unmount on forge-ops (step 2) **before** removing the export on the hypervisor (
 ## 1. forge-ops: drop gdrive from Docker's mount dependencies
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible forge-ops -b --ask-become-pass --ask-vault-pass -m template -a "src=roles/docker/templates/wait-for-nfs.conf.j2 dest=/etc/systemd/system/docker.service.d/wait-for-nfs.conf mode=0644" && ansible forge-ops -b --ask-become-pass --ask-vault-pass -m systemd -a "daemon_reload=true"
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && ansible forge-ops -b --ask-become-pass --ask-vault-pass -m template -a "src=roles/docker/templates/wait-for-nfs.conf.j2 dest=/etc/systemd/system/docker.service.d/wait-for-nfs.conf mode=0644" && ansible forge-ops -b --ask-become-pass --ask-vault-pass -m systemd -a "daemon_reload=true"
 ```
 
 Expect the drop-in to name only `/mnt/bezapool/forge-ops-backup`. Docker does not restart.
@@ -30,7 +30,7 @@ Expect the drop-in to name only `/mnt/bezapool/forge-ops-backup`. Docker does no
 ## 2. forge-ops (and the other `common` hosts): unmount and deploy `common`
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml -l forge-ops,forge-ai,forge-agents --tags common --ask-become-pass --ask-vault-pass
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && ansible-playbook site.yml -l forge-ops,forge-ai,forge-agents --tags common --ask-become-pass --ask-vault-pass
 ```
 
 forge-ops reports `changed` on "Unmount retired NFS shares and remove them from fstab". forge-ai and forge-agents run it only to update their deploy stamps (they have `nfs_client: false`).
@@ -52,7 +52,7 @@ ZFS snapshots are read-only and keep the old numbers. A file restored from a sna
 ## 4. Hypervisor: converge and restart through the roles
 
 ```bash
-cd ~/Projects/bezaforge-infrastructure/ansible && ansible-playbook site.yml -l forge-hypervisor --tags gdrive-replica,syncthing --ask-become-pass --ask-vault-pass
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible && ansible-playbook site.yml -l forge-hypervisor --tags gdrive-replica,syncthing --ask-become-pass --ask-vault-pass
 ```
 
 The user and group tasks should report `ok`, because step 3 already made them match. The roles start `gdrive-replica.timer`, `syncthing@vaultsync` and the sync-check timer again.
