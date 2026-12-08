@@ -55,6 +55,7 @@ ai_tools_opt: "{{ workstation_home }}/.local/opt"
 ai_tools_bin: "{{ workstation_home }}/.local/bin"
 ai_tools_desktop: "{{ workstation_home }}/.local/share/applications"
 ai_tools_icons: "{{ workstation_home }}/.local/share/icons/hicolor/512x512/apps"
+ai_tools_autostart_dir: "{{ workstation_home }}/.config/autostart"
 
 # Global npm packages that are AI CLIs. Kept here rather than in dev-tools so
 # every AI tool is reachable under one --tags ai-tools.
@@ -66,6 +67,32 @@ ai_tools_npm_packages:
 ai_tools_uv_packages:
   - name: never4ga
     source: git+https://github.com/BezaCore-Labs/never4ga
+
+# Desktop apps started when the user logs in (#2034). Each becomes an XDG
+# autostart entry in ~/.config/autostart, under the name of the app's own
+# desktop file, so the desktop's Autostart settings page shows and edits the
+# same entry rather than adding a second. An empty list removes nothing and
+# starts nothing.
+#
+# Only Claude has a switch for starting without its window: `--startup`, the
+# argument its own launch-at-login uses, leaves it in the system tray.
+# ChatGPT and Antigravity have none, so their windows open.
+#
+# Claude's desktop app is installed by roles/apps-aur, not here; its entry is
+# kept with the other two so the three are one list.
+ai_tools_autostart:
+  - file: com.anthropic.Claude.desktop
+    name: Claude
+    exec: claude-desktop --startup
+    icon: claude-desktop
+  - file: chatgpt.desktop
+    name: ChatGPT
+    exec: chatgpt
+    icon: chatgpt
+  - file: antigravity.desktop
+    name: Antigravity
+    exec: "{{ ai_tools_antigravity_appimage }}"
+    icon: antigravity
 
 # The key OpenAI signs its pacman repository with (uid "Codex Linux
 # Repository"). The public key is files/openai-chatgpt.asc; this is what it

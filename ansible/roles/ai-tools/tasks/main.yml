@@ -469,3 +469,33 @@
     label: "{{ item.name }}"
   when: item.name not in (ai_tools_uv_tools.stdout_lines | map('split') | map('first'))
   changed_when: true
+
+# ------------------------------------------------------------
+# Started at login (#2034)
+# ------------------------------------------------------------
+# XDG autostart entries, which Plasma runs through systemd once the desktop
+# is up, tray included. See ai_tools_autostart in defaults/main.yml for
+# which apps, and why only one of them starts without its window.
+- name: Create the autostart directory
+  become: false
+  ansible.builtin.file:
+    path: "{{ ai_tools_autostart_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Start the AI desktop apps at login
+  become: false
+  ansible.builtin.copy:
+    dest: "{{ ai_tools_autostart_dir }}/{{ item.file }}"
+    mode: "0644"
+    content: |
+      [Desktop Entry]
+      Type=Application
+      Name={{ item.name }}
+      Comment=Managed by the ai-tools role
+      Exec={{ item.exec }}
+      Icon={{ item.icon }}
+      Terminal=false
+  loop: "{{ ai_tools_autostart }}"
+  loop_control:
+    label: "{{ item.name }}"
