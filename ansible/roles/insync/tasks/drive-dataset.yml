@@ -100,6 +100,14 @@
 # zfs-mount.service is ordered before local-fs.target and after nothing
 # that mounts /home, so at boot it could mount the dataset first and have
 # /home mounted over it.
+- name: Create the drop-in directory for zfs-mount.service
+  ansible.builtin.file:
+    path: /etc/systemd/system/zfs-mount.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Mount ZFS datasets after the home directory's filesystem
   ansible.builtin.copy:
     dest: /etc/systemd/system/zfs-mount.service.d/10-after-home.conf
