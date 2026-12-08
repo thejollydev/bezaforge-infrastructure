@@ -22,16 +22,16 @@ Three reasons, same spirit as the [secret-rotation runbook](secret-rotation.md):
 
 ## The backup layers (what we are drilling)
 
-Per ADR 0001 as amended by ADR 0016 and the pool reshape (#1972). Times are local (Eastern).
+Per ADR 0001 as amended by ADR 0016, the pool reshape (#1972) and the cut-over (layer 3 is the second copies since 2026-12-08). Times are local (Eastern).
 
 | # | Layer | Produces | Schedule | Off-site? | Restore proves |
 |---|-------|----------|----------|-----------|----------------|
-| 1 | **Rebuild from code.** Every host is rebuilt by Ansible from this repository; nothing is restored as a machine image | a running host | on demand | the repository is on GitHub, GitLab and Gitea | A host comes back from bare metal (Drill F covers it on paper) |
+| 1 | **Snapshots.** sanoid on forge-station: `backuppool/forge-ops-backup` (daily 7, weekly 4, monthly 6), `backuppool/forge-erp-backup` (daily 14, weekly 8, monthly 12, yearly 3), `bezapool/files` (daily 14, weekly 8, monthly 6), `backuppool/gdrive` (monthly 12). snapper on both workstations: hourly timeline snapshots of `/` and `/home` (btrfs) | ZFS and btrfs snapshots | sanoid every 15 minutes, snapper hourly | No | File-level undo and point-in-time recovery |
 | 2 | **App-consistent dumps.** forge-ops Postgres (`roles/db-dumps`) and the forge-ops app data rsync (`roles/forge-ops-backup-rsync`) into `backuppool/forge-ops-backup`; ERPNext's `bench backup --with-files` (`roles/forge-erp`, run on forge-ops) into `backuppool/forge-erp-backup` | `.sql.gz` dumps, `data/` trees, bench `.sql.gz` and `.tar` sets | 02:30 dumps, 02:45 rsync, 03:30 ERPNext | Yes, through layer 4 | A database or site restores independent of its host |
-| 3 | **Snapshots.** sanoid on forge-station: `backuppool/forge-ops-backup` (daily 7, weekly 4, monthly 6), `backuppool/forge-erp-backup` (daily 14, weekly 8, monthly 12, yearly 3), `bezapool/files` (daily 14, weekly 8, monthly 6), `backuppool/gdrive` (monthly 12). snapper on both workstations: hourly timeline snapshots of `/` and `/home` (btrfs) | ZFS and btrfs snapshots | sanoid every 15 minutes, snapper hourly | No | File-level undo and point-in-time recovery |
+| 3 | **Second copies.** The home folders mirrored between the two workstations by Syncthing; the monthly one-way rclone copy of Google Drive on `backuppool/gdrive` (1st of the month, 03:30, kept a year by sanoid), with Google's own files exported | a second working copy; monthly Drive exports | continuous; monthly | Drive is itself off-site; the home folders go through layer 4 | A deleted or broken folder or Drive file has a copy that is not the original |
 | 4 | **Off-site.** restic from forge-station to GCS: `/backuppool/forge-ops-backup`, `/backuppool/forge-erp-backup`, `/bezapool/files`, and the workstations' shared home folders (the vault, Syncthing's list, Syncthing's identity) read from a read-only btrfs snapshot of `/home` (ADR 0016) | encrypted restic repository in GCS | 04:00; `restic check` Sundays 05:00 | **Yes (this is the off-site copy)** | Data survives the loss of the house |
 
-**Second copies, not drilled here.** Google Drive lives in Drive itself and on both workstations at `~/GoogleDrive` through Insync; forge-station's copy is on `bezapool/googledrive` and is not snapshotted. The monthly one-way rclone copy on `backuppool/gdrive` (1st of the month, 03:30, kept a year by sanoid) is the undo for a mistake in Drive. The home folders are mirrored between the workstations by Syncthing.
+**Rebuilding a host is not a layer.** Every host is rebuilt by Ansible from this repository (on GitHub, GitLab and Gitea), and nothing is restored as a machine image; Drill F covers it on paper. Google Drive also lives in Drive itself and on both workstations at `~/GoogleDrive` through Insync; forge-station's copy is on `bezapool/googledrive` and is not snapshotted. Insync keeps Google's own files as links and mirrors deletions within minutes, which is why the monthly copy stays (#2031, 2026-12-08).
 
 **Nightly chain:** 02:30 Postgres dumps → 02:45 forge-ops rsync → 03:30 ERPNext bench backup and push → 04:00 restic to GCS. The 04:00 off-site run therefore carries same-night dumps.
 
@@ -43,7 +43,7 @@ Each drill is self-contained and **non-destructive to production**: restores alw
 
 ### Drill A — VM image restore — RETIRED
 
-> **Retired 2026-12-05** with Proxmox. There are no VMs and no vzdump images to restore: hosts are rebuilt from code (layer 1), and `bezapool/vzdump` holds only the last images from before the cut-over (#1971). The procedure and its runs stay in the drill log as the record.
+> **Retired 2026-12-05** with Proxmox. There are no VMs and no vzdump images to restore: hosts are rebuilt from code, and `bezapool/vzdump` holds only the last images from before the cut-over (#1971). The procedure and its runs stay in the drill log as the record.
 
 ### Drill B — Off-site restic restore (layer 4) — *highest DR value, never exercised by ops*
 
@@ -105,7 +105,7 @@ docker exec erpnext-one-backend-1 bench drop-site dr-drill.local --force --no-ba
 
 **Pass =** the scratch site restores and lists the ERPNext apps. The minimum check, if a scratch site is not wanted, is `gunzip -t <TS>-database.sql.gz` to prove the dump is not truncated; a real `bench restore` is the true proof. The same set is also on forge-station in `/backuppool/forge-erp-backup/backups`, with sanoid snapshots behind it.
 
-### Drill E — File-level recovery from snapshots (layer 3)
+### Drill E — File-level recovery from snapshots (layer 1)
 
 ZFS snapshots are browsable read-only under `.zfs/snapshot/`, and snapper's under `/.snapshots` and `/home/.snapshots`: no rollback is needed to recover a file.
 
@@ -252,16 +252,16 @@ drill host; and the real host's gateway and login are untouched.
 
 ---
 
-## Cadence — ratified 2026-07-11, Drill A retired 2026-12-05
+## Cadence — ratified 2026-07-11, changed 2026-12-08
 
 Deliberately lean so it actually gets done by a solo operator. **Two tiers, one anchor date each.**
 
 | When | Drills | Layers | Why |
 |------|--------|--------|-----|
-| **Quarterly** (each quarter-start) | **B — Off-site restic restore** | 4 | The only test of the GCS, password and credentials path. Drill A, its quarterly partner, went with Proxmox; what replaces it in the quarterly tier is not yet decided. |
-| **Annual** (fold onto the Q1 run) | **C — Postgres dump restore** (rotate one service) + **D — ERPNext bench restore** + **E — Snapshot file recovery** + **F — Full DR tabletop** | 2, 2, 3, all | One yearly "everything else" pass: app-level restores (the books and a rotated Postgres service), file-level recovery, and the cross-layer tabletop. |
+| **Quarterly** (each quarter-start) | **B — Off-site restic restore** + **E — Snapshot file recovery** | 4, 1 | B is the only test of the GCS, password and credentials path. E, about ten minutes, is the restore most likely to be needed for real. E took the place of Drill A, the VM-image restore, which went with Proxmox (Joseph, 2026-12-08). |
+| **Annual** (fold onto the Q1 run) | **C — Postgres dump restore** (rotate one service) + **D — ERPNext bench restore** + **F — Full DR tabletop** | 2, 2, all | One yearly "everything else" pass: app-level restores (the books and a rotated Postgres service) and the cross-layer tabletop. |
 
-**Anchor:** run the quarterly **B** at each quarter-start; on the **Q1** run, add the four annual drills (C, D, E, F). A single recurring OpenProject item, *"DR drill — <quarter>"*, keeps it on the radar; the Q1 instance carries the annual add-ons.
+**Anchor:** run the quarterly **B** and **E** at each quarter-start; on the **Q1** run, add the three annual drills (C, D, F). A single recurring OpenProject item, *"DR drill — <quarter>"*, keeps it on the radar; the Q1 instance carries the annual add-ons.
 
 *Rationale for the lean v1: the risk with a solo operator is not the cadence being wrong, it is it being too much ceremony to sustain. Start with the drills that matter most on a habit you will keep, and add rigour later if the pattern holds.*
 
