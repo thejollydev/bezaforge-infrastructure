@@ -1,15 +1,25 @@
 # Architecture
 
-This file is intentionally minimal. The living design record for BezaForge (architecture diagrams, IP allocation, decision records, phase plans and the roadmap) is maintained outside this repository, where the diagrams, sanoid retention rules, backup architecture, NFS chain and per-VM memory layout are kept alongside each other.
+This file is intentionally minimal. The living design record for BezaForge (architecture diagrams, IP allocation, decision records, phase plans and the roadmap) is maintained outside this repository, where the diagrams, sanoid retention rules, backup architecture and NFS chain are kept alongside each other.
+
+## The shape, as of 2026-12-08
+
+Three bare-metal machines and no virtual machines. The inventory (`ansible/inventory/hosts.yml`) is authoritative for which machine is in which group, and `ansible/site.yml` for which roles each group brings.
+
+- **forge-ops**, Debian: every containerised service, ERPNext included.
+- **forge-station**, Arch: the tower. It owns the ZFS pools (`bezapool` for originals, `backuppool` for copies), serves them over Samba and NFS, runs the snapshot, Drive-replica and off-site backup jobs, and runs local inference and game streaming on the GPU. It is also a workstation, in the same groups as the laptop.
+- **forge-edge**, Debian: the secondary resolver, the watch on forge-ops and the mail relay.
+
+Until 2026-12-05 the tower was forge-hypervisor, a Proxmox VE host whose VMs (forge-ai, forge-erp, forge-arcade) were declared in `terraform/`. The VMs were retired, Terraform left the repository in #664, and `docs/runbooks/forge-station-cut-over.md` records the reinstall.
 
 ## Repo-local references that *are* worth checking in
 
 The external record is canonical for design, but a few facts live alongside the code because they're operationally inseparable from it:
 
 - **Service inventory + bezaforge.dev URL table** → `README.md` in this repo (top of file)
-- **Hardware spec + per-VM resource list** → `README.md` (Infrastructure section) and `terraform/vms.tf` (authoritative for VM definitions)
+- **Hardware spec** → `docs/hardware.md`, and the machine table in `README.md`
 - **VLAN ACLs + DNS** → not in repo; configured in the Omada controller UI. The verified live matrix (firewall rules checked against the live gateway 2026-06-26, and DNS configuration) is kept in the external design record. Codifying this in Terraform was evaluated and **declined** (OpenProject #122, 2026-07-31): of three community Omada providers only one covers VLANs/ACLs/port-profiles, and it is four months old, feature-frozen, single-maintainer; none covers DNS rewrites. Omada stays hand-managed.
-- **Backups** → `README.md` (Backups section) summarizes the four-layer architecture.
+- **Backups** → `README.md` (Storage and backups section) summarizes the four layers; `docs/runbooks/dr-restore-drill.md` has the restore drills.
 - **Per-service Docker Compose** → `ansible/roles/services/templates/*-compose.yml.j2`
 - **Per-role secrets schema** → `ansible/inventory/host_vars/*/vault.yml` (ansible-vault encrypted)
 

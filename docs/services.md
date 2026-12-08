@@ -1,6 +1,6 @@
 # Services Reference
 
-All services run on **forge-ops** via Docker Compose.
+All services run on **forge-ops** via Docker Compose, ERPNext included since 2026-11-29 (`docs/runbooks/erp-to-forge-ops.md`). The fleet's other two machines run no containers: forge-edge holds the secondary resolver, the watch on forge-ops and the mail relay, and forge-station holds the storage pools, the backups and local inference.
 Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 
 ---
@@ -23,7 +23,7 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 
 ### AdGuard Home
 - **Port:** 53 (DNS) on `10.10.20.20` only, 3053 → container 3000 (web UI, internal)
-- **Role:** **Primary** DNS for all VLANs. Since #638 there is a **secondary**: dnsmasq on forge-edge (`10.10.10.30`, `roles/dnsmasq`). It was on forge-hypervisor (`10.10.10.10`) until #1966 moved it.
+- **Role:** **Primary** DNS for all VLANs. Since #638 there is a **secondary**: dnsmasq on forge-edge (`10.10.10.30`, `roles/dnsmasq`). It was on the tower (`10.10.10.10`, then forge-hypervisor) until #1966 moved it.
 - **What DHCP hands out:** since 2026-11-07 (#1666), every network's DHCP in the Omada controller gives clients `10.10.20.20` then the secondary (`10.10.10.30` since #1966, `10.10.10.10` before it), so phones, TVs and other DHCP devices keep resolving when AdGuard or forge-ops is down. The Omada ACL rule "Bunker to secondary DNS" lets the Home Wi-Fi VLAN reach `10.10.10.30` on port 53 and nothing else on Management; it must stay above "Bunker VLAN Isolation". Clients do not stick to the first server, so some lookups bypass AdGuard's filtering even while it is up. That was accepted: a fallback for everything matters more than complete ad blocking.
 - **Key config:** wildcard rewrite `*.bezaforge.dev → 10.10.20.20` plus per-host overrides. Since #649 the rewrite table is **codified** in `bezaforge_dns_rewrites` (`group_vars/all`) and reconciled into AdGuard through its control API — add records there, not in the web UI.
 - **Notes:** ⛔ **Do NOT disable `systemd-resolved`.** This line previously said the opposite; it was wrong and following it would break things. Verified live 2026-08-09: resolved is `active` + `enabled` on forge-ops and the two coexist on different addresses — AdGuard binds `10.10.20.20:53`, resolved binds only the stubs `127.0.0.53:53` / `127.0.0.54:53`. There is no conflict, and the compose file binds AdGuard to the specific IP precisely so there isn't. Disabling resolved on forge-ops would also remove what `roles/dns-client` configures there: the host's own resolution and the `bezaforge_dns_primary_in_use` metric.
@@ -52,7 +52,7 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 ### Uptime Kuma
 - **Image:** `louislam/uptime-kuma`
 - **Role:** HTTP/HTTPS availability monitoring with alert notifications
-- **Monitors:** All services + all VMs (ping checks)
+- **Monitors:** All services and hosts, plus push heartbeats from the nightly jobs. The monitors live in Uptime Kuma's own database, not in this repository
 
 ### cAdvisor
 - **Image:** `gcr.io/cadvisor/cadvisor`
@@ -60,7 +60,7 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 
 ### Node Exporter
 - **Role:** Host-level system metrics (CPU, memory, disk, network)
-- **Deployed on:** forge-ops, forge-ai (systemd service on each host)
+- **Deployed on:** forge-ops, forge-edge and forge-station (a systemd service on each host)
 
 ---
 
@@ -98,7 +98,7 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 - **Image:** `gtstef/filebrowser:2.0.2-stable` (pinned by digest), the full image with ffmpeg for video previews
 - **Runs on:** forge-ops, as the `filebrowser` compose project under `/opt/bezaforge/filebrowser`. It ran in its own container on the hypervisor (forge-files, CT 104) until #1968
 - **Role:** a web file manager over the file share at `files.bezaforge.dev`: browse, preview and download from any browser, the phone included, at home or over WireGuard. The share is one source; the Drive replica is a second, read-only, and forge-station's real `~/Projects`, read-only, is a third (`docs/runbooks/workstation-sync.md`). The Drive replica is its only view of Google Drive: the share's live Drive mount was retired on 2026-12-07
-- **Storage:** the three sources are NFS mounts on forge-ops (`/mnt/filebrowser/*`) from the file server, forge-hypervisor until the cut-over to forge-station. The container runs as the share's owner (1500:1500) and the share's export squashes every forge-ops user to that owner, so writes are owned like writes through Samba. The container will not start unless all three are NFS mounts. Its own state, a SQLite database, is in `data/` and goes to bezapool with the nightly rsync; the preview cache beside it does not
+- **Storage:** the three sources are NFS mounts on forge-ops (`/mnt/filebrowser/*`) from the file server, forge-station (forge-hypervisor until the cut-over on 2026-12-05). The container runs as the share's owner (1500:1500) and the share's export squashes every forge-ops user to that owner, so writes are owned like writes through Samba. The container will not start unless all three are NFS mounts. Its own state, a SQLite database, is in `data/` and goes to bezapool with the nightly rsync; the preview cache beside it does not
 - **Auth:** two logins. The owner's is an administrator, with write access granted once by hand; the phone's can view and download only. Passwords are vaulted in forge-ops' vault (`scripts/filebrowser-vault-setup.py`)
 - **Network:** no published port; Traefik reaches it over `bezaforge-net`, routed by the container's labels
 - **Monitoring:** the blackbox probe checks `files.bezaforge.dev` through Traefik, and `health.yml` checks the three NFS mounts. Homepage has a tile

@@ -7,7 +7,9 @@ This serves as a runbook for future rebuilds and as reference for common edge ca
 
 ---
 
-## Proxmox
+## Proxmox (retired 2026-12-05)
+
+> The tower no longer runs Proxmox. It was reinstalled as forge-station, bare-metal Arch, on 2026-12-05, and the RX 7900 XT is now used directly with no passthrough. forge-ai and forge-arcade went with Proxmox. This section is kept as the record of what was measured on the hypervisor, for anyone passing an RDNA3 card through on this board again; nothing in it describes the running fleet.
 
 ### GPU Passthrough — Reset Behaviour
 
@@ -54,7 +56,7 @@ supported** — it is the intended workflow, not a hazard.
 </details>
 
 ### IOMMU Configuration
-Kernel parameters on forge-hypervisor (`/etc/default/grub`), as it boots:
+Kernel parameters on forge-hypervisor (`/etc/default/grub`), as it booted until the reinstall:
 ```
 GRUB_CMDLINE_LINUX_DEFAULT="quiet amd_iommu=on iommu=pt pcie_acs_override=downstream,multifunction nofb nomodeset initcall_blacklist=sysfb_init video=vesafb:off video=efifb:off"
 ```
@@ -66,7 +68,9 @@ Also requires adding `vfio`, `vfio_iommu_type1`, `vfio_pci`, `vfio_virqfd` to `/
 
 ---
 
-## ROCm on Ubuntu 24.04
+## ROCm on Ubuntu 24.04 (retired with forge-ai)
+
+> forge-ai, the Ubuntu inference VM this describes, was retired with Proxmox. Inference now runs on forge-station through Lemonade (`ansible/roles/lemonade`) with the GPU drivers from `ansible/roles/gpu-amd`, and Ollama is no longer installed anywhere. Kept as a record.
 
 **Install sequence matters:**
 1. Install `linux-headers-$(uname -r)` and `linux-modules-extra-$(uname -r)` FIRST
@@ -144,8 +148,8 @@ environment:
 
 ### forge-ops SSH Access — ufw
 ufw on forge-ops only allows SSH from specific subnets.
-If locked out from a new IP: ProxyJump through forge-hypervisor:
+If locked out from a new IP: ProxyJump through a host on the management network, which forge-ops accepts SSH from. forge-station and forge-edge are both there:
 ```bash
-ssh -J root@<hypervisor-ip> <admin>@<forge-ops-ip>
+ssh -J <admin>@<forge-station-ip> <admin>@<forge-ops-ip>
 ```
 Then add the new source IP to ufw.
