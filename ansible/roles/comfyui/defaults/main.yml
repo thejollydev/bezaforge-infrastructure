@@ -168,5 +168,13 @@ comfyui_memory_max: 27G
 comfyui_memory_swap_max: "0"
 
 # Models are not this role's (decided 2026-12-05): they change too often to
-# pin, and they are downloaded by hand into models/<folder> under
-# comfyui_app_dir.
+# pin, and they are downloaded by hand into <folder> under
+# comfyui_models_dir, or models/<folder> under comfyui_app_dir when that is
+# empty.
+#
+# Set, ComfyUI reads its models from comfyui_models_dir as well as its own
+# models/, through extra_model_paths.yaml (which ComfyUI's git checkout
+# ignores), with that folder first, so that is where its own downloads go.
+# The role gives it the same subfolders as models/ has in the checked-out
+# version.
+comfyui_models_dir: ""

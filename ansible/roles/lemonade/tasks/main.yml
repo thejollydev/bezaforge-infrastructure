@@ -53,6 +53,67 @@
   when: lemonade_config_merged != lemonade_config_current
   notify: Restart lemond
 
+# Before the settings flush below, so a change to the store and one to the
+# settings share the one restart.
+- name: Keep Lemonade's models in {{ lemonade_hub_cache }}
+  when: lemonade_hub_cache | length > 0
+  block:
+    - name: Create Lemonade's model store
+      ansible.builtin.file:
+        path: "{{ lemonade_hub_cache }}"
+        state: directory
+        owner: lemonade
+        group: lemonade
+        mode: "0750"
+
+    - name: Create lemond's drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/lemond.service.d
+        state: directory
+        mode: "0755"
+
+    - name: Point lemond at the model store
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/lemond.service.d/hub-cache.conf
+        mode: "0644"
+        content: |
+          # Managed by Ansible (roles/lemonade): lemonade_hub_cache.
+          [Service]
+          Environment=HF_HUB_CACHE={{ lemonade_hub_cache }}
+      notify: Restart lemond
+
+    - name: Check for models in the default store
+      ansible.builtin.stat:
+        path: "{{ lemonade_hub_cache_default }}"
+      register: lemonade_hub_old
+
+    # Stopped first, so nothing writes to either store during the copy. The
+    # copy keeps the cache's relative links from snapshots/ into blobs/.
+    - name: Move the models already downloaded
+      when: lemonade_hub_old.stat.exists
+      block:
+        - name: Stop Lemonade for the move
+          ansible.builtin.systemd_service:
+            name: lemond
+            state: stopped
+
+        - name: Copy the default store's models to the new one
+          ansible.builtin.command:
+            argv: [cp, --archive, --, "{{ lemonade_hub_cache_default }}/.", "{{ lemonade_hub_cache }}/"]
+          changed_when: true
+
+        - name: Remove the default store
+          ansible.builtin.file:
+            path: "{{ lemonade_hub_cache_default }}"
+            state: absent
+
+        # With the drop-in read, so it starts on the new store.
+        - name: Start Lemonade after the move
+          ansible.builtin.systemd_service:
+            name: lemond
+            state: started
+            daemon_reload: true
+
 - name: Apply a settings change before checking the port
   ansible.builtin.meta: flush_handlers
 

@@ -1,0 +1,106 @@
+---
+# One drive of disks_ext4, as `disk`. See defaults/main.yml.
+
+- name: Find the drive by its model ({{ disk.label }})
+  ansible.builtin.set_fact:
+    disks_dev: "{{ _matches | first | default('') }}"
+    disks_match_count: "{{ _matches | length }}"
+  vars:
+    _matches: >-
+      {{ ansible_facts.devices | dict2items
+         | selectattr('value.model', 'equalto', disk.model)
+         | map(attribute='key') | list }}
+
+- name: Check exactly one drive matched ({{ disk.label }})
+  ansible.builtin.assert:
+    that: disks_match_count | int == 1
+    fail_msg: "{{ disks_match_count }} drives have the model {{ disk.model }}; expected one"
+
+- name: Name the drive's first partition ({{ disk.label }})
+  ansible.builtin.set_fact:
+    disks_part: "/dev/{{ disks_dev }}{{ 'p1' if disks_dev[-1] is match('[0-9]') else '1' }}"
+    disks_blank: "{{ ansible_facts.devices[disks_dev].partitions | length == 0 }}"
+
+# wipefs -n only reads. On a drive with no partitions, any signature at all
+# (a whole-disk filesystem, a ZFS or RAID member, a partition table with
+# nothing in it) means it holds something this role did not put there.
+- name: Read the drive's signatures ({{ disk.label }})
+  ansible.builtin.command:
+    argv: [wipefs, --noheadings, --no-act, --output, TYPE, "/dev/{{ disks_dev }}"]
+  register: disks_signatures
+  changed_when: false
+  check_mode: false
+  when: disks_blank | bool
+
+- name: Refuse a drive with no partitions but something on it ({{ disk.label }})
+  ansible.builtin.assert:
+    that: disks_signatures.stdout | trim == ''
+    fail_msg: >-
+      /dev/{{ disks_dev }} has no partitions but carries
+      {{ disks_signatures.stdout_lines | join(', ') }}. Clear it by hand
+      if it is really unused.
+  when: disks_blank | bool
+
+- name: Partition the blank drive ({{ disk.label }})
+  community.general.parted:
+    device: "/dev/{{ disks_dev }}"
+    label: gpt
+    number: 1
+    name: "{{ disk.label }}"
+    state: present
+  when: disks_blank | bool
+
+# Under --check a partition that is not there yet has nothing to format.
+# community.general.filesystem never overwrites: a filesystem of another
+# type fails the task, and an ext4 one is left as it is.
+- name: Format and mount the drive ({{ disk.label }})
+  when: not (ansible_check_mode and disks_blank | bool)
+  block:
+    - name: Make the ext4 filesystem ({{ disk.label }})
+      community.general.filesystem:
+        dev: "{{ disks_part }}"
+        fstype: ext4
+        opts: "-L {{ disk.label }}"
+
+    - name: Read the filesystem's label ({{ disk.label }})
+      ansible.builtin.command:
+        argv: [blkid, --output, value, --match-tag, LABEL, "{{ disks_part }}"]
+      register: disks_label
+      changed_when: false
+      check_mode: false
+      failed_when: disks_label.rc not in [0, 2]
+
+    - name: Label the filesystem ({{ disk.label }})
+      ansible.builtin.command:
+        argv: [e2label, "{{ disks_part }}", "{{ disk.label }}"]
+      when: disks_label.stdout | trim != disk.label
+      changed_when: true
+
+    - name: Mount the filesystem ({{ disk.label }})
+      ansible.posix.mount:
+        src: "LABEL={{ disk.label }}"
+        path: "{{ disk.path }}"
+        fstype: ext4
+        opts: "{{ disks_ext4_opts }}"
+        state: mounted
+
+    - name: Set the filesystem root's owner ({{ disk.label }})
+      ansible.builtin.file:
+        path: "{{ disk.path }}"
+        state: directory
+        owner: "{{ disk.owner | default('root') }}"
+        group: "{{ disk.group | default('root') }}"
+        mode: "{{ disk.mode | default('0755') }}"
+
+    # find -empty -delete removes only empty directories, deepest first, so
+    # a directory with anything in it stays, and so do its parents.
+    - name: Remove what an earlier use left, if empty ({{ disk.label }})
+      ansible.builtin.shell: |
+        set -eu
+        d="{{ disk.path }}/{{ item }}"
+        [ -d "$d" ] || exit 0
+        find "$d" -depth -type d -empty -delete
+        if [ -d "$d" ]; then echo "kept $d: not empty"; else echo removed; fi
+      register: disks_removed
+      changed_when: "'removed' in disks_removed.stdout"
+      loop: "{{ disk.remove_empty | default([]) }}"

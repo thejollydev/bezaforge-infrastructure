@@ -200,6 +200,40 @@
     - reload systemd
     - restart comfyui
 
+- name: Keep ComfyUI's models in {{ comfyui_models_dir }}
+  when: comfyui_models_dir | length > 0
+  block:
+    - name: List ComfyUI's model folders
+      ansible.builtin.find:
+        paths: "{{ comfyui_app_dir }}/models"
+        file_type: directory
+      register: comfyui_model_folders
+
+    - name: Create the model folders in the model store
+      ansible.builtin.file:
+        path: "{{ comfyui_models_dir }}/{{ item }}"
+        state: directory
+        owner: "{{ comfyui_user }}"
+        group: "{{ comfyui_user }}"
+        mode: "0755"
+      loop: "{{ [''] + (comfyui_model_folders.files | map(attribute='path') | map('basename') | sort) }}"
+
+    - name: Point ComfyUI at the model store
+      ansible.builtin.copy:
+        dest: "{{ comfyui_app_dir }}/extra_model_paths.yaml"
+        owner: "{{ comfyui_user }}"
+        group: "{{ comfyui_user }}"
+        mode: "0644"
+        content: |
+          # Managed by Ansible (roles/comfyui): comfyui_models_dir.
+          model-store:
+            base_path: {{ comfyui_models_dir }}
+            is_default: true
+          {% for f in comfyui_model_folders.files | map(attribute='path') | map('basename') | sort %}
+            {{ f }}: {{ f }}/
+          {% endfor %}
+      notify: restart comfyui
+
 - name: Flush handlers before starting ComfyUI
   ansible.builtin.meta: flush_handlers
 

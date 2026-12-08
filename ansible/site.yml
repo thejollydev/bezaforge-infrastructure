@@ -281,6 +281,10 @@
       tags: no-sleep
     - role: sata-lpm
       tags: sata-lpm
+    # Before the roles that keep data on these drives (lemonade, comfyui,
+    # gaming), which run in later plays.
+    - role: disks
+      tags: disks
     - role: zfs
       tags: zfs
     - role: nfs-server

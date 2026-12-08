@@ -1,0 +1,56 @@
+---
+# See defaults/main.yml.
+
+- name: Lay out the ext4 drives
+  ansible.builtin.include_tasks: ext4.yml
+  loop: "{{ disks_ext4 }}"
+  loop_control:
+    loop_var: disk
+    label: "{{ disk.label }}"
+
+# The system disk is whichever btrfs filesystem / is on.
+- name: Find the system disk's btrfs filesystem
+  ansible.builtin.set_fact:
+    disks_root_fs: "{{ ansible_facts.mounts | selectattr('mount', 'equalto', '/') | first }}"
+  when: disks_btrfs_subvolumes | length > 0
+
+- name: Check / is btrfs
+  ansible.builtin.assert:
+    that: disks_root_fs.fstype == 'btrfs'
+    fail_msg: "/ is {{ disks_root_fs.fstype }}, so there is nowhere to put a subvolume"
+  when: disks_btrfs_subvolumes | length > 0
+
+# automount: the top of the filesystem, where @ and @home are, is not
+# mounted anywhere; the module mounts it in a temporary directory to create
+# the subvolume, and unmounts it again.
+- name: Create the btrfs subvolumes
+  community.general.btrfs_subvolume:
+    name: "/{{ item.name }}"
+    filesystem_device: "{{ disks_root_fs.device }}"
+    automount: true
+    state: present
+  loop: "{{ disks_btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Mount the btrfs subvolumes
+  ansible.posix.mount:
+    src: "UUID={{ disks_root_fs.uuid }}"
+    path: "{{ item.path }}"
+    fstype: btrfs
+    opts: "{{ item.opts }},subvol=/{{ item.name }}"
+    state: mounted
+  loop: "{{ disks_btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Set the btrfs subvolumes' owners
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop: "{{ disks_btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.path }}"
