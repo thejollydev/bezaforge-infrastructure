@@ -10,12 +10,13 @@ Proxmox container.
 |---|---|---|---|
 | `files`, the share | `/bezapool/files` | `/mnt/filebrowser/files`, read-write | `/srv/files` |
 | `drive-replica` | `/backuppool/gdrive` | `/mnt/filebrowser/gdrive`, read-only | `/srv/gdrive-replica` |
-| `projects` | `/bezapool/projects` | `/mnt/filebrowser/projects`, read-only | `/srv/projects` |
+| `projects` | `/srv/nfs/projects`, a bind mount of forge-station's `~/Projects` (#1974) | `/mnt/filebrowser/projects`, read-only | `/srv/projects` |
 
-The file server is forge-hypervisor until the cut-over (#1969) and forge-station
-after it, at the same address and with the same paths since the pool reshape
-(#1972). The move ran on 2026-12-04; this runbook is kept as the record of it
-and for a rebuild.
+The file server is forge-station, at forge-hypervisor's old address, since
+the cut-over on 2026-12-05 (#1969). The move ran on 2026-12-04, and CT 104 was
+destroyed with Proxmox the next day. Steps 1 to 6 are kept as the record of
+the move and name the machines as they were then; step 7 and "Things to know"
+describe it as it runs now, and the sections above are what a rebuild needs.
 
 How the pieces fit:
 
