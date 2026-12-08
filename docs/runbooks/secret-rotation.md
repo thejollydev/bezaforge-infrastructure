@@ -71,16 +71,16 @@ The following secret variable names appear in templates under `ansible/roles/*/t
 | `cloudflare_dns_api_token` | External-scope API | `host_vars/forge-ops/vault.yml` | Traefik DNS-01 challenge, and `cloudflare-ddns` (the WireGuard endpoint's public record) | 2026-11-01 (expires 2027-01-30) |
 | `vault_adguard_admin_user` | Admin UI | `host_vars/forge-ops/vault.yml` | AdGuard control API (DNS rewrite reconciliation) — **⚠️ SECOND COPY, see below** | — (added 2026-08-09, #649) |
 | `vault_adguard_admin_password` | Admin UI | `host_vars/forge-ops/vault.yml` | AdGuard control API (DNS rewrite reconciliation) — **⚠️ SECOND COPY, see below** | — (added 2026-08-09, #649) |
-| `vault_restic_password` | Backup encryption | `host_vars/forge-hypervisor/vault.yml` | restic repo encryption | — (initial 2026-05-17) |
-| `vault_gcs_credentials_json` | External-scope API | `host_vars/forge-hypervisor/vault.yml` | restic GCS service account | 2026-11-01 |
-| `vault_mail_relay_user` | External-scope API | `host_vars/forge-edge/vault.yml` (and `host_vars/forge-hypervisor/vault.yml` until its wipe) | `roles/mail-relay`: the Google account forge-edge sends through. Not a secret, but it would be a personal address in a public repository | — (not a rotated value) |
-| `vault_mail_relay_password` | External-scope API | `host_vars/forge-edge/vault.yml` (and `host_vars/forge-hypervisor/vault.yml` until its wipe) | `roles/mail-relay`: that account's app password | — (added 2026-10-31) |
+| `vault_restic_password` | Backup encryption | `host_vars/forge-station/vault.yml` | restic repo encryption | — (initial 2026-05-17) |
+| `vault_gcs_credentials_json` | External-scope API | `host_vars/forge-station/vault.yml` | restic GCS service account | 2026-11-01 |
+| `vault_mail_relay_user` | External-scope API | `host_vars/forge-edge/vault.yml` | `roles/mail-relay`: the Google account forge-edge sends through. Not a secret, but it would be a personal address in a public repository | — (not a rotated value) |
+| `vault_mail_relay_password` | External-scope API | `host_vars/forge-edge/vault.yml` | `roles/mail-relay`: that account's app password | — (added 2026-10-31) |
 
 > **"— (initial)"** means the value has been in place since the variable was first defined and has never been rotated. **All Phase 1 / early Phase 2 secrets share this status as of 2026-05-17.** First annual rotation pass is due 2027-02 (one year after Phase 1 service deployment 2026-02-23) for internal DBs + admin UIs.
 
 ### Not yet in the table
 
-The table above lists `host_vars/forge-ops` and `host_vars/forge-hypervisor` and is not complete. These names are read from the roles, not from the encrypted files, so their class is given but not which vault file holds them, and none has a rotation date recorded.
+The table above lists `host_vars/forge-ops`, `host_vars/forge-station` (forge-hypervisor's file until the cut-over on 2026-12-05) and `host_vars/forge-edge`, and is not complete. These names are read from the roles, not from the encrypted files, so their class is given but not which vault file holds them, and none has a rotation date recorded.
 
 | Class | Variables | Used by |
 |-------|-----------|---------|
@@ -220,20 +220,19 @@ The service account itself is long-lived; only the JSON key rotates:
 
 1. In Google Cloud console → IAM → Service accounts → the restic service account (`restic-backup@<project>.iam.gserviceaccount.com`; the project is `vault_gcs_project_id`) → Keys → **Add key** → JSON.
 2. `ansible-vault edit` the variable; paste the new JSON.
-3. `ansible-playbook --tags restic-gcs --limit forge-hypervisor`.
-4. Verify on forge-hypervisor, as root, with the repository and credentials the backup itself uses: `. /etc/bezaforge/restic.env && restic snapshots --no-lock --latest 1`.
+3. `ansible-playbook ansible/site.yml --tags restic-gcs --limit forge-station`, from the repository root.
+4. Verify on forge-station, as root, with the repository and credentials the backup itself uses: `. /etc/bezaforge/restic.env && restic snapshots --no-lock --latest 1`.
 5. **Then** in Google Cloud console, delete the old key.
 
 ### `ansible-vault` password itself
 
 ```bash
-ansible-vault rekey ansible/inventory/host_vars/forge-ops/vault.yml
-ansible-vault rekey ansible/inventory/host_vars/forge-hypervisor/vault.yml
-# Confirm by opening each file
-ansible-vault view ansible/inventory/host_vars/forge-ops/vault.yml
+ansible-vault rekey ansible/inventory/group_vars/all/vault.yml ansible/inventory/host_vars/forge-ops/vault.yml ansible/inventory/host_vars/forge-edge/vault.yml ansible/inventory/host_vars/forge-station/vault.yml ansible/inventory/host_vars/laptop/vault.yml
 ```
 
-Save the new password in Bitwarden (entry: "BezaForge ansible-vault password"). Do not commit the password anywhere.
+All five files share the one password, so rekey them in one command: it asks for the old and the new password once. Confirm by opening one with `ansible-vault edit` and leaving without a change. Never check it with `ansible-vault view` piped anywhere: ansible-core masks registered secrets in what it prints.
+
+Save the new password in Bitwarden (entry: "BezaForge ansible-vault password"), and store it again in the desktop keyring on each workstation, which is where `ansible.cfg` reads it from (`scripts/ansible-keyring` has the `secret-tool store` command). Do not commit the password anywhere.
 
 ---
 

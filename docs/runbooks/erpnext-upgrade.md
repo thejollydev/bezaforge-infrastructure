@@ -89,5 +89,8 @@ site's `private/backups` directory on forge-ops and on bezapool under
 
 3. Check `bench version` and the ledger before doing anything else.
 
-For anything the backup cannot undo, the previous night's VM backup in
-Proxmox is the whole machine as it was.
+There is no whole-machine image to fall back on any more: ERPNext left its VM
+on 2026-11-29 and the VM backups went with Proxmox. For anything this
+backup cannot undo, what is left is the earlier nightly backups in
+`backuppool/forge-erp-backup` on forge-station, the sanoid snapshots of that
+dataset, and its off-site copies in restic.
