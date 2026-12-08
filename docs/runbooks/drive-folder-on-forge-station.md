@@ -56,4 +56,28 @@ Not mounted means the pool did not import or the dataset did not mount; Insync's
 | Laptop | `~/GoogleDrive` (Insync) | `/mnt/bezashare` (SMB `//10.10.10.10/files`) |
 | Phone | the Drive app | File Browser, `files.bezaforge.dev`, read-only, over WireGuard away from home |
 
-The share's `GoogleDrive` folder is a third view of the same Drive: rclone's live mount, for whatever reads the share. The monthly one-way copy on `backuppool/gdrive` (`roles/gdrive-replica`) is separate from all of these and is the undo for a mistake made in Drive, since a deletion reaches every synced copy. `bezapool/googledrive` is not snapshotted.
+The monthly one-way copy on `backuppool/gdrive` (`roles/gdrive-replica`) is separate from all of these and is the undo for a mistake made in Drive, since a deletion reaches every synced copy. It is the current copy plus what changed each month, kept for twelve months, not a full copy a month. `bezapool/googledrive` is not snapshotted.
+
+## The share's live Drive mount, retired
+
+Until 2026-12-07 the share had a `GoogleDrive` folder: a live read-write rclone mount of Drive, built in June 2026 so the agent VMs could reach Drive without each keeping a copy. Those VMs are gone, File Browser never showed it over NFS, and every machine now syncs Drive itself, so `roles/fileshare` removes it: the mount unit, its cache at `/bezapool/rclone-cache`, its rclone configuration with the read-write Drive token, and the empty folder. Deploy `fileshare` before `restic-gcs`, which drops the exclude that kept the mount out of the off-site backup:
+
+```bash
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-station --tags fileshare
+```
+
+```bash
+ssh forge-station 'findmnt /bezapool/files/GoogleDrive; ls -d /bezapool/files/GoogleDrive /bezapool/rclone-cache /home/bezashare/.config/rclone; systemctl is-enabled rclone-gdrive-mount.service'
+```
+
+Nothing mounted, three "No such file", and `not-found`. Then:
+
+```bash
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-station --tags restic-gcs
+```
+
+```bash
+cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-ops --tags filebrowser
+```
+
+The mount's OAuth client and token (`vault_fileshare_drive_*`) are still in forge-station's encrypted vars, unused, and still valid at Google until they are revoked there.

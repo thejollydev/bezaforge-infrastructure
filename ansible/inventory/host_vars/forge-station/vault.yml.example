@@ -41,10 +41,6 @@ vault_gdrive_replica_client_secret: change-me
 vault_gdrive_replica_token: '{"access_token": "placeholder"}'
 
 # --- storage (roles/fileshare) ---
-# The read-write OAuth client and token for the share's live Drive mount,
-# and the phone's read-only Samba login. The read-write login,
-# vault_fileshare_smb_password, is in group_vars/all, shared with forge-ai.
-vault_fileshare_drive_client_id: example.apps.googleusercontent.com
-vault_fileshare_drive_client_secret: change-me
-vault_fileshare_drive_token: '{"access_token": "placeholder"}'
+# The phone's read-only Samba login. The read-write login,
+# vault_fileshare_smb_password, is in group_vars/all.
 vault_fileshare_smb_ro_password: change-me

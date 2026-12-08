@@ -86,7 +86,6 @@ The table above lists `host_vars/forge-ops` and `host_vars/forge-hypervisor` and
 |-------|-----------|---------|
 | External-scope API | `vault_git_mirror_sync_gitlab_token`, `vault_git_mirror_sync_gitea_token` | `roles/git-mirror-sync` |
 | External-scope OAuth | `vault_gdrive_replica_client_secret`, `vault_gdrive_replica_token` | `roles/gdrive-replica` rclone config |
-| External-scope OAuth | `vault_fileshare_drive_client_secret`, `vault_fileshare_drive_token` | `roles/fileshare` rclone config |
 | External webhooks | `grafana_discord_webhook_url`, `host_watch_discord_webhook_url`, `pve_notifications_discord_webhook_url` | Grafana and `cloudflare-ddns`, `roles/host-watch`, `roles/pve-notifications` |
 | External push URLs | `vault_gdrive_replica_heartbeat_url`, `vault_syncthing_conflicts_push_url`, `vault_syncthing_insync_push_url` | Uptime Kuma heartbeats |
 | Internal DB | `vault_erp_db_password`, `langfuse_clickhouse_password`, `langfuse_minio_root_password` | ERPNext MariaDB, Langfuse |

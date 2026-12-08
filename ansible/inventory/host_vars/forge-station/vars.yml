@@ -249,8 +249,7 @@ restic_backup_sources:
   - /backuppool/forge-ops-backup
   - /backuppool/forge-erp-backup
   - /bezapool/files
-restic_backup_excludes:
-  - /bezapool/files/GoogleDrive
+restic_backup_excludes: []
 # ADR 0016: the shared home folders, the one list Syncthing shares, backed up
 # from a read-only btrfs snapshot of /home so the copy is consistent. The
 # Syncthing identity goes too, so a rebuilt machine keeps the device ID its

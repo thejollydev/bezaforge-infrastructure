@@ -39,10 +39,10 @@ How the pieces fit:
   Browser CLI in a one-off container from the same compose service, only
   when its password changes.
 
-**The live Google Drive folder is not in File Browser any more.** It is a
-separate FUSE mount inside the share, and NFS does not export it, so the
-`files` source leaves `/GoogleDrive` out. The `drive-replica` source is the
-Drive copy File Browser shows.
+**The live Google Drive folder is not in File Browser any more**, and since
+2026-12-07 it is not in the share either: the rclone mount that put it there
+was retired (`docs/runbooks/drive-folder-on-forge-station.md`). The
+`drive-replica` source is the Drive copy File Browser shows.
 
 Commands run from the repository on the laptop unless they say otherwise.
 `<admin>` is the admin account (`bezaforge_admin_user`).
