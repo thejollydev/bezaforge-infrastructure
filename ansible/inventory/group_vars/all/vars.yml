@@ -266,9 +266,11 @@ syncthing_home_folders:
     home_path: dotfiles
     ignore_patterns:
       - (?d)__pycache__
-  # Claude Code's session transcripts, so `claude --resume` works on either
-  # machine (ADR 0015, point 2). Each project directory's memory/ stays
-  # machine-local, as Claude Code documents auto memory.
+  # Claude Code's session transcripts, so a session started on one machine
+  # can be resumed on the other (ADR 0015, point 2). Claude Code runs inside
+  # Claude Desktop, whose own copy reads them from here; there has been no
+  # separate CLI on PATH since 2026-12-06. Each project directory's memory/
+  # stays machine-local, as Claude Code documents auto memory.
   #
   # The marker is .stignore, not .stfolder. Claude Code's periodic cleanup
   # deletes empty directories under ~/.claude/projects, and .stfolder is
