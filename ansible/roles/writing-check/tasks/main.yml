@@ -44,3 +44,20 @@
       - "{{ writing_check_source }}"
   when: "'writing-check' not in (writing_check_uv_tools.stdout_lines | map('split') | map('first'))"
   changed_when: true
+
+# An installed tool follows main: every run upgrades it, so a change to
+# writing-check reaches the laptop with the next run instead of waiting for
+# someone to remember `uv tool upgrade`. uv says "Nothing to upgrade" when
+# main has not moved.
+- name: Upgrade writing-check to its repository's main
+  become: false
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - upgrade
+      - writing-check
+  register: writing_check_upgrade
+  notify: Restart writing-check
+  changed_when: "'Nothing to upgrade' not in (writing_check_upgrade.stdout ~ writing_check_upgrade.stderr)"
+  when: "'writing-check' in (writing_check_uv_tools.stdout_lines | map('split') | map('first'))"

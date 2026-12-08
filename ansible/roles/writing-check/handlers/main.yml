@@ -1,0 +1,10 @@
+---
+# The page keeps running the old code until its service restarts. Notified
+# only by the upgrade, which is skipped on a first install, so the service
+# the services role enables later is never restarted before it exists.
+- name: Restart writing-check
+  become: false
+  ansible.builtin.systemd_service:
+    name: writing-check
+    state: restarted
+    scope: user
