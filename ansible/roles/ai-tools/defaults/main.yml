@@ -63,10 +63,14 @@ ai_tools_npm_packages:
   - "@openai/codex"
 
 # AI tools installed with `uv tool install`. `name` is the package name, which
-# is what `uv tool list` reports; `source` is what is installed.
+# is what `uv tool list` reports; `source` is what is installed. Every run
+# upgrades each one to its source's main, so both workstations run the same
+# merged code without anyone chasing versions; `restart`, when given, is the
+# user service restarted after an upgrade changed the tool.
 ai_tools_uv_packages:
   - name: never4ga
     source: git+https://github.com/BezaCore-Labs/never4ga
+    restart: never4ga.service
 
 # Desktop apps started when the user logs in (#2034). Each becomes an XDG
 # autostart entry in ~/.config/autostart, under the name of the app's own
