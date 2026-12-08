@@ -258,7 +258,7 @@ Deliberately lean so it actually gets done by a solo operator. **Two tiers, one 
 
 | When | Drills | Layers | Why |
 |------|--------|--------|-----|
-| **Quarterly** (each quarter-start) | **B — Off-site restic restore** | 4 | The only test of the GCS, password and credentials path. Drill A, its quarterly partner, went with Proxmox; what replaces it in the quarterly tier is Joseph's to decide. |
+| **Quarterly** (each quarter-start) | **B — Off-site restic restore** | 4 | The only test of the GCS, password and credentials path. Drill A, its quarterly partner, went with Proxmox; what replaces it in the quarterly tier is not yet decided. |
 | **Annual** (fold onto the Q1 run) | **C — Postgres dump restore** (rotate one service) + **D — ERPNext bench restore** + **E — Snapshot file recovery** + **F — Full DR tabletop** | 2, 2, 3, all | One yearly "everything else" pass: app-level restores (the books and a rotated Postgres service), file-level recovery, and the cross-layer tabletop. |
 
 **Anchor:** run the quarterly **B** at each quarter-start; on the **Q1** run, add the four annual drills (C, D, E, F). A single recurring OpenProject item, *"DR drill — <quarter>"*, keeps it on the radar; the Q1 instance carries the annual add-ons.
