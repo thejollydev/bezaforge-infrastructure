@@ -73,6 +73,9 @@ displaylink: false     # laptop dock
 ios_tools: false       # the laptop's iPhone tooling, in laptop_hardware
 printing: true         # a replica of the laptop's desktop; CUPS finds the printer
 insync: true           # on both machines (plan step 10)
+# Drive is too big for the NVMe home, so its folder is a dataset on bezapool
+# mounted at the laptop's path, ~/GoogleDrive (#2031; roles/insync).
+insync_drive_dataset: bezapool/googledrive
 syncthing: true         # ADR 0015, #1974: settings under "Workstation sync"
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true
@@ -227,8 +230,8 @@ nfs_server_bind_mounts:
 # The share on bezapool/files, the monthly Drive copy on backuppool/gdrive,
 # their snapshots and restic's sources are the roles' defaults, which
 # describe the layout after the reshape (#1972) on either machine.
-# Insync's Drive folder on bezapool is not snapshotted: the monthly copy is
-# its undo. The heartbeat is off for the reason roles/gdrive-replica gives.
+# Insync's Drive folder (bezapool/googledrive, roles/insync) is not
+# snapshotted: the monthly copy is its undo. The heartbeat is off for the reason roles/gdrive-replica gives.
 gdrive_replica_heartbeat_url: ""
 
 # The off-site copy to GCS (ADR 0016). The same repository and bucket as
@@ -246,8 +249,7 @@ restic_backup_sources:
   - /backuppool/forge-ops-backup
   - /backuppool/forge-erp-backup
   - /bezapool/files
-restic_backup_excludes:
-  - /bezapool/files/GoogleDrive
+restic_backup_excludes: []
 # ADR 0016: the shared home folders, the one list Syncthing shares, backed up
 # from a read-only btrfs snapshot of /home so the copy is consistent. The
 # Syncthing identity goes too, so a rebuilt machine keeps the device ID its

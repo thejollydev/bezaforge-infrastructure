@@ -8,3 +8,9 @@
     state: present
     use: paru
   when: insync | bool
+
+- name: Put the Drive folder on its ZFS dataset
+  ansible.builtin.include_tasks: drive-dataset.yml
+  when:
+    - insync | bool
+    - insync_drive_dataset | length > 0

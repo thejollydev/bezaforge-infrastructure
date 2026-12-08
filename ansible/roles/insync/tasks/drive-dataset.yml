@@ -1,0 +1,142 @@
+---
+# ============================================================
+# The Drive folder as a ZFS dataset mounted in the home directory (#2031)
+# ============================================================
+# Insync syncs whatever folder it was pointed at, and it cannot tell a
+# dataset that failed to mount from a folder somebody emptied. Three
+# things keep it from ever looking at the folder underneath:
+#   - that folder belongs to root, is closed to everyone and is immutable,
+#     so nothing can be read from it or written into it;
+#   - Insync's autostart unit has a condition that the path is a mount;
+#   - ZFS mounts after /home, so /home can never be mounted over it.
+
+- name: Read what is mounted at the Drive folder
+  ansible.builtin.command: findmnt -n -o SOURCE --mountpoint {{ insync_drive_path | quote }}
+  register: insync_drive_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse a Drive folder that is some other mount
+  ansible.builtin.assert:
+    that: insync_drive_mount.stdout | trim in ['', insync_drive_dataset]
+    fail_msg: >-
+      {{ insync_drive_path }} is a mount of {{ insync_drive_mount.stdout | trim }},
+      not {{ insync_drive_dataset }}. Nothing was changed.
+    quiet: true
+
+# A folder that already holds files would be hidden by the mount, and
+# closed with them inside. Moving them is a decision, so the run stops.
+- name: Look for files already in the Drive folder
+  ansible.builtin.find:
+    paths: "{{ insync_drive_path }}"
+    file_type: any
+    hidden: true
+  register: insync_drive_existing
+  when: insync_drive_mount.stdout | trim == ''
+
+- name: Refuse a Drive folder that already holds files
+  ansible.builtin.assert:
+    that: insync_drive_existing.matched | default(0) == 0
+    fail_msg: >-
+      {{ insync_drive_path }} is not a mount and holds
+      {{ insync_drive_existing.matched | default(0) }} entries. Move them out
+      first: {{ insync_drive_dataset }} would be mounted over them.
+    quiet: true
+  when: insync_drive_mount.stdout | trim == ''
+
+# Only while nothing is mounted there: once the dataset is, the same path
+# names the dataset's own root, which belongs to the user (below).
+- name: Close the folder underneath the mount
+  ansible.builtin.file:
+    path: "{{ insync_drive_path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0000"
+    attributes: +i
+  when: insync_drive_mount.stdout | trim == ''
+
+- name: Create the Drive dataset, mounted at the Drive folder
+  community.general.zfs:
+    name: "{{ insync_drive_dataset }}"
+    state: present
+    extra_zfs_properties:
+      mountpoint: "{{ insync_drive_path }}"
+
+# A dataset that already existed (a rebuilt machine importing the pool) is
+# not mounted by the task above.
+- name: Read whether the Drive dataset is mounted
+  ansible.builtin.command: zfs get -H -o value mounted {{ insync_drive_dataset | quote }}
+  register: insync_drive_mounted
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Mount the Drive dataset
+  ansible.builtin.command: zfs mount {{ insync_drive_dataset | quote }}
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - insync_drive_mounted.stdout | trim != 'yes'
+
+# Read back, so the ownership below can only ever land on the dataset.
+- name: Check the Drive folder is the dataset
+  ansible.builtin.command: findmnt -n -o SOURCE --mountpoint {{ insync_drive_path | quote }}
+  register: insync_drive_mount_after
+  changed_when: false
+  failed_when: insync_drive_mount_after.stdout | trim != insync_drive_dataset
+  when: not ansible_check_mode
+
+- name: Give the Drive dataset to the user
+  ansible.builtin.file:
+    path: "{{ insync_drive_path }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  when: not ansible_check_mode
+
+# zfs-mount.service is ordered before local-fs.target and after nothing
+# that mounts /home, so at boot it could mount the dataset first and have
+# /home mounted over it.
+- name: Create the drop-in directory for zfs-mount.service
+  ansible.builtin.file:
+    path: /etc/systemd/system/zfs-mount.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Mount ZFS datasets after the home directory's filesystem
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/zfs-mount.service.d/10-after-home.conf
+    content: |
+      # Managed by Ansible (roles/insync). {{ insync_drive_dataset }} mounts
+      # inside the home directory, so the filesystem under it comes first.
+      [Unit]
+      WantsMountsFor={{ workstation_home }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload systemd (insync)
+
+- name: Create the drop-in directory for Insync's autostart unit
+  ansible.builtin.file:
+    path: /etc/systemd/user/{{ insync_autostart_unit }}.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Start Insync only while the Drive dataset is mounted
+  ansible.builtin.copy:
+    dest: /etc/systemd/user/{{ insync_autostart_unit }}.d/10-drive-mounted.conf
+    content: |
+      # Managed by Ansible (roles/insync). Without the dataset the Drive
+      # folder is an empty directory, and Insync must not sync against it.
+      [Unit]
+      ConditionPathIsMountPoint={{ insync_drive_path }}
+    owner: root
+    group: root
+    mode: "0644"

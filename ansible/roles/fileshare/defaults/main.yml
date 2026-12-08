@@ -2,12 +2,15 @@
 # ============================================================
 # fileshare role defaults — Bucket B of ADR 0003
 #
-# One Samba share serving (paths since the pool reshape, #1972; the
-# share was on the single-disk sharepool until then):
-#   - /bezapool/files             general documents (ZFS)
-#   - /bezapool/files/GoogleDrive   a live read-WRITE rclone mount of
-#                                 Google Drive (two-way, on-demand, no
-#                                 350 GB local copy)
+# One Samba share serving /bezapool/files, general documents on ZFS
+# (the path since the pool reshape, #1972; the share was on the
+# single-disk sharepool until then).
+#
+# Until 2026-12-07 the share also carried, at /bezapool/files/GoogleDrive,
+# a live read-write rclone mount of Google Drive, built so the agent VMs
+# could reach Drive without each keeping a copy. The VMs are gone and
+# every machine syncs Drive itself (roles/insync), so the mount was
+# retired (#2031); tasks/main.yml removes what it left.
 #
 # Runs on the hypervisor directly (NOT an LXC): the host already owns
 # rclone (gdrive-replica), vault-sync, sanoid, restic — adding Samba +
@@ -18,18 +21,12 @@
 # forge-ai. Code/vault do NOT live here — that's Bucket A (git + Gitea).
 #
 # One-time prereqs (the admin, interactive):
-#   1. zpool create sharepool on the blank Seagate + `zfs create
-#      sharepool/files` (done before first run).
-#   2. A read-WRITE rclone token (scope = drive, NOT drive.readonly):
-#      mint via `rclone config` on the laptop, then put client_id /
-#      client_secret / token into host_vars/forge-station/vault.yml.
+#   zpool create sharepool on the blank Seagate + `zfs create
+#   sharepool/files` (done before first run).
 # ============================================================
 
-# --- rclone (reuse the gdrive-replica pin; binary already installed) ---
-fileshare_rclone_version: "1.74.3"
-
-# Dedicated service+share user (owns the dataset, runs the mount, all
-# SMB access is force-mapped to it). Kept separate from vaultsync so the
+# Dedicated service+share user (owns the dataset; all SMB access is
+# force-mapped to it). Kept separate from vaultsync so the
 # share's write surface doesn't tangle with the vault/replica git actor.
 fileshare_user: bezashare
 fileshare_uid: 1500
@@ -39,8 +36,7 @@ fileshare_gid: 1500
 # Read-only login for the phone, reaching the share over WireGuard (#49).
 # Samba's `read list` keeps it from writing anything, and the share still
 # reads as fileshare_user (force user), so it sees everything the main login
-# sees. Its own login, so a lost phone carries read access only: a write
-# through the share reaches the live Google Drive within seconds.
+# sees. Its own login, so a lost phone carries read access only.
 fileshare_ro_user: bezashare-ro
 fileshare_ro_uid: 1501
 
@@ -53,42 +49,19 @@ fileshare_zpool: bezapool
 # The dataset behind the share, and where it is mounted.
 fileshare_dataset: "{{ fileshare_zpool }}/files"
 fileshare_root: /bezapool/files                # ZFS dataset (Samba share path)
-fileshare_drive_mountpoint: /bezapool/files/GoogleDrive
-fileshare_cache_dir: /bezapool/rclone-cache    # off the small boot disk
+# Where the retired live Drive mount and its cache were; removed by the
+# last section of tasks/main.yml.
+fileshare_retired_drive_mountpoint: "{{ fileshare_root }}/GoogleDrive"
+fileshare_retired_cache_dir: /bezapool/rclone-cache
 
 # --- per-OS names ---
 # The same share on Debian and Arch, under different names. Debian's are
 # the defaults, so the hypervisor renders exactly what it always has.
 fileshare_is_arch: "{{ ansible_facts['os_family'] == 'Archlinux' }}"
-# Arch's rclone mounts through FUSE 3, whose unmount tool is fusermount3.
-fileshare_fusermount: "{{ fileshare_is_arch | bool | ternary('/usr/bin/fusermount3', '/bin/fusermount') }}"
 # Arch names the Samba daemon's unit smb.service; Debian names it smbd.
 fileshare_samba_service: "{{ fileshare_is_arch | bool | ternary('smb', 'smbd') }}"
-# On Arch rclone comes from the official repository, which tracks
-# upstream releases, so fileshare_rclone_version pins Debian only.
 fileshare_arch_packages:
-  - rclone
-  - fuse3
   - samba
-
-# --- rclone Drive RW mount ---
-fileshare_drive_remote: gdrive-rw              # remote name in the templated conf
-fileshare_drive_export_formats: "docx,xlsx,pptx,svg"   # Google-native → these on read
-# VFS + polling flags (Agent-2 research recipe). full = sane arbitrary writes;
-# poll-interval < dir-cache-time so external Drive edits show in ~15s without
-# constant relisting; write-back uploads ~5s after a file is closed.
-fileshare_mount_flags: >-
-  --vfs-cache-mode full
-  --vfs-cache-max-size 100G
-  --vfs-cache-max-age 168h
-  --vfs-write-back 5s
-  --dir-cache-time 1000h
-  --poll-interval 15s
-  --attr-timeout 1s
-  --buffer-size 32M
-  --vfs-read-ahead 128M
-  --umask 002
-  --allow-other
 
 # --- Samba ---
 fileshare_share_name: files
@@ -111,6 +84,3 @@ fileshare_allowed_networks:
 # Define in host_vars/forge-station/vault.yml (server-only):
 #   vault_fileshare_smb_ro_password — the read-only login's password;
 #     written by scripts/fileshare-ro-vault-setup.py
-#   vault_fileshare_drive_client_id:     "….apps.googleusercontent.com"
-#   vault_fileshare_drive_client_secret: "GOCSPX-…"
-#   vault_fileshare_drive_token:         '{"access_token":"…","refresh_token":"…",…}'

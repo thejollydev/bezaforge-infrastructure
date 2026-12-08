@@ -53,14 +53,10 @@ restic_backup_sources:
   # only as restic ciphertext.
   - /home/vaultsync/.local/state/syncthing
 
-# Paths restic must NOT descend into. Restic walks the real filesystem,
-# so without this the nested rclone FUSE mount at
-# /bezapool/files/GoogleDrive would pull the ENTIRE ~350 GB Google
-# Drive into Nearline — and a hung rclone mount would hang the whole
-# nightly backup run. Drive's own master copy + the one-way
-# roles/gdrive-replica mirror already cover that data.
+# Paths restic must NOT descend into. Restic walks the real filesystem, so
+# anything mounted inside a source goes with it unless it is listed here:
+# the share's live Drive mount was, until it was retired (#2031).
 restic_backup_excludes:
-  - /bezapool/files/GoogleDrive
   - /home/vaultsync/.local/state/syncthing/index-v2
   - /home/vaultsync/.local/state/syncthing/syncthing.lock
 

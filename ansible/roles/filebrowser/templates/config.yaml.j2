@@ -45,16 +45,6 @@ server:
           create: false
           delete: false
           configured: true
-{% if source.name == 'files' %}
-        rules:
-          # The live Google Drive mount is a separate FUSE mount inside the
-          # share on the file server, and NFS does not export it: here the
-          # folder is the empty directory underneath it, and a file put in
-          # it would be hidden on the server for as long as rclone is
-          # mounted. So it is left out of the listing altogether. The
-          # drive-replica source is the Drive copy File Browser shows.
-          - folderPath: "/GoogleDrive"
-{% endif %}
 {% endfor %}
 
 auth:

@@ -1,7 +1,10 @@
 ---
 # ============================================================
-# fileshare — Samba share + live RW rclone Google Drive mount
-# on forge-station (ADR 0003 Bucket B)
+# fileshare — the Samba share on forge-station (ADR 0003 Bucket B)
+#
+# The share once carried a live read-write rclone mount of Google Drive
+# for the agent VMs. They are gone, every machine syncs Drive itself, and
+# the mount was retired on 2026-12-07 (#2031); the last section removes it.
 # ============================================================
 
 # --- service user ----------------------------------------------------
@@ -111,95 +114,31 @@
   changed_when: false
   failed_when: fileshare_ds.stdout | trim != fileshare_root
 
-# Guard rail: if the pool were ever missing, /sharepool would be a plain
-# directory on the 68 G root filesystem, and the tasks below would happily
-# create the share + rclone cache there — putting a ~350 G Drive mount on the
-# boot disk. Refuse to continue unless the path is genuinely a ZFS mountpoint.
+# Guard rail: if the pool were ever missing, the share's path would be a
+# plain directory on the root filesystem, and the share would be served from
+# the boot disk. Refuse to continue unless it is genuinely a ZFS mountpoint.
 - name: Assert the share root is a real ZFS mount, not a root-fs directory
   ansible.builtin.command: findmnt -no FSTYPE --target {{ fileshare_root }}
   register: fileshare_fstype
   changed_when: false
   failed_when: fileshare_fstype.stdout | trim != 'zfs'
 
-- name: Ensure share root + cache dirs exist with correct ownership
+- name: Ensure the share root exists with correct ownership
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ fileshare_root }}"
     state: directory
     owner: "{{ fileshare_user }}"
     group: "{{ fileshare_group }}"
     mode: "0775"
-  loop:
-    - "{{ fileshare_root }}"
-    - "{{ fileshare_drive_mountpoint }}"   # empty mountpoint when rclone is down
-    - "{{ fileshare_cache_dir }}"
 
-# --- rclone (Drive RW mount) ------------------------------------------
-- name: Install pinned upstream rclone .deb {{ fileshare_rclone_version }}
-  ansible.builtin.apt:
-    deb: "https://downloads.rclone.org/v{{ fileshare_rclone_version }}/rclone-v{{ fileshare_rclone_version }}-linux-amd64.deb"
-  when: ansible_facts['os_family'] == 'Debian'
-
-# Arch: rclone, FUSE 3 for its mount, and Samba, all from the official
-# repositories, in one transaction. The Debian path installs Samba further
-# down, with its own apt cache refresh.
-- name: Install rclone, FUSE and Samba (Arch)
+# Arch's samba ships no smb.conf; the template below writes the whole file
+# on both. The Debian path installs Samba further down, with its own apt
+# cache refresh.
+- name: Install Samba (Arch)
   community.general.pacman:
     name: "{{ fileshare_arch_packages }}"
     state: present
   when: ansible_facts['os_family'] == 'Archlinux'
-
-# On Arch /etc/fuse.conf comes from fuse-common, which fuse3 pulls in, so
-# the same edit below applies to both. Arch's samba ships no smb.conf; the
-# template below writes the whole file on both.
-- name: Allow non-owner access to FUSE mounts (Samba must read the mount)
-  ansible.builtin.lineinfile:
-    path: /etc/fuse.conf
-    regexp: '^#?\s*user_allow_other'
-    line: user_allow_other
-    state: present
-
-- name: Ensure rclone config dir for {{ fileshare_user }}
-  ansible.builtin.file:
-    path: "/home/{{ fileshare_user }}/.config/rclone"
-    state: directory
-    owner: "{{ fileshare_user }}"
-    group: "{{ fileshare_group }}"
-    mode: "0700"
-
-- name: Deploy rclone config (Drive RW remote — secrets from vault)
-  ansible.builtin.template:
-    src: rclone.conf.j2
-    dest: "/home/{{ fileshare_user }}/.config/rclone/rclone.conf"
-    owner: "{{ fileshare_user }}"
-    group: "{{ fileshare_group }}"
-    mode: "0600"
-    # Seed once, then hands-off — rclone rewrites the refreshed OAuth
-    # token into this file at runtime, so a managed template would
-    # differ on every run and needlessly restart the Drive mount
-    # (via the handler below). force:false creates it on a fresh host
-    # and lets rclone own it thereafter. To push a structural change,
-    # delete the file on the host and re-run.
-    # (Idempotency fix from the #493 dry-run audit, 2026-07-19.)
-    force: false
-  no_log: true
-  notify: restart rclone gdrive mount
-
-- name: Deploy rclone Drive mount systemd unit
-  ansible.builtin.template:
-    src: rclone-gdrive-mount.service.j2
-    dest: /etc/systemd/system/rclone-gdrive-mount.service
-    mode: "0644"
-  notify: restart rclone gdrive mount
-
-# On Arch a first check run only simulates the installs and unit files,
-# so systemd cannot see these units yet. Debian's check runs are unchanged.
-- name: Enable + start the rclone Drive mount
-  ansible.builtin.systemd:
-    name: rclone-gdrive-mount.service
-    enabled: true
-    state: started
-    daemon_reload: true
-  when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
 
 # --- Samba ------------------------------------------------------------
 - name: Install Samba
@@ -253,3 +192,64 @@
     enabled: true
     state: started
   when: not (ansible_check_mode and ansible_facts['os_family'] == 'Archlinux')
+
+# --- the live Drive mount, retired (#2031) ----------------------------
+# What the mount left on a host that had it. Each task is a no-op on a
+# host that never did. The order matters: the folder is only removed once
+# nothing is mounted on it, and by rmdir, which refuses a folder with
+# anything in it. While rclone was mounted there, deleting through that
+# path would have deleted from Google Drive.
+- name: Look for the retired Drive mount's unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/rclone-gdrive-mount.service
+  register: fileshare_retired_unit
+
+- name: Stop and disable the retired Drive mount
+  ansible.builtin.systemd:
+    name: rclone-gdrive-mount.service
+    state: stopped
+    enabled: false
+  when: fileshare_retired_unit.stat.exists
+
+- name: Remove the retired Drive mount's unit
+  ansible.builtin.file:
+    path: /etc/systemd/system/rclone-gdrive-mount.service
+    state: absent
+  notify: reload systemd (fileshare)
+
+- name: Read what is mounted where the Drive mount was
+  ansible.builtin.command: findmnt -n -o SOURCE --mountpoint {{ fileshare_retired_drive_mountpoint | quote }}
+  register: fileshare_retired_mount
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Refuse to go on while something is still mounted there
+  ansible.builtin.assert:
+    that: fileshare_retired_mount.stdout | trim == ''
+    fail_msg: >-
+      {{ fileshare_retired_drive_mountpoint }} is still a mount of
+      {{ fileshare_retired_mount.stdout | trim }}. Nothing under it was touched.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Remove the empty folder the Drive mount sat on
+  ansible.builtin.command: rmdir {{ fileshare_retired_drive_mountpoint | quote }}
+  args:
+    removes: "{{ fileshare_retired_drive_mountpoint }}"
+  when: fileshare_retired_mount.stdout | trim == ''
+
+- name: Remove the Drive mount's cache and its read-write Drive credentials
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ fileshare_retired_cache_dir }}"
+    - "/home/{{ fileshare_user }}/.config/rclone"
+
+# Set for Samba to read the FUSE mount as another user; nothing needs it now.
+- name: Stop letting other users into FUSE mounts
+  ansible.builtin.lineinfile:
+    path: /etc/fuse.conf
+    regexp: '^user_allow_other'
+    state: absent
