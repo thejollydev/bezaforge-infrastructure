@@ -1,0 +1,26 @@
+---
+# ============================================================
+# insync — Google Drive on a workstation, two ways, through Insync
+# ============================================================
+# Installs Insync and its Dolphin plugin. The sign-in, and pointing Insync
+# at the folder below, are done once by hand in its window: Insync keeps
+# its account and settings in a database of its own.
+
+# The Drive folder, at the same path on every workstation, so a path
+# written into a document on one is right on the other.
+insync_drive_path: "{{ workstation_home }}/GoogleDrive"
+
+# A ZFS dataset to hold that folder, mounted straight at insync_drive_path.
+# '' leaves the folder an ordinary one in the home directory, as on the
+# laptop. forge-station sets it: its Drive is too big for the NVMe home
+# and belongs on the pool with the other originals (#2031).
+#
+# The dataset is created here and not by roles/zfs, which imports pools
+# and creates nothing: this is one dataset with one owner, and a folder
+# made by hand is one a rebuild forgets.
+insync_drive_dataset: ""
+
+# Insync is started by the desktop's autostart, which systemd runs as this
+# user unit (the autostart entry is ~/.config/autostart/insync.desktop,
+# written by Insync itself on its first run).
+insync_autostart_unit: app-insync@autostart.service
