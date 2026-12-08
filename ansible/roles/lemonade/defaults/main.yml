@@ -18,6 +18,14 @@
 lemonade_packages:
   - lemonade-server
 
+# Where downloaded models are kept: a Hugging Face hub cache, which lemond
+# reads from HF_HUB_CACHE. Empty leaves it at the default, under the state
+# directory (lemonade_hub_cache_default), which on forge-station is on the
+# system disk and in every snapper snapshot of /. Set, the role points the
+# service at it and moves what the default holds there once.
+lemonade_hub_cache: ""
+lemonade_hub_cache_default: /var/lib/lemonade/.cache/huggingface/hub
+
 # Where the service keeps its settings (a sparse override file: Lemonade
 # fills in its own defaults for every key not here).
 lemonade_config_path: /var/lib/lemonade/config.json

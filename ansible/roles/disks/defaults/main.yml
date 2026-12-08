@@ -1,0 +1,39 @@
+---
+# ============================================================
+# disks — local drives beyond the system disk
+# ============================================================
+# Off by default: both lists are empty, so the role does nothing on a host
+# that names no drives. forge-station's three SSDs are laid out by the
+# proposal Joseph adopted on 2026-12-08 (#1970): the system NVMe keeps the
+# system and home plus a @games subvolume, the second NVMe holds the AI
+# models, and the SATA SSD is a second Steam library.
+
+# Whole drives with one ext4 filesystem each, mounted by label.
+#   model:  the drive's model as Ansible's device facts report it, so the
+#           tree names no serial number. Exactly one drive must match.
+#   label:  the filesystem label, and how fstab finds it.
+#   path:   the mount point.
+#   owner, group, mode: of the mounted filesystem's root (default root,
+#           root, 0755).
+#   remove_empty: directories under path that the role deletes if they are
+#           empty, with any empty directories inside them. For what an
+#           earlier use of the drive left behind.
+#
+# ⚠️ A drive is partitioned and formatted ONLY if it has no partitions and
+# no filesystem, RAID or partition-table signature at all. A drive that has
+# one keeps it: its first partition must already be ext4, and the role only
+# labels and mounts it. Anything else stops the run.
+disks_ext4: []
+
+# Options for the ext4 mounts. nofail, so a missing drive does not stop the
+# machine booting.
+disks_ext4_opts: noatime,nofail
+
+# btrfs subvolumes on the system disk, beside @ and @home. snapper's configs
+# cover / and /home only, and a subvolume mounted elsewhere is in neither's
+# snapshots.
+#   name:  the subvolume, as /@name at the filesystem's top.
+#   path:  the mount point.
+#   opts:  mount options; subvol= is added.
+#   owner, group, mode: as above.
+disks_btrfs_subvolumes: []

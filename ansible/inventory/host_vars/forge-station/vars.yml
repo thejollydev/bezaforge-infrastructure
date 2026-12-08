@@ -93,6 +93,36 @@ plymouth: false        # in laptop_hardware, which this machine is not in
 # /boot inside @, as on the laptop (POST-INSTALL.md).
 btrfs: true
 
+# The other two SSDs (roles/disks; the layout adopted 2026-12-08, #1970).
+# Games and models are kept off the system's snapper snapshots, which cover
+# / and /home: the models are on their own drive, and @games is a subvolume
+# of its own.
+#
+# The SN770 holds the AI models. Its ext4 is the one Proxmox's vm-scratch
+# storage used, found empty on 2026-12-08, so it is relabelled rather than
+# remade. Lemonade and ComfyUI each keep a folder on it (lemonade_hub_cache,
+# comfyui_models_dir). The MX500 was blank, and is a second Steam library
+# for older or smaller games, where SATA speed does not matter.
+disks_ext4:
+  - model: WD_BLACK SN770 500GB
+    label: models
+    path: /srv/models
+    remove_empty: [dump, images, template, private, snippets]
+  - model: CT250MX500SSD1
+    label: games-sata
+    path: /srv/games-sata
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+# The main Steam library, on the system NVMe. The options are /'s.
+disks_btrfs_subvolumes:
+  - name: "@games"
+    path: /srv/games
+    opts: rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+lemonade_hub_cache: /srv/models/lemonade
+comfyui_models_dir: /srv/models/comfyui
+
 # Bootloader. GRUB as on the laptop, a guess: the installer is not chosen.
 # The roles configure GRUB and never run grub-install (see POST-INSTALL.md).
 # No other operating system is installed here.
