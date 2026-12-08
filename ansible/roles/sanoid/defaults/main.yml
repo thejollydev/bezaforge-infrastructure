@@ -119,7 +119,8 @@ sanoid_datasets:
 #
 # syncoid ships in the same Debian `sanoid` package. Each entry
 # replicates src → dest nightly via the bezaforge-syncoid
-# systemd timer. Flags rationale (FORGE-85):
+# systemd timer, which exists only while this list is non-empty.
+# Flags rationale (FORGE-85):
 #   --no-sync-snap             replicate sanoid's own snapshots
 #                              only — no extra syncoid_* snapshot
 #                              clutter on either side.
@@ -140,7 +141,8 @@ sanoid_syncoid_replications: []
 
 # Nightly at 03:15 — after sanoid's midnight/03:00 snapshot cycle has
 # settled, before restic→GCS fires at 04:00 (ordering parity with the
-# other backup legs). Unused while no replication is listed.
+# other backup legs). With no replication listed the role removes the
+# timer, script and unit instead of deploying them.
 sanoid_syncoid_schedule: "*-*-* 03:15:00"
 
 # ------------------------------------------------------------

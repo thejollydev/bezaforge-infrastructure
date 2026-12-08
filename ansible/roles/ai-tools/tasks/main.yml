@@ -442,9 +442,10 @@
 # Installed as a uv tool from the public repository's main branch, not from
 # PyPI: a release is published only when a version is tagged, and this machine
 # runs whatever has merged. Its own environment is under
-# ~/.local/share/uv/tools, and its launcher in ~/.local/bin. Install-if-absent
-# like everything above, but it does not update itself; `uv tool upgrade
-# never4ga` fetches main again.
+# ~/.local/share/uv/tools, and its launcher in ~/.local/bin. Unlike everything
+# above it follows main: every run upgrades it (`uv tool upgrade`), so the two
+# workstations never drift apart, and its service restarts when that changed
+# it. Clients that started never4ga-mcp keep the old code until they restart.
 #
 # --force is there for one case: a launcher uv did not put there, such as an
 # editable install from a clone. uv refuses to overwrite one without it, and
@@ -469,6 +470,35 @@
     label: "{{ item.name }}"
   when: item.name not in (ai_tools_uv_tools.stdout_lines | map('split') | map('first'))
   changed_when: true
+
+# uv says "Nothing to upgrade" when main has not moved. A tool installed by
+# the task above is skipped here: it is already at main.
+- name: Upgrade AI tools installed with uv to main
+  become: false
+  ansible.builtin.command:
+    argv:
+      - uv
+      - tool
+      - upgrade
+      - "{{ item.name }}"
+  loop: "{{ ai_tools_uv_packages }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: ai_tools_uv_upgrade
+  changed_when: "'Nothing to upgrade' not in (ai_tools_uv_upgrade.stdout ~ ai_tools_uv_upgrade.stderr)"
+  when: item.name in (ai_tools_uv_tools.stdout_lines | map('split') | map('first'))
+
+# The running service keeps the old code until it restarts. Only the tools
+# an upgrade just changed, and only those with a service named in `restart`.
+- name: Restart the services of upgraded uv tools
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ item.item.restart }}"
+    state: restarted
+    scope: user
+  loop: "{{ ai_tools_uv_upgrade.results | selectattr('changed') | selectattr('item.restart', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
 
 # ------------------------------------------------------------
 # Started at login (#2034)
