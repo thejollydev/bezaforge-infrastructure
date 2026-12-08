@@ -4,7 +4,7 @@
 # ============================================================
 # Off by default: both lists are empty, so the role does nothing on a host
 # that names no drives. forge-station's three SSDs are laid out by the
-# proposal Joseph adopted on 2026-12-08 (#1970): the system NVMe keeps the
+# proposal adopted on 2026-12-08 (#1970): the system NVMe keeps the
 # system and home plus a @games subvolume, the second NVMe holds the AI
 # models, and the SATA SSD is a second Steam library.
 
