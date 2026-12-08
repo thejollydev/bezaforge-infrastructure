@@ -97,7 +97,7 @@
 - name: Download the models this host serves
   ansible.builtin.command: lemonade pull {{ item }}
   loop: "{{ lemonade_models }}"
-  when: item not in (lemonade_downloaded.stdout_lines | map('split') | map('first', default='') | list)
+  when: item not in (lemonade_downloaded.stdout_lines | map('regex_replace', '\\s.*$', '') | list)
   async: "{{ lemonade_pull_timeout }}"
   poll: 30
   changed_when: true
