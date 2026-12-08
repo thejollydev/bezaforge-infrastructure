@@ -51,6 +51,17 @@
   loop: "{{ workstation_firewall_full_access_sources }}"
 
 # ------------------------------------------------------------
+# SSH from WireGuard: every device on the tunnel, port 22 only (#2032)
+# ------------------------------------------------------------
+- name: Allow SSH from WireGuard
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: '22'
+    proto: tcp
+  loop: "{{ workstation_firewall_ssh_sources }}"
+
+# ------------------------------------------------------------
 # Services, each on the hosts that run it
 # ------------------------------------------------------------
 - name: Allow the Lemonade API from forge-ops

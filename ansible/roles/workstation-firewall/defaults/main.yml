@@ -42,6 +42,17 @@ workstation_firewall_full_access_sources:
   - 10.10.10.0/24
 
 # ------------------------------------------------------------
+# SSH from WireGuard
+# ------------------------------------------------------------
+# Every device on the tunnel reaches SSH, not only the laptop: the admin
+# works from a phone over WireGuard as well (#2032). Port 22 only. The
+# laptop's own WireGuard address is inside this range and is already allowed
+# everything above. sshd decides who gets in; this only lets the connection
+# arrive.
+workstation_firewall_ssh_sources:
+  - 10.10.99.0/24   # WireGuard
+
+# ------------------------------------------------------------
 # Inference API (Lemonade): hosts in the `inference` group
 # ------------------------------------------------------------
 # Lemonade replaces Ollama as the inference engine. The port is Lemonade's
