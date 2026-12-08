@@ -60,3 +60,44 @@
   ansible.builtin.wait_for:
     port: "{{ lemonade_port }}"
     timeout: 60
+
+# The nightly package update (roles/auto-update) upgrades lemonade-server
+# without restarting it, so the running server keeps the replaced binary.
+# Restart it when its executable is no longer the file on disk.
+- name: Find the running Lemonade server's executable
+  ansible.builtin.shell: |
+    set -o pipefail
+    pid=$(systemctl show --property MainPID --value lemond)
+    [ "$pid" -gt 0 ] && readlink "/proc/$pid/exe" || true
+  args:
+    executable: /bin/bash
+  register: lemonade_running_exe
+  changed_when: false
+  check_mode: false
+
+- name: Restart Lemonade onto the installed version
+  ansible.builtin.systemd_service:
+    name: lemond
+    state: restarted
+  when: lemonade_running_exe.stdout is search('[(]deleted[)]$')
+
+- name: Wait for Lemonade to answer after the restart
+  ansible.builtin.wait_for:
+    port: "{{ lemonade_port }}"
+    timeout: 60
+  when: lemonade_running_exe.stdout is search('[(]deleted[)]$')
+
+- name: List the models Lemonade has downloaded
+  ansible.builtin.command: lemonade list --downloaded
+  register: lemonade_downloaded
+  changed_when: false
+  check_mode: false
+
+# The first column of each line is the model's name.
+- name: Download the models this host serves
+  ansible.builtin.command: lemonade pull {{ item }}
+  loop: "{{ lemonade_models }}"
+  when: item not in (lemonade_downloaded.stdout_lines | map('split') | map('first', default='') | list)
+  async: "{{ lemonade_pull_timeout }}"
+  poll: 30
+  changed_when: true

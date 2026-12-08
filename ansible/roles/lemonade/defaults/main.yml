@@ -48,3 +48,15 @@ lemonade_settings:
 lemonade_gpu_groups:
   - render
   - video
+
+# Models Lemonade keeps downloaded, by the names `lemonade list` shows.
+# The role pulls any that are missing and never removes one. Gemma 4 26B
+# (the A4B mixture of experts, 18.1 GB) is the model writing-check's
+# proofreading was tuned on under Ollama (gemma4:26b), chosen for it and as
+# the general model on 2026-12-08 (#1970). It nearly fills the 20 GB card,
+# which max_loaded_models and auto_evict above account for.
+lemonade_models:
+  - Gemma-4-26B-A4B-it-GGUF
+
+# How long a model download may take, in seconds, before the run gives up.
+lemonade_pull_timeout: 7200
