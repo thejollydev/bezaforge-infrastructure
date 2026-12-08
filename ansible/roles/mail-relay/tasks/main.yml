@@ -5,12 +5,12 @@
 # #1620: Postfix was delivering straight to Google from the home WAN address,
 # whose reverse DNS is the ISP's, as a domain with no SPF record. Between
 # 2026-10-18 and 10-31 half of it bounced with 550-5.7.25, and a report that
-# got through landed in spam. vzdump reports use this path, and so do ZFS's
+# got through landed in spam. vzdump reports used this path, and so do ZFS's
 # zed and anything else that mails root, so a pool fault could have been
 # rejected the same way.
 #
-# Proxmox keeps sending to Postfix, so its mail-to-root target and the
-# /root/.forward it relies on are left alone.
+# On Proxmox, which kept sending to Postfix, its mail-to-root target and
+# the /root/.forward it relied on were left alone.
 #
 # On forge-edge (#1966), a plain Debian 13 install, there is no Postfix to
 # configure: Debian installs no mail server by default. The role installs

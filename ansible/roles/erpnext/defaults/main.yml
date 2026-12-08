@@ -1,7 +1,7 @@
 ---
 # ============================================================
-# erpnext role defaults — ERPNext / frappe_docker deploy on forge-erp
-# (FORGE-30). Captured as-built 2026-06-17 from the live frappe_docker
+# erpnext role defaults — ERPNext / frappe_docker deploy, on forge-ops
+# since #1965 (forge-erp before it; FORGE-30). Captured as-built 2026-06-17 from the live frappe_docker
 # "gitops" deployment (~/gitops + the shared-mariadb override).
 #
 # Self-contained: the two compose files are vendored under files/, so no
@@ -18,8 +18,8 @@ erpnext_site: erp.bezaforge.dev
 erpnext_deploy_dir: /opt/bezaforge/erpnext
 
 # --- Behind a Traefik on the same host (forge-ops, #1965) ---
-# Off by default, which is forge-erp: the frontend publishes its port and
-# Traefik on forge-ops reaches it over the network. On a host where Traefik
+# Off by default, which was forge-erp: the frontend publishes its port and
+# Traefik on forge-ops reaches it over the network. forge-ops sets it. On a host where Traefik
 # runs too, templates/compose.local-traefik.yaml is applied on top of the
 # vendored compose: no published port, the frontend joins Traefik's network,
 # and nginx trusts X-Forwarded-For from that network's subnet.
@@ -34,8 +34,8 @@ erpnext_upstream_real_ip: 172.18.0.0/16
 erpnext_mariadb_project: mariadb
 erpnext_app_project: erpnext-one
 
-# Docker engine (already present on forge-erp; ensured idempotently so the
-# host is rebuildable from scratch). docker-ce apt repo, Ubuntu.
+# Docker engine, from the docker-ce apt repo for Ubuntu, so a host is
+# rebuildable from scratch. forge-ops turns it off: roles/docker owns it there.
 erpnext_install_docker: true
 erpnext_docker_user: "{{ bezaforge_admin_user }}"
 

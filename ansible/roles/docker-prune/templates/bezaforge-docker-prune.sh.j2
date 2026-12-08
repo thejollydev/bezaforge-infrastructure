@@ -15,7 +15,7 @@
 # ⚠️ THIS RUNS ON HOSTS WITH DIFFERENT DOCKER STORAGE LAYOUTS.
 # On forge-ops the images live under containerd's root, which is being moved
 # onto the docker LV (docs/runbooks/forge-ops-containerd-relocation.md); on
-# forge-erp they sit on a single 48 G root volume. The script must not assume
+# forge-erp, until it went, they sat on a single 48 G root volume. The script must not assume
 # where the bytes come from, so it measures the reclaim from docker's own
 # report rather than from a df delta on any particular path.
 

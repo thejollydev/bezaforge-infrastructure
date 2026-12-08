@@ -49,8 +49,8 @@
 # interfaces) is off: on café WiFi it serves nothing but that metric.
 #
 # A machine that serves the fleet sets node_exporter_textfile_only: false
-# and gets the standard collectors plus systemd's, as forge-hypervisor has
-# from Debian's package. forge-station does: it takes over the pools and
+# and gets the standard collectors plus systemd's, as forge-hypervisor had
+# from Debian's package. forge-station does: it took over the pools and
 # their jobs (#1967), and the "Systemd Unit Failed" alert is what reports a
 # failed backup, snapshot or Drive copy there. Its roles/workstation-firewall
 # limits 9100 to Prometheus and the management VLAN, so the extra metrics

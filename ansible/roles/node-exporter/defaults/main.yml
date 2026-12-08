@@ -1,8 +1,9 @@
 ---
 # roles/node-exporter — the distro node_exporter, for hosts with no UFW.
 #
-# The fleet's other native exporters (forge-hypervisor, forge-ai,
-# forge-erp) were installed by hand. This codifies the same thing:
+# The fleet's earlier native exporters (forge-hypervisor, forge-ai and
+# forge-erp, all gone since 2026-12-05) were installed by hand. This
+# codifies the same thing:
 # Debian's prometheus-node-exporter, whose defaults already turn on the
 # systemd and textfile collectors the alerts and the deploy-drift check
 # read. It was written for forge-files (CT 104), retired by #1968.

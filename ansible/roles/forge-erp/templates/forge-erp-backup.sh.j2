@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
-# forge-erp-backup — app-consistent ERPNext backup + off-VM durability
+# forge-erp-backup — app-consistent ERPNext backup + off-host durability
 # (FORGE-60/61/62). Runs nightly via systemd timer.
 #
 #   1. `bench backup --with-files` inside the ERPNext backend container —
 #      a logical, app-consistent dump (MariaDB + public/private files +
 #      site config), landing in the erpnext-one_sites volume.
-#   2. Prune local backup artefacts older than the retention window. The
-#      hypervisor's sanoid snapshots extend history to financial-grade,
+#   2. Prune local backup artefacts older than the retention window.
+#      forge-station's sanoid snapshots extend history to financial-grade,
 #      so local retention can stay short.
-#   3. rsync --delete the backups dir OVER SSH to bezapool/forge-erp-backup
-#      on forge-hypervisor, where sanoid snapshots it + restic ships it to
-#      GCS. (SSH, not NFS: the remote rsync runs ON the hypervisor against
-#      the local ZFS path, mirroring the forge-brizza FORGE-25 pattern.)
+#   3. rsync --delete the backups dir OVER SSH to backuppool/forge-erp-backup
+#      on forge-station, where sanoid snapshots it + restic ships it to
+#      GCS. (SSH, not NFS: the remote rsync runs ON forge-station against
+#      the local ZFS path, the FORGE-25 pattern.)
 #
 # Runs as root (systemd oneshot). DO NOT EDIT BY HAND.
 # Source of truth: ansible/roles/forge-erp/templates/forge-erp-backup.sh.j2
@@ -46,8 +46,8 @@ if [[ -d "${BACKUPS_DIR}" ]]; then
         -mtime "+${RETENTION_DAYS}" -delete
 fi
 
-# 3. Preflight: SSH reachable AND the backup dataset is mounted on the
-#    hypervisor (guards against rsyncing into a bare mountpoint if the
+# 3. Preflight: SSH reachable AND the backup dataset is mounted on
+#    forge-station (guards against rsyncing into a bare mountpoint if the
 #    pool is offline). Also ensures the dest dir exists.
 if ! ssh ${SSH_OPTS} "${DEST_USER}@${DEST_HOST}" \
         "mountpoint -q '${DATASET_MOUNT}' && mkdir -p '${DEST_PATH}'"; then

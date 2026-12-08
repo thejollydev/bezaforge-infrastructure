@@ -48,7 +48,7 @@
 # Debian starts the exporter as soon as it is installed, so it comes
 # after the firewall. Recommends are left out:
 # prometheus-node-exporter-collectors pulls in ipmitool and openipmi,
-# which fail on a host with no BMC (why forge-hypervisor masks
+# which fail on a host with no BMC (why forge-hypervisor had to mask
 # openipmi.service).
 - name: Install node_exporter
   ansible.builtin.apt:

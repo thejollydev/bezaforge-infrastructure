@@ -3,15 +3,12 @@
 # docker-prune role — weekly image and build-cache reclaim
 #
 # Deploys the prune script, a oneshot service that runs it, and
-# a weekly timer. Runs on every Docker host: forge-ops (via the
-# docker_hosts play) and forge-erp (via the erp_hosts play).
-# forge-ai has neither docker nor containerd installed — it runs
-# Ollama natively — so it is deliberately not in scope.
+# a weekly timer. Runs on every Docker host in the docker_hosts
+# play, which is forge-ops (forge-erp ran it too until #1965).
 #
 # The metric goes to node_exporter's textfile directory. On
-# forge-erp the native package reads that path directly; on
-# forge-ops the containerised exporter reads the same host path
-# through /rootfs. Both land in the same place.
+# forge-ops the containerised exporter reads that host path
+# through /rootfs; a native exporter reads it directly.
 # ============================================================
 
 - name: Ensure node_exporter textfile directory exists

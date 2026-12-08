@@ -259,8 +259,8 @@ groups:
         # rebooted, the sharepool ZFS pool failed to import, and sanoid threw
         # CRITICAL every 15 minutes for ~24 h with nobody alerted. A failed
         # systemd unit is the earliest generic signal that a host is degraded.
-        # Covers forge-hypervisor / forge-ai / forge-erp, which
-        # run the NATIVE prometheus-node-exporter (systemd collector enabled),
+        # Covers forge-edge and forge-station, which
+        # run the NATIVE node exporter (systemd collector enabled),
         # AND forge-ops — corrected 2026-08-09. This comment used to say
         # forge-ops was "NOT covered yet", which stopped being true the moment
         # the same 2026-07-26 change added `user: root` + the private D-Bus

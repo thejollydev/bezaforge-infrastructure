@@ -43,8 +43,8 @@
 # reboot after that (2026-07-25). /sharepool/files disappeared for ~24 h —
 # Samba share down, rclone Drive mount down, sanoid CRITICAL every 15 min,
 # syncoid failing nightly, agent-VM mounts dead, and restic quietly dropped
-# the source while still exiting 0. bezapool survives reboots only because
-# PVE imports it (it is cachefile=none). Never rely on a manual import again.
+# the source while still exiting 0. bezapool survived reboots only because
+# PVE imported it (it is cachefile=none). Never rely on a manual import again.
 - name: Check whether the share's ZFS pool is imported
   ansible.builtin.command: zpool list -H -o name {{ fileshare_zpool }}
   register: fileshare_pool
@@ -57,7 +57,7 @@
   changed_when: true
 
 # Boot persistence is owned by a PER-POOL `zfs-import@<pool>.service` — the
-# same mechanism PVE uses for bezapool — and explicitly NOT by
+# same mechanism PVE used for bezapool — and explicitly NOT by
 # /etc/zfs/zpool.cache.
 #
 # The cache-file approach was tried first (#552) and is UNFIXABLE on a
@@ -82,8 +82,8 @@
 # just written the file — while the mechanism it claimed to prove had never
 # once worked. ASSERT THE MECHANISM, NOT THE ARTIFACT.
 #
-# On Arch there is no Proxmox: roles/zfs installs a zfs-import@.service of
-# the same name and command, and must run before this role. A check run
+# On Arch (forge-station) roles/zfs installs a zfs-import@.service of the
+# same name and command, and must run before this role. A check run
 # on Arch skips these two, since that unit may only be simulated.
 - name: Enable boot-time import of the share's ZFS pool
   ansible.builtin.systemd:

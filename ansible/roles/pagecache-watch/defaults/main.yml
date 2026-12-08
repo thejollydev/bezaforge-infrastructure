@@ -53,7 +53,7 @@ pagecache_watch_interval: 15min
 
 pagecache_watch_script: /usr/local/bin/bezaforge-pagecache-watch.py
 # Its own directory, not the shared /etc/bezaforge: that directory's mode is
-# 0700 where restic keeps its password (the hypervisor) and 0755 where
+# 0700 where restic keeps its password (forge-station) and 0755 where
 # deploy-stamp made it (forge-ops), and setting it here flipped forge-ops's
 # to 0700 and hid the deploy stamps from the admin account. Nothing in this
 # file is secret.

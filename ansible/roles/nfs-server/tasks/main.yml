@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# nfs-server — kernel settings for the hypervisor's NFS exports
+# nfs-server — kernel settings and exports for forge-station's NFS server
 # ============================================================
 # Written to a sysctl.d file so it survives a reboot, and set live so a
 # play run takes effect without one. A lease already granted is not

@@ -36,7 +36,7 @@ gpu_amd_multilib_packages:
 
 # ROCm: the HIP and OpenCL runtimes and the tools to see the card. These
 # install under /opt/rocm; rocm-core adds /opt/rocm/bin to PATH through
-# /etc/profile.d. Ollama's own ROCm build (roles/ollama) pulls hipblas on top.
+# /etc/profile.d. Lemonade downloads its own llama.cpp build (roles/lemonade).
 # No HSA_OVERRIDE_GFX_VERSION: gfx1100 is a supported target.
 gpu_amd_compute_packages:
   - rocm-hip-runtime
@@ -62,7 +62,7 @@ gpu_amd_users:
   - "{{ workstation_user }}"
 
 # The run fails if the compute runtime cannot see the card, so a broken
-# driver is found here and not later as a slow CPU-only Ollama or ComfyUI.
+# driver is found here and not later as a slow CPU-only Lemonade or ComfyUI.
 # gfx1100 is the RX 7900 XT; change it for another card.
 gpu_amd_verify: true
 gpu_amd_expected_target: gfx1100

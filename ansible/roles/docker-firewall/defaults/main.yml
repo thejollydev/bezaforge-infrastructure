@@ -4,7 +4,7 @@
 # ============================================================
 # THE HOLE THIS EXISTS TO CLOSE. roles/common sets UFW to default-deny
 # incoming and opens only 80/443/53 to all, 22 to the Mgmt VLAN plus
-# common_admin_ssh_sources, 9100 to monitoring, 2049 to the hypervisor.
+# common_admin_ssh_sources, 9100 to monitoring, 2049 to forge-station.
 # That is a correct policy and it is genuinely enforced — probed from
 # another VLAN on 2026-09-01, forge-ops refused 22 and 111.
 #

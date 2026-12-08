@@ -2,11 +2,11 @@
 # ============================================================
 # comfyui role defaults
 #
-# ComfyUI on forge-ai (AMD RX 7900 XT, gfx1100) for BezaCore brand
-# image generation (#1188). It shares the 20 GiB card with Ollama:
-# the BezaCore imagegen script unloads Ollama's models before a set
-# and calls ComfyUI's POST /free after, so neither service has to know
-# about the other.
+# ComfyUI on forge-station (AMD RX 7900 XT, gfx1100) for BezaCore brand
+# image generation (#1188); it ran on forge-ai until the cut-over. It
+# shares the 20 GiB card with Lemonade, whose auto_evict gives the card
+# back, and the imagegen script calls ComfyUI's POST /free after a set, so
+# neither service has to know about the other.
 #
 # Versions were checked against their sources on 2026-09-13.
 # ============================================================
@@ -36,7 +36,7 @@ comfyui_python_version: "3.13"
 # PyTorch's ROCm 7.2 wheels, the index ComfyUI's README gives for Linux AMD.
 # They bundle the ROCm runtime in torch/lib (gfx1100 kernels and aotriton
 # included), so this host still needs no /opt/rocm — the same reason
-# roles/rocm installs none for Ollama. gfx1100 is a native target: no
+# forge-ai's roles/rocm installed none. gfx1100 is a native target: no
 # HSA_OVERRIDE_GFX_VERSION.
 #
 # Pinned, and passed as constraints when ComfyUI's own requirements install,
@@ -85,7 +85,7 @@ comfyui_arch_packages:
 # means (see roles/gaming).
 comfyui_manage_ufw: "{{ ansible_facts['os_family'] == 'Debian' }}"
 comfyui_ufw_allow_from:
-  - 10.10.40.99  # the workstation over WiFi, where imagegen runs (matches roles/ollama)
+  - 10.10.40.99  # the laptop over Wi-Fi, where imagegen runs
 
 # No --disable-smart-memory. It was here to give the card back to Ollama after
 # every job, and it crashed the first Qwen-Image run (2026-09-13): it offloads
@@ -95,7 +95,7 @@ comfyui_ufw_allow_from:
 # failed ("amdgpu: SVM mapping failed, exceeds resident system memory limit")
 # and ComfyUI segfaulted. With smart memory on, the diffusion model stays in
 # VRAM through the decode and only the text encoder spills to RAM. The card
-# still goes back to Ollama: the imagegen script calls POST /free after a set.
+# still goes back to the model server: the imagegen script calls POST /free after a set.
 #
 # Not --disable-dynamic-vram: on the ROCm 7.2 wheels ComfyUI leaves dynamic
 # VRAM off already (it enables it for AMD only at ROCm >= 7.14), which is what
@@ -161,9 +161,10 @@ comfyui_extra_env:
 # 7.9 GB text encoder; ComfyUI reached 23.6 GB RAM plus 4.2 GB swap, forge-ai was
 # left with 38 MB available and stopped answering until ComfyUI was restarted by
 # hand. With a cap and no swap, ComfyUI is OOM-killed and restarted instead,
-# and the rest of forge-ai (Ollama, sshd, the file-share mount) keeps its memory.
-# 27G is sized for 32 GB of guest RAM (terraform/vms.tf), leaving about 4 GB for
-# everything else; it is an estimate until a Qwen-Image set has run under it.
+# and the rest of forge-ai (Ollama, sshd, the file-share mount) kept its memory.
+# 27G was sized for forge-ai's 32 GB, leaving about 4 GB for everything else.
+# On forge-station's 48 GB it leaves about 20 GB for the desktop, games and
+# Lemonade; it is an estimate until a Qwen-Image set has run under it.
 comfyui_memory_max: 27G
 comfyui_memory_swap_max: "0"
 

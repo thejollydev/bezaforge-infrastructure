@@ -6,10 +6,11 @@
 # updates land automatically; everything else waits for a deliberate pass
 # via update.yml. Reboots are NEVER automatic — kernel/libc updates set
 # /var/run/reboot-required and wait for the admin, in the documented order
-# (hypervisor -> VMs -> forge-ops; forge-ops is DNS for every VLAN).
+# (forge-station, then forge-edge, then forge-ops; forge-ops is DNS for
+# every VLAN).
 
-# Hard off. An unattended reboot of forge-hypervisor would bounce every VM,
-# and an unattended reboot of forge-ops would take DNS + Traefik down.
+# Hard off. An unattended reboot of forge-ops would take DNS + Traefik down,
+# and one of forge-edge the secondary resolver and the watch.
 unattended_automatic_reboot: false
 
 # Housekeeping so /boot and the package cache don't creep.

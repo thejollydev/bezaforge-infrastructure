@@ -1,7 +1,7 @@
 # {{ ansible_managed }}
 # Imports one ZFS pool by device ID at boot (roles/zfs, #1967).
 #
-# The same unit, by name and by command, that Proxmox ships on the Debian
+# The same unit, by name and by command, that Proxmox shipped on the Debian
 # hypervisor: `zpool import -N -d /dev/disk/by-id -o cachefile=none`, one
 # instance per pool. OpenZFS upstream has no per-pool import unit, so Arch
 # gets this one. cachefile=none, because the pools' boot import is this

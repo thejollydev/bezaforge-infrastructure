@@ -3,7 +3,7 @@
 # DNS-only netplan drop-in. netplan deep-merges this into the interface
 # defined in 50-cloud-init.yaml — it adds nameservers WITHOUT owning the
 # address/routes/MAC there, and supplies DNS even if a cloud-init rebuild
-# regenerates 50-cloud-init.yaml without it (Proxmox cloud-init does not
+# regenerates 50-cloud-init.yaml without it (Proxmox cloud-init did not
 # set DNS).
 #
 # ⚠️ The key below is the netplan ID, which netplan merges on. It is NOT

@@ -12,7 +12,7 @@
 # AdGuard is a container on forge-ops, so any secondary living on forge-ops
 # dies with it. forge-edge is its own small machine, a guest of nothing, so
 # it stays up when forge-ops or any other host goes down. It took this over
-# from forge-hypervisor (#1966), which becomes a gaming workstation.
+# from forge-hypervisor (#1966), which became forge-station.
 
 dnsmasq_manage: false
 

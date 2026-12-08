@@ -2,8 +2,9 @@
 // Security-pocket auto-patching only. Everything else waits for a deliberate
 // pass via `ansible-playbook update.yml`. Reboots are never automatic.
 //
-// Debian (forge-hypervisor, forge-ops) and Ubuntu (forge-ai, forge-erp,
-// forge-brizza) need DIFFERENT KEYS here, not merely different values:
+// Debian (forge-ops, forge-edge) and Ubuntu (forge-ai, forge-erp and
+// forge-brizza, all gone now) need DIFFERENT KEYS here, not merely
+// different values:
 //
 //   Ubuntu -> Unattended-Upgrade::Allowed-Origins. Entries are "origin:archive",
 //     exactly two fields. Correct on Ubuntu because Ubuntu's security suite IS
@@ -41,8 +42,8 @@ Unattended-Upgrade::Package-Blacklist {
 {% endfor %}
 };
 
-// Never reboot on our own — forge-hypervisor would bounce every VM and
-// forge-ops would take DNS + Traefik down. /var/run/reboot-required is the
+// Never reboot on our own — forge-ops would take DNS + Traefik down,
+// and forge-edge the secondary resolver and the watch. /var/run/reboot-required is the
 // signal; `update.yml` reports it and the admin reboots in the safe order.
 Unattended-Upgrade::Automatic-Reboot "{{ unattended_automatic_reboot | ternary('true', 'false') }}";
 

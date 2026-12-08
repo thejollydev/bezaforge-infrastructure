@@ -5,7 +5,7 @@
 # Installs ZFS against the linux-lts kernel, imports the host's pools by
 # device ID at boot, starts the ZFS units, caps the ARC and schedules
 # scrubs. Arch only: Proxmox and Debian ship their own ZFS, and the
-# Debian hypervisor never runs this role.
+# Debian hypervisor never ran this role.
 #
 # What it does not do: create pools or datasets (that is deliberate and
 # done by hand), or force an import. A pool last imported by another
@@ -16,7 +16,7 @@
 # Pools
 # ------------------------------------------------------------
 # Every pool listed here is imported at boot by its own
-# zfs-import@<pool>.service, the same mechanism Proxmox uses on the Debian
+# zfs-import@<pool>.service, the same mechanism Proxmox used on the Debian
 # hypervisor, and nothing else is: the stock scan and cache import units
 # are disabled (see zfs_disable_stock_import_units). A disk carrying some
 # other pool, the old Barracuda for one, then stays out of the way.

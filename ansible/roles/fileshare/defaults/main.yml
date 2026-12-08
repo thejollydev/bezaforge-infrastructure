@@ -12,17 +12,17 @@
 # every machine syncs Drive itself (roles/insync), so the mount was
 # retired (#2031); tasks/main.yml removes what it left.
 #
-# Runs on the hypervisor directly (NOT an LXC): the host already owns
-# rclone (gdrive-replica), vault-sync, sanoid, restic — adding Samba +
-# one more rclone mount matches that pattern and avoids the
-# FUSE-in-unprivileged-LXC unknown (ADR 0003 build refinement, 2026-06-28).
+# Runs on forge-station, the machine that holds the pools, beside
+# gdrive-replica, sanoid and restic. It ran on the Proxmox hypervisor
+# directly, not in an LXC, until the cut-over (ADR 0003 build refinement,
+# 2026-06-28; #1969).
 #
-# Consumers (all via SMB/cifs): laptop, Windows desktop,
-# forge-ai. Code/vault do NOT live here — that's Bucket A (git + Gitea).
+# Consumers (all via SMB): the laptop, the Windows desktop, and phones over
+# WireGuard; File Browser on forge-ops reads the dataset over NFS. Code/vault do NOT live here — that's Bucket A (git + Gitea).
 #
-# One-time prereqs (the admin, interactive):
-#   zpool create sharepool on the blank Seagate + `zfs create
-#   sharepool/files` (done before first run).
+# One-time prereq (the admin, interactive): the dataset exists before the
+# first run. It was sharepool/files on the Seagate until the reshape (#1972),
+# and is bezapool/files now.
 # ============================================================
 
 # Dedicated service+share user (owns the dataset; all SMB access is
@@ -44,8 +44,9 @@ fileshare_ro_uid: 1501
 fileshare_zpool: bezapool
 # Boot import is via `zfs-import@<pool>.service` (see tasks/main.yml).
 # There is deliberately NO cachefile variable here: /etc/zfs/zpool.cache is
-# truncated to 0 bytes on every boot by PVE's own zfs-import@bezapool
-# import, so anything gated on it never fires (#560, 2026-07-30).
+# truncated to 0 bytes on every boot by the zfs-import@bezapool import (on
+# the Proxmox host then, by roles/zfs's unit of the same name now), so
+# anything gated on it never fires (#560, 2026-07-30).
 # The dataset behind the share, and where it is mounted.
 fileshare_dataset: "{{ fileshare_zpool }}/files"
 fileshare_root: /bezapool/files                # ZFS dataset (Samba share path)
@@ -56,7 +57,7 @@ fileshare_retired_cache_dir: /bezapool/rclone-cache
 
 # --- per-OS names ---
 # The same share on Debian and Arch, under different names. Debian's are
-# the defaults, so the hypervisor renders exactly what it always has.
+# the defaults, as the Debian hypervisor had them; forge-station is Arch.
 fileshare_is_arch: "{{ ansible_facts['os_family'] == 'Archlinux' }}"
 # Arch names the Samba daemon's unit smb.service; Debian names it smbd.
 fileshare_samba_service: "{{ fileshare_is_arch | bool | ternary('smb', 'smbd') }}"
@@ -66,21 +67,22 @@ fileshare_arch_packages:
 # --- Samba ---
 fileshare_share_name: files
 fileshare_workgroup: WORKGROUP
-# Who may reach SMB (445). Internal VLANs + WireGuard + loopback. The
-# hypervisor has no `common`/UFW role, so this hosts-allow IS the guard.
+# Who may reach SMB (445). Internal VLANs + WireGuard + loopback. A second
+# guard behind forge-station's UFW (roles/workstation-firewall), which was
+# the only one while the share ran on the hypervisor, which had no UFW.
 fileshare_allowed_networks:
   - "127.0.0.1"
   - "10.10.10.0/24"   # mgmt
-  - "10.10.20.0/24"   # production (forge-ops, forge-erp)
+  - "10.10.20.0/24"   # production (forge-ops)
   - "10.10.30.0/24"   # dev
   - "10.10.40.0/24"   # home (laptop + Windows desktop)
-  - "10.10.50.0/24"   # AI (forge-ai)
+  - "10.10.50.0/24"   # AI: empty since forge-ai left (2026-12-05, #1971)
   - "10.10.99.0/24"   # WireGuard
 
 # Secrets:
 #   vault_fileshare_smb_password — inventory/group_vars/all/vault.yml
-#     (moved from host_vars 2026-07-02, FORGE-85: the fileshare-client
-#     role on forge-ai reads the same credential)
+#     (moved from host_vars 2026-07-02, FORGE-85, for forge-ai's
+#     fileshare-client role, retired with forge-ai)
 # Define in host_vars/forge-station/vault.yml (server-only):
 #   vault_fileshare_smb_ro_password — the read-only login's password;
 #     written by scripts/fileshare-ro-vault-setup.py

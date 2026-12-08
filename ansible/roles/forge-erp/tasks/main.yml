@@ -1,14 +1,13 @@
 ---
 # ============================================================
-# forge-erp role — app-consistent ERPNext backup + off-VM push
-# (FORGE-60/61/62). Deliberately minimal: it does NOT take over
-# the ERPNext deploy (that's FORGE-30) and does NOT apply the
-# `common` role — forge-erp is otherwise unmanaged, so we keep
-# the blast radius to the backup layer (no first-touch UFW
-# enable that could lock admin out).
+# forge-erp role — app-consistent ERPNext backup + push to
+# forge-station (FORGE-60/61/62). Deliberately minimal: it does
+# NOT take over the ERPNext deploy (roles/erpnext). It was written
+# for the forge-erp VM, which ran no `common`; on forge-ops it runs
+# beside it (#1965).
 # ============================================================
 
-# --- Host timezone: forge-erp shipped on Etc/UTC; align to the fleet's
+# --- Host timezone: forge-erp shipped on Etc/UTC; align any host to the fleet's
 #     America/Detroit so ERPNext's scheduler + report timestamps match. ERPNext's
 #     app-level Time Zone is a separate System Settings value (set in the UI);
 #     Frappe stores datetimes as UTC in MariaDB, so this host change is safe. ---
@@ -16,10 +15,10 @@
   community.general.timezone:
     name: "{{ forge_erp_timezone }}"
 
-# --- Off-VM push: dedicated SSH key (root → hypervisor), mirrors the
-#     forge-brizza FORGE-25 pattern. The pubkey is registered ONCE on
-#     the hypervisor (the next task prints the exact line). ---
-- name: Generate the forge-erp-backup SSH keypair (root → hypervisor push)
+# --- Push: dedicated SSH key (root → forge-station), the FORGE-25
+#     pattern. The pubkey is registered ONCE on forge-station (the
+#     next task prints the exact line). ---
+- name: Generate the forge-erp-backup SSH keypair (root → forge-station push)
   ansible.builtin.command:
     cmd: ssh-keygen -t ed25519 -N "" -C "forge-erp-backup@{{ inventory_hostname }}" -f {{ forge_erp_backup_ssh_key }}
     creates: "{{ forge_erp_backup_ssh_key }}"
@@ -43,11 +42,11 @@
       from="{{ forge_erp_backup_source_ip }}",no-pty,no-agent-forwarding,no-port-forwarding,no-X11-forwarding
       {{ _forge_erp_backup_pubkey.content | b64decode | trim }}
 
-- name: Show how to register the forge-erp-backup key on forge-hypervisor (ONE-TIME)
+- name: Show how to register the forge-erp-backup key on forge-station (ONE-TIME)
   ansible.builtin.debug:
     msg: >-
       ONE-TIME: append the line from `sudo cat /root/forge-erp-backup.authorized_keys`
-      (on {{ inventory_hostname }}) to /root/.ssh/authorized_keys on forge-hypervisor — copy it from
+      (on {{ inventory_hostname }}) to /root/.ssh/authorized_keys on forge-station — copy it from
       cat (NOT from this debug output, which escapes the quotes).
 
 - name: Deploy forge-erp-backup script

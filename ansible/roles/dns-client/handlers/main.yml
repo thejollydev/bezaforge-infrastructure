@@ -17,7 +17,7 @@
 
 # Named with the role prefix on purpose. Handler names are GLOBAL across a
 # play, not role-scoped: a bare `reload systemd` here collided with the
-# identically-named handlers in roles/ollama, roles/forge-erp and
+# identically-named handlers in roles/ollama (since removed), roles/forge-erp and
 # roles/forge-ops-backup-rsync, and the deploy on 2026-08-09 visibly fired
 # THEIR handler instead of this one. It was harmless only because all of
 # them happen to run daemon_reload — a coincidence, not a guarantee.
