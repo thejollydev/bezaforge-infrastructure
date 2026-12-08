@@ -71,6 +71,10 @@ ai_tools_uv_packages:
   - name: never4ga
     source: git+https://github.com/BezaCore-Labs/never4ga
     restart: never4ga.service
+  # brand-kit, the command behind the brand skills. The repository is
+  # private, so it comes over SSH with the user's own GitHub key.
+  - name: brand-creation-kit
+    source: git+ssh://git@github.com/BezaCore-Labs/brand-creation-kit.git
 
 # Desktop apps started when the user logs in (#2034). Each becomes an XDG
 # autostart entry in ~/.config/autostart, under the name of the app's own

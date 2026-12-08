@@ -3,14 +3,15 @@
 # AI coding CLIs and desktop agents
 # ------------------------------------------------------------
 # Covers: Antigravity CLI (agy) · Antigravity 2.0 · Antigravity IDE · ChatGPT
-# desktop · OpenCode · Codex CLI · Never4gA · Goose · Cherry Studio.
+# desktop · OpenCode · Codex CLI · Never4gA · brand-kit · Goose · Cherry Studio.
 #
 # ⚠️ INSTALL-IF-ABSENT, NEVER CONVERGE-TO-VERSION.
 # What comes from pacman or the AUR updates with the system, Antigravity 2.0
-# and agy update themselves, and the npm and uv tools are upgraded by hand. If these tasks
-# asserted a version they would DOWNGRADE an updated install on every
+# and agy update themselves, and the npm tools are upgraded by hand. If these
+# tasks asserted a version they would DOWNGRADE an updated install on every
 # playbook run, so every guard keys on "is it installed", never on "is it
-# version X".
+# version X". The uv tools are the one exception, and only in the upgrade
+# direction: every run moves them to their source's main, never to a version.
 #
 # ⚠️ AUTHENTICATION IS DELIBERATELY NOT AUTOMATED.
 # Driving a vendor's authenticated client from a script is a terms problem,
@@ -437,15 +438,16 @@
   loop: "{{ ai_tools_npm_packages }}"
 
 # ------------------------------------------------------------
-# Never4gA
+# uv tools: Never4gA and brand-kit
 # ------------------------------------------------------------
-# Installed as a uv tool from the public repository's main branch, not from
-# PyPI: a release is published only when a version is tagged, and this machine
-# runs whatever has merged. Its own environment is under
+# Installed as uv tools from their repositories' main branch, not from PyPI:
+# a release is published only when a version is tagged, and this machine runs
+# whatever has merged. Each has its own environment under
 # ~/.local/share/uv/tools, and its launcher in ~/.local/bin. Unlike everything
-# above it follows main: every run upgrades it (`uv tool upgrade`), so the two
-# workstations never drift apart, and its service restarts when that changed
-# it. Clients that started never4ga-mcp keep the old code until they restart.
+# above they follow main: every run upgrades them (`uv tool upgrade`), so the
+# two workstations never drift apart, and a tool's service restarts when that
+# changed it. Clients that started never4ga-mcp keep the old code until they
+# restart.
 #
 # --force is there for one case: a launcher uv did not put there, such as an
 # editable install from a clone. uv refuses to overwrite one without it, and
@@ -499,6 +501,37 @@
   loop: "{{ ai_tools_uv_upgrade.results | selectattr('changed') | selectattr('item.restart', 'defined') | list }}"
   loop_control:
     label: "{{ item.item.name }}"
+
+# ------------------------------------------------------------
+# Claude Code CLI: removed
+# ------------------------------------------------------------
+# Claude Code is used through Claude Desktop, which runs its own copy from
+# ~/.config/Claude/claude-code, so the CLI came back off on 2026-12-06. Its
+# native installer had put builds in ~/.local/share/claude, linked as
+# ~/.local/bin/claude, and they stayed behind on the laptop. ~/.claude, the
+# sign-in and the session transcripts are Claude Desktop's too, and stay.
+- name: Check for the Claude Code CLI's launcher
+  become: false
+  ansible.builtin.stat:
+    path: "{{ ai_tools_bin }}/claude"
+    follow: false
+  register: ai_tools_claude_cli
+
+# Only the native installer's link: anything else at that path is not ours.
+- name: Remove the Claude Code CLI's launcher
+  become: false
+  ansible.builtin.file:
+    path: "{{ ai_tools_bin }}/claude"
+    state: absent
+  when:
+    - ai_tools_claude_cli.stat.islnk | default(false)
+    - ai_tools_claude_cli.stat.lnk_source.startswith(ai_tools_home ~ '/.local/share/claude/')
+
+- name: Remove the Claude Code CLI's builds
+  become: false
+  ansible.builtin.file:
+    path: "{{ ai_tools_home }}/.local/share/claude"
+    state: absent
 
 # ------------------------------------------------------------
 # Started at login (#2034)
