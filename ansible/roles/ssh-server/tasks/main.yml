@@ -1,0 +1,56 @@
+---
+- name: Write the SSH server baseline
+  ansible.builtin.template:
+    src: 10-bezaforge.conf.j2
+    dest: /etc/ssh/sshd_config.d/10-bezaforge.conf
+    owner: root
+    group: root
+    mode: "0644"
+    # Checked on its own before it is put in place, so a mistake in it
+    # never reaches the running server.
+    validate: sshd -t -f %s
+  notify: Reload sshd
+
+- name: Check the whole SSH server configuration
+  ansible.builtin.command:
+    cmd: sshd -t
+  changed_when: false
+  check_mode: false
+  # The drop-in is fine on its own; this catches it clashing with the rest
+  # of sshd_config before the reload below picks it up.
+
+# Reload now rather than at the end of the play: a failure in the check
+# below would otherwise skip the handler, leaving the new file written and
+# the running sshd on the old settings, with nothing to reload it next time.
+- name: Reload sshd before checking what it uses
+  ansible.builtin.meta: flush_handlers
+
+- name: Read the settings sshd is using
+  ansible.builtin.command:
+    cmd: sshd -T
+  register: ssh_server_effective
+  changed_when: false
+  check_mode: false
+
+- name: Check sshd uses the baseline and not an earlier setting
+  ansible.builtin.assert:
+    that:
+      - _effective['kexalgorithms'] == ssh_server_kex_algorithms | join(',')
+      - _effective['ciphers'] == ssh_server_ciphers | join(',')
+      - _effective['macs'] == ssh_server_macs | join(',')
+      - _effective['passwordauthentication'] == ('yes' if ssh_server_password_authentication | bool else 'no')
+      - _effective['permitrootlogin'] == ssh_server_permit_root_login
+    fail_msg: >-
+      sshd reads a different value for a baseline setting, so something is
+      read before 10-bezaforge.conf. sshd -T on the host shows which.
+    quiet: true
+  vars:
+    # sshd -T prints lower-case keys on OpenSSH 10.0 and mixed case on
+    # 10.6, so each line is lower-cased before it is split into a key and
+    # its value.
+    _effective: >-
+      {{ dict(ssh_server_effective.stdout_lines
+              | select('search', ' ')
+              | map('lower') | map('split', ' ', 1)) }}
+  # Skipped in --check, where the new file is not yet in place.
+  when: not ansible_check_mode

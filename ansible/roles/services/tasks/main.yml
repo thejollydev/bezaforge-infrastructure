@@ -43,6 +43,21 @@
     mode: "0755"
   when: "'langfuse' in compose_services"
 
+# --- Gitea's SSH algorithms (#1998) ---
+# Written before the compose file that includes it: Gitea's sshd will not
+# start if SSH_INCLUDE_FILE names a file that is not there. The folder is
+# root's, mode 0700, like the host keys beside it.
+- name: Write Gitea's SSH algorithms
+  ansible.builtin.template:
+    src: gitea-ssh-algorithms.conf.j2
+    dest: "{{ bezaforge_root }}/gitea/data/ssh/bezaforge-algorithms.conf"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: sshd -t -f %s
+  when: "'gitea' in compose_services"
+  notify: Restart Gitea
+
 # --- Template services (secrets in compose file) ---
 
 - name: Deploy templated compose files (secrets in compose)

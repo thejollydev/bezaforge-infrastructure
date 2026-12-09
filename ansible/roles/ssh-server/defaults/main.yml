@@ -1,0 +1,29 @@
+---
+# ============================================================
+# ssh-server — one written SSH server baseline for every host (#1998)
+# ============================================================
+# Written as a drop-in, /etc/ssh/sshd_config.d/10-bezaforge.conf. Both
+# Debian and Arch include that folder at the top of sshd_config, and sshd
+# keeps the first value it reads for each setting, so this file wins over
+# the distribution's own drop-ins (Arch's 99-archlinux.conf) and over
+# anything further down sshd_config, such as the lines roles/common used
+# to set there.
+#
+# The algorithms are shared with Gitea's own SSH server (roles/services),
+# so both are in group_vars/all as ssh_kex_algorithms, ssh_ciphers and
+# ssh_macs, with the reasons for each.
+ssh_server_kex_algorithms: "{{ ssh_kex_algorithms }}"
+ssh_server_ciphers: "{{ ssh_ciphers }}"
+ssh_server_macs: "{{ ssh_macs }}"
+
+# Sign-in. Password sign-in is off unless a host turns it on; the
+# workstations do until every device that reaches them over WireGuard has
+# a key (#2033).
+ssh_server_password_authentication: false
+
+# 'no' everywhere but where a root key is in use: forge-station takes the
+# ERP backup from forge-ops as root, with a key limited to forge-ops'
+# address (roles/forge-erp), so it sets 'prohibit-password'.
+ssh_server_permit_root_login: "no"
+
+ssh_server_x11_forwarding: false

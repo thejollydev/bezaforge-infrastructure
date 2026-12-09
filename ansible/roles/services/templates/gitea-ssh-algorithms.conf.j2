@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# The fleet's SSH algorithms (group_vars/all, #1998) for Gitea's own SSH
+# server on port 2222. The image's sshd_config sets none of these and ends
+# with `Include ${SSH_INCLUDE_FILE}`, which the compose file points here.
+KexAlgorithms {{ ssh_kex_algorithms | join(',') }}
+Ciphers {{ ssh_ciphers | join(',') }}
+MACs {{ ssh_macs | join(',') }}

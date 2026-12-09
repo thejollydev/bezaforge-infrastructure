@@ -42,6 +42,9 @@ services:
       - GITEA__repository__ENABLE_PUSH_CREATE_USER=true
       - GITEA__repository__ENABLE_PUSH_CREATE_ORG=true
       - GITEA__repository__DEFAULT_PUSH_CREATE_PRIVATE=true
+      # The fleet's SSH algorithms for the image's own sshd (#1998); the
+      # services role writes the file before this compose file.
+      - SSH_INCLUDE_FILE=/data/ssh/bezaforge-algorithms.conf
     volumes:
       - /opt/bezaforge/gitea/data:/data
     ports:
