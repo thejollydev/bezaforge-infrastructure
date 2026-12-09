@@ -1,6 +1,7 @@
 # {{ ansible_managed }}
 # The SSH server baseline, roles/ssh-server (#1998). sshd keeps the first
-# value it reads for a setting, and this file is read first.
+# value it reads for a setting, and this file is read first. Change it in
+# the role's defaults or a host's vars, never here on the host.
 
 KexAlgorithms {{ ssh_server_kex_algorithms | join(',') }}
 Ciphers {{ ssh_server_ciphers | join(',') }}

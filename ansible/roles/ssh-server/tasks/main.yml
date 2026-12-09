@@ -19,6 +19,12 @@
   # The drop-in is fine on its own; this catches it clashing with the rest
   # of sshd_config before the reload below picks it up.
 
+# Reload now rather than at the end of the play: a failure in the check
+# below would otherwise skip the handler, leaving the new file written and
+# the running sshd on the old settings, with nothing to reload it next time.
+- name: Reload sshd before checking what it uses
+  ansible.builtin.meta: flush_handlers
+
 - name: Read the settings sshd is using
   ansible.builtin.command:
     cmd: sshd -T
