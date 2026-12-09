@@ -87,9 +87,11 @@ gdrive_replica_rclone_flags: "--fast-list --transfers 4 --checkers 8"
 # The script pings only after a sync that succeeded, so a failed
 # run, a skipped run (held lock) and a timer that stops firing all
 # go quiet and turn the monitor down. Off since the pool reshape (#1972)
-# made the copy monthly: the Uptime Kuma push monitor expects a ping every
-# 26 h, and sanoid's monthly snapshot of backuppool/gdrive is the record
-# that a run happened (#1287).
+# made the copy monthly, and sanoid's monthly snapshot of backuppool/gdrive
+# is the record that a run happened (#1287). The push monitor it fed,
+# which expected a ping every 26 h, was deleted on 2026-12-08: turning
+# this back on needs a new one, with a 24-day interval (Uptime Kuma's
+# limit) and a retry to reach about 32 days.
 gdrive_replica_heartbeat_url: ""
 
 # Secrets — define in host_vars/forge-station/vault.yml:
