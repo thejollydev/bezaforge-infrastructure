@@ -9,35 +9,12 @@
 # anything further down sshd_config, such as the lines roles/common used
 # to set there.
 #
-# The algorithms are what OpenSSH 10 offers that is current, and nothing
-# that is not. Every client used here (OpenSSH 10 on the workstations and
-# servers, Termux on the phone) supports all of them.
-
-# Key exchange: the two post-quantum hybrids first, then Curve25519. Left
-# out: the NIST ECDH curves, which OpenSSH still offers by default.
-ssh_server_kex_algorithms:
-  - mlkem768x25519-sha256
-  - sntrup761x25519-sha512
-  - sntrup761x25519-sha512@openssh.com
-  - curve25519-sha256
-  - curve25519-sha256@libssh.org
-
-# AEAD ciphers first; CTR stays for older clients, and with the MACs below
-# it is only ever used encrypt-then-MAC.
-ssh_server_ciphers:
-  - chacha20-poly1305@openssh.com
-  - aes256-gcm@openssh.com
-  - aes128-gcm@openssh.com
-  - aes256-ctr
-  - aes192-ctr
-  - aes128-ctr
-
-# Encrypt-then-MAC, SHA-2 and 128-bit UMAC only. Left out: every SHA-1
-# MAC, the 64-bit UMAC, and every MAC that authenticates after decrypting.
-ssh_server_macs:
-  - hmac-sha2-512-etm@openssh.com
-  - hmac-sha2-256-etm@openssh.com
-  - umac-128-etm@openssh.com
+# The algorithms are shared with Gitea's own SSH server (roles/services),
+# so both are in group_vars/all as ssh_kex_algorithms, ssh_ciphers and
+# ssh_macs, with the reasons for each.
+ssh_server_kex_algorithms: "{{ ssh_kex_algorithms }}"
+ssh_server_ciphers: "{{ ssh_ciphers }}"
+ssh_server_macs: "{{ ssh_macs }}"
 
 # Sign-in. Password sign-in is off unless a host turns it on; the
 # workstations do until every device that reaches them over WireGuard has

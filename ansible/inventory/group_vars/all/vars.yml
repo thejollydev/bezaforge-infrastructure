@@ -315,3 +315,38 @@ syncthing_devices:
     id: "{{ hostvars['forge-station']['syncthing_device_id'] | default('') }}"
     addresses: ["tcp://10.10.10.10:22000", "quic://10.10.10.10:22000"]
     required: true
+
+# ------------------------------------------------------------
+# SSH algorithms (#1998)
+# ------------------------------------------------------------
+# One list for every SSH server in the fleet: each host's sshd
+# (roles/ssh-server) and Gitea's own on port 2222 (roles/services). They
+# are what OpenSSH 10 offers that is current, and nothing that is not.
+# Every client used here (OpenSSH 10 on the workstations and servers,
+# Termux on the phone, git over SSH) supports all of them.
+
+# Key exchange: the two post-quantum hybrids first, then Curve25519. Left
+# out: the NIST ECDH curves, which OpenSSH still offers by default.
+ssh_kex_algorithms:
+  - mlkem768x25519-sha256
+  - sntrup761x25519-sha512
+  - sntrup761x25519-sha512@openssh.com
+  - curve25519-sha256
+  - curve25519-sha256@libssh.org
+
+# AEAD ciphers first; CTR stays for older clients, and with the MACs below
+# it is only ever used encrypt-then-MAC.
+ssh_ciphers:
+  - chacha20-poly1305@openssh.com
+  - aes256-gcm@openssh.com
+  - aes128-gcm@openssh.com
+  - aes256-ctr
+  - aes192-ctr
+  - aes128-ctr
+
+# Encrypt-then-MAC, SHA-2 and 128-bit UMAC only. Left out: every SHA-1
+# MAC, the 64-bit UMAC, and every MAC that authenticates after decrypting.
+ssh_macs:
+  - hmac-sha2-512-etm@openssh.com
+  - hmac-sha2-256-etm@openssh.com
+  - umac-128-etm@openssh.com
