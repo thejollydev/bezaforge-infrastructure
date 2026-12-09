@@ -1,0 +1,28 @@
+---
+# ============================================================
+# drive-rclone — the workstations' read-write Google Drive remote
+# ============================================================
+# Insync (roles/insync) keeps Drive in a folder for everything done by
+# hand. Some pipelines need more than a folder: job-search's
+# `make publish` prints a Drive folder's link, which needs its Drive id,
+# and checks with `rclone check` that an upload landed, where a copy into
+# the Insync folder returns before Insync has sent it. Those use this
+# remote.
+#
+# It was a hand-made rclone.conf on the laptop until 2026-12-09, when the
+# rebuilt forge-station turned out not to have it (#2040). Now it is
+# written here from the encrypted group_vars/workstations/vault.yml.
+#
+# One-time, by hand, when the token has to be made again:
+#   1. On a workstation with a browser: `rclone config`, a Drive remote
+#      named as below, scope `drive`, with the Drive owner's own OAuth
+#      client (its consent screen published to Production: a client in
+#      Testing hands out refresh tokens that expire after 7 days).
+#   2. scripts/drive-rclone-vault-setup.py copies it into the vault.
+#   3. Delete the config on the other workstation and apply this role.
+
+# The remote's name. Pipelines name it, so it is the same everywhere.
+drive_rclone_remote: gdrive-rw
+
+# Where rclone reads its config by default.
+drive_rclone_config_path: "{{ workstation_home }}/.config/rclone/rclone.conf"

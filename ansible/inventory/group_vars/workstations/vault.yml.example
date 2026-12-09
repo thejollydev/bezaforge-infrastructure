@@ -1,0 +1,9 @@
+# The shape of vault.yml, which holds the workstations' shared private
+# values and is committed only in encrypted form. Every value below is a
+# placeholder; scripts/drive-rclone-vault-setup.py writes the real ones
+# from an rclone.conf, without printing them.
+
+# The read-write Drive remote (roles/drive-rclone).
+vault_drive_rclone_client_id: "example.apps.googleusercontent.com"
+vault_drive_rclone_client_secret: "change-me"
+vault_drive_rclone_token: "{\"access_token\": \"placeholder\", \"token_type\": \"Bearer\", \"refresh_token\": \"placeholder\", \"expiry\": \"2026-01-01T00:00:00Z\"}"
