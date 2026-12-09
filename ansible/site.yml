@@ -44,6 +44,8 @@
     # to every network, which dnsmasq below needs.
     - role: common
       tags: common
+    - role: ssh-server
+      tags: ssh-server
     - role: fail2ban
       tags: fail2ban
     # Metrics for Prometheus: host-down, failed units, disk, and the
@@ -117,6 +119,8 @@
       tags: kernel-pin
     - role: common
       tags: common
+    - role: ssh-server
+      tags: ssh-server
     - role: fail2ban
       tags: fail2ban
     # Crash dumps to systemd-coredump on the host (#1236), before `docker`
@@ -244,6 +248,9 @@
   roles:
     - role: base
       tags: base
+    # The SSH server baseline every host shares (#1998).
+    - role: ssh-server
+      tags: ssh-server
     - role: networking
       tags: networking
     # UFW (forge-station; the laptop has `firewall: false`). Here, in the

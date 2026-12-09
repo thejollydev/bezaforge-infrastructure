@@ -110,36 +110,9 @@
 # ------------------------------------------------------------
 # SSH hardening
 # ------------------------------------------------------------
-# lineinfile with a regexp finds the line matching the pattern
-# and replaces it entirely. The ^#? pattern matches both
-# commented (#PasswordAuthentication) and uncommented lines.
-#
-# notify: restart sshd — doesn't restart immediately. Instead,
-# it queues the handler to run ONCE at the end of the role,
-# and only if the line actually changed. If SSH is already
-# hardened, nothing happens. This is important on a production
-# system — unnecessary sshd restarts briefly drop connections.
-
-- name: Disable SSH password authentication
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: '^#?PasswordAuthentication'
-    line: 'PasswordAuthentication no'
-  notify: restart sshd
-
-- name: Disable SSH root login
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: '^#?PermitRootLogin'
-    line: 'PermitRootLogin no'
-  notify: restart sshd
-
-- name: Enable SSH public key authentication
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: '^#?PubkeyAuthentication'
-    line: 'PubkeyAuthentication yes'
-  notify: restart sshd
+# Moved to roles/ssh-server (#1998), which every host runs. Its drop-in is
+# read before sshd_config, so the PasswordAuthentication, PermitRootLogin
+# and PubkeyAuthentication lines this role once wrote there are inert.
 
 # ------------------------------------------------------------
 # UFW firewall

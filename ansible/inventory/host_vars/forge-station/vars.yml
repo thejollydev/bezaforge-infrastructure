@@ -316,3 +316,7 @@ auto_update_wait_units:
 auto_update_zfs_kernels:
   - linux-lts
   - linux-lts-headers
+
+# forge-ops' ERP backup pushes to backuppool as root, with a key limited to
+# forge-ops' address (roles/forge-erp), so root may sign in by key only.
+ssh_server_permit_root_login: prohibit-password

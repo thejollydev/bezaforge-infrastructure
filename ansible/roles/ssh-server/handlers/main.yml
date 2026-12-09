@@ -1,0 +1,7 @@
+---
+# A reload, not a restart: sshd rereads its configuration and open
+# sessions, this run's own among them, carry on.
+- name: Reload sshd
+  ansible.builtin.systemd:
+    name: sshd
+    state: reloaded

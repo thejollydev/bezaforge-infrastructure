@@ -21,3 +21,8 @@ ansible_user: "{{ workstation_user }}"
 # "Module invocation had junk after the JSON data" (found on forge-station
 # 2026-12-05). The become password still reaches sudo on stdin without a pty.
 ansible_ssh_use_tty: false
+
+# Password sign-in over SSH stays on for the workstations until every
+# device that reaches them over WireGuard, the phone first, signs in with
+# a key (#2033). roles/ssh-server turns it off everywhere else.
+ssh_server_password_authentication: true
