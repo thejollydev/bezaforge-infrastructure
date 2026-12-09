@@ -64,7 +64,7 @@ About seventy roles take a fresh Debian or Arch install to a working machine. On
 
 | Area | Roles |
 |---|---|
-| Server base | `common` (packages, SSH hardening, UFW, sysctl, resolver), `fail2ban`, `unattended-upgrades`, `auto-update`, `systemd-hygiene`, `coredump`, `kernel-pin`, `network`, `admin-access` |
+| Server base | `common` (packages, UFW, sysctl, resolver), `ssh-server` (one SSH baseline on every host, workstations included), `fail2ban`, `unattended-upgrades`, `auto-update`, `systemd-hygiene`, `coredump`, `kernel-pin`, `network`, `admin-access` |
 | Containers | `docker`, `docker-firewall`, `docker-prune`, `traefik`, `services`, `openproject`, `erpnext`, `filebrowser` |
 | DNS | `adguard`, `dnsmasq`, `dns-client` |
 | Observability | `monitoring` (Prometheus, Grafana with dashboards and alert rules in version control, Loki, Promtail, cAdvisor, blackbox exporter), `node-exporter`, `host-watch`, `pagecache-watch`, `mail-relay`, `deploy-stamp`, `health-check` |
