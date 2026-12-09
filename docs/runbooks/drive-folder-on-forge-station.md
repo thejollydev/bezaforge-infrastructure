@@ -80,4 +80,4 @@ cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible
 cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-playbook ansible/site.yml --limit forge-ops --tags filebrowser
 ```
 
-The mount's OAuth client and token (`vault_fileshare_drive_*`) are still in forge-station's encrypted vars, unused, and still valid at Google until they are revoked there.
+The mount's own values (`vault_fileshare_drive_*`) were removed from forge-station's encrypted vars on 2026-12-08. Its OAuth client is the one the monthly Drive replica uses (`vault_gdrive_replica_*`), so it stays at Google. The mount's token was not revoked: Google revokes a grant, not one token, and that would have cut off the replica too. It lapses after six months unused.
