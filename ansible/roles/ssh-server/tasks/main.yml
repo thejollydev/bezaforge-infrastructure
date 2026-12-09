@@ -40,11 +40,11 @@
     quiet: true
   vars:
     # sshd -T prints lower-case keys on OpenSSH 10.0 and mixed case on
-    # 10.6, so keys are lower-cased here.
+    # 10.6, so each line is lower-cased before it is split into a key and
+    # its value.
     _effective: >-
       {{ dict(ssh_server_effective.stdout_lines
-              | map('regex_search', '^\\S+') | map('lower')
-              | zip(ssh_server_effective.stdout_lines
-                    | map('regex_replace', '^\\S+\\s+', ''))) }}
+              | select('search', ' ')
+              | map('lower') | map('split', ' ', 1)) }}
   # Skipped in --check, where the new file is not yet in place.
   when: not ansible_check_mode
