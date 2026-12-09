@@ -1,0 +1,9 @@
+# Written once by roles/drive-rclone, then rclone's: it refreshes the
+# access token and writes it back here.
+[{{ drive_rclone_remote }}]
+type = drive
+client_id = {{ vault_drive_rclone_client_id }}
+client_secret = {{ vault_drive_rclone_client_secret }}
+scope = drive
+token = {{ vault_drive_rclone_token }}
+team_drive =

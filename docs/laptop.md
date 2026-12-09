@@ -93,6 +93,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `printing` | CUPS, sane-airscan, Canon PIXMA driver | `printing` |
 | `hardware` | DisplayLink, iOS tools, Plymouth | per-flag |
 | `insync` | Insync + Dolphin plugin | `insync` |
+| `drive-rclone` | The read-write Drive remote `gdrive-rw` in `~/.config/rclone/rclone.conf`, for pipelines that need a folder's Drive link or a checked upload. Written from `group_vars/workstations/vault.yml` only where no config exists, then left to rclone, which refreshes its token in place. The token is made by hand with `rclone config` and copied into the vault by `scripts/drive-rclone-vault-setup.py` | — |
 | `syncthing` | Peer-to-peer file sync: the same role the servers use, as the user's own service, with the vault and the one-way Projects folder from host_vars | `syncthing` |
 | `dotfiles` | Clone dotfiles repo, GNU Stow deploy | — |
 | `workstation-firewall` | UFW, default deny incoming: everything from the admin laptop and the management VLAN, SSH from every WireGuard device, then per service (Lemonade, NFS, Samba, Sunshine, KRdp, node_exporter) from its own sources, each only on a host that runs it. Allow rules go in before UFW is enabled, so a run over SSH keeps its session. Docker-published ports bypass it (see the role's defaults). On forge-station; the laptop has none | `firewall` |

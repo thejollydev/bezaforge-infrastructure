@@ -405,6 +405,10 @@
       tags: printing
     - role: insync
       tags: insync
+    # The read-write Drive remote for pipelines that need more than the
+    # Insync folder: a folder's Drive link, a checked upload (#2040).
+    - role: drive-rclone
+      tags: drive-rclone
     # The same role the servers use (ADR 0017), configured from
     # syncthing_devices and this host's host_vars.
     - role: syncthing

@@ -1,0 +1,24 @@
+---
+# rclone itself comes from roles/dev-tools.
+
+- name: Ensure the rclone config folder
+  ansible.builtin.file:
+    path: "{{ drive_rclone_config_path | dirname }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0700"
+
+- name: Write the Drive remote, where there is no rclone config yet
+  ansible.builtin.template:
+    src: rclone.conf.j2
+    dest: "{{ drive_rclone_config_path }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0600"
+    # Written once, then left to rclone, which rewrites the access token
+    # in this file as it refreshes it, the same as roles/gdrive-replica.
+    # A managed copy would differ on every run. To write it again, delete
+    # the file and apply the role.
+    force: false
+  no_log: true
