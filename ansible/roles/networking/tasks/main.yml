@@ -226,6 +226,9 @@
         cmd: nmcli -t -f UUID,NAME connection show
       register: networking_nm_conns
       changed_when: false
+      # Read-only, so it runs in --check too. Skipped there, it listed
+      # nothing, and a check run reported every profile missing (#1983).
+      check_mode: false
       # NM connection names are not unique — this laptop had two home-WiFi
       # profiles with the same name until the stale one was deleted
       # 2026-08-09, which made a name-only `nmcli con mod` ambiguous and
@@ -243,13 +246,27 @@
       vars:
         _names: "{{ networking_dns_connections | map(attribute='name') }}"
 
-    - name: Report how many profiles matched
-      ansible.builtin.debug:
-        msg: >-
-          {{ networking_dns_uuids | length }} profile(s) matched
-          {{ networking_dns_connections | map(attribute='name') | list }}
-      # A silent zero-match looks exactly like success. If this reports 0,
-      # the configured names no longer match reality.
+    - name: Check every named profile is a connection on this host
+      ansible.builtin.assert:
+        that: _missing | length == 0
+        fail_msg: >-
+          {{ _missing | length }} of the {{ _names | length }} profiles in
+          networking_dns_connections are not NetworkManager connections here,
+          so they would get no home DNS. Compare `nmcli connection show` with
+          the names in this host's encrypted vars (the names are masked in
+          this message) and correct whichever is wrong.
+        success_msg: >-
+          {{ networking_dns_uuids | length }} connection(s) carry the
+          {{ _names | length }} named profile(s)
+      vars:
+        _names: "{{ networking_dns_connections | map(attribute='name') | list }}"
+        _present: >-
+          {{ networking_nm_conns.stdout_lines
+             | map('split', ':') | map(attribute=1) | list }}
+        _missing: "{{ _names | reject('in', _present) | list }}"
+      # Used to be a debug line reporting the count, which a run passed
+      # straight over when it read 0 (#1983). A missing profile now stops
+      # the run.
 
     - name: Read current DNS settings per profile
       ansible.builtin.command:
@@ -260,6 +277,7 @@
       loop: "{{ networking_dns_uuids }}"
       register: networking_dns_current
       changed_when: false
+      check_mode: false
       # ⚠️ `--escape no` is LOAD-BEARING. In terse mode `:` is the field
       # separator, so nmcli escapes literal colons in values and returns
       # `timeout\:2,attempts\:1`. Comparing that against the unescaped
