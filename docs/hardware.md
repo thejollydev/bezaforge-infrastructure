@@ -14,8 +14,8 @@ The tower. It was a Proxmox VE hypervisor until 2026-12-05, when it was reinstal
 | CPU | AMD Ryzen 7 5800X (8-core / 16-thread, 3.8GHz base / 4.7GHz boost) |
 | RAM | 48GB DDR4, two mismatched Corsair Vengeance RGB Pro kits: 2× 8GB `CMW16GX4M2C3000C15` (3000 kit) + 2× 16GB `CMW32GX4M2D3600C18` (3600 kit). **All four run at 2133 MT/s** |
 | GPU | XFX Speedster MERC 310 RX 7900 XT (`RX-79TMERCUR`, **20GB** GDDR6, Navi 31 / gfx1100) in PCI_E1, linked at PCIe 4.0 x16 — used directly by the desktop, local inference and game streaming |
-| SATA SSD | Crucial MX500 250GB (`CT250MX500SSD1`), the boot drive while the machine ran Proxmox; blank and unused since |
-| NVMe | M2_1: WD_BLACK SN850X 1TB (the operating system and home, btrfs, CPU lanes) · M2_2: WD_BLACK SN770 500GB (chipset lanes; a VM disk store under Proxmox, not mounted since) |
+| SATA SSD | Crucial MX500 250GB (`CT250MX500SSD1`), the boot drive while the machine ran Proxmox; a second Steam library since (`roles/disks`) |
+| NVMe | M2_1: WD_BLACK SN850X 1TB (the operating system and home, btrfs, and the main Steam library in a subvolume of its own; CPU lanes) · M2_2: WD_BLACK SN770 500GB (the AI models; chipset lanes; a VM disk store under Proxmox) |
 | HDD | 2× WD Red Plus 4TB (`WD40EFPX`) striped as one ZFS pool for the originals (the file share and the working copy of Google Drive) + Seagate FireCuda 2TB SSHD (`ST2000DX002`) as a single-disk ZFS pool for the copies (backups and the monthly Drive replica). Losing either Red loses the first pool, which is why everything on it has a copy elsewhere |
 | Network | Realtek RTL8125 **2.5GbE** onboard, linked at 1 Gbps because the gateway port it uses is gigabit; one untagged address on the management network. Onboard Intel Wi-Fi 6 AX200, unused |
 | OS | Arch Linux, on the LTS kernel so the ZFS module always has a kernel it is built for |
