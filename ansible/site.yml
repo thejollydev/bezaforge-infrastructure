@@ -428,8 +428,8 @@
       tags: remote-desktop
 
 # Local AI on the AMD card (forge-station): Lemonade and ComfyUI, after gpu-amd.
-# Lemonade replaces Ollama here (#1970); roles/ollama stays only for forge-ai
-# until that VM is retired with Proxmox (#1971).
+# Lemonade replaced Ollama (#1970); roles/ollama went with forge-ai, the
+# Proxmox VM that ran it, at the cut-over (#1969).
 - name: Workstations, inference
   hosts: inference
   become: true
