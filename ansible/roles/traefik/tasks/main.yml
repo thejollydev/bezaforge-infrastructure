@@ -58,7 +58,7 @@
 
 # Off-box backend routes (file provider). The Docker provider only
 # discovers containers local to forge-ops, so services on OTHER hosts
-# (e.g. ERPNext on forge-erp) are declared as explicit router+service
+# (ERPNext on forge-erp, until #1965) are declared as explicit router+service
 # files here. FORGE-54. Hot-reloaded like middleware — no restart.
 - name: Deploy Traefik dynamic off-box routes
   ansible.builtin.copy:
@@ -70,7 +70,7 @@
   loop:
     - bezacore-office.yml
 
-# The ERP route is a template: its backend moves from forge-erp to a
+# The ERP route is a template: its backend moved from forge-erp to a
 # container on this host (#1965), and the variable says which.
 - name: Deploy the Traefik route for ERPNext
   ansible.builtin.template:

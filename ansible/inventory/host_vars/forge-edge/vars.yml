@@ -73,7 +73,7 @@ kernel_pin_version: ""
 # downstream of the failure: it runs nothing on forge-ops and is not a guest
 # of any other machine, and it is not a gaming machine, so it is not
 # rebooted or loaded by anything but its own small jobs. It took over from
-# forge-hypervisor (#1966), which becomes forge-station.
+# forge-hypervisor (#1966), which became forge-station.
 #
 # Reachability: every network's DHCP hands this address out as the second
 # resolver (#1666), and the Omada ACL rule "Bunker to secondary DNS" must

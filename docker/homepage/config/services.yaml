@@ -18,7 +18,7 @@
         siteMonitor: https://langfuse.bezaforge.dev
     - Open WebUI:
         href: https://chat.bezaforge.dev
-        description: Unified chat UI · Ollama
+        description: Unified chat UI
         icon: open-webui.png
         siteMonitor: https://chat.bezaforge.dev
 
@@ -113,11 +113,6 @@
         description: TP-Link switches + APs
         icon: tp-link.png
         ping: 10.10.10.5
-    - Proxmox VE:
-        href: https://10.10.10.10:8006
-        description: Hypervisor management
-        icon: proxmox.png
-        ping: 10.10.10.10
 
 - Dev & Ops:
     - Gitea:

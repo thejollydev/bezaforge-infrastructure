@@ -4,9 +4,9 @@
 # ============================================================
 # WHY THIS IS ITS OWN ROLE AND NOT PART OF `common`:
 # DNS config used to live inside roles/common. But "runs common" and
-# "needs DNS" are different sets of hosts — forge-brizza and forge-erp
-# deliberately do NOT run common (site.yml: a first-touch UFW enable could
-# lock admin out of forge-erp), so they were silently outside the only
+# "needs DNS" were different sets of hosts — forge-brizza and forge-erp
+# deliberately did NOT run common (a first-touch UFW enable could have
+# locked admin out of forge-erp), so they were silently outside the only
 # place DNS was configured. That is why the #638 audit found them with no
 # fallback and nobody noticing. A rule enforced in one reader is not a rule.
 #
@@ -43,7 +43,8 @@ dns_client_search_domains:
 # reason #628 refused to template PVE's /etc/network/interfaces: fighting
 # the thing that owns the file loses.
 #
-#   netplan  — Ubuntu VMs (forge-ai, forge-erp). Netplan owns
+#   netplan  — Ubuntu VMs (forge-ai and forge-erp, gone 2026-12-05;
+#              no host uses it now). Netplan owns
 #              the link, so nameservers go in a netplan drop-in and end up
 #              LINK-scoped. This role then leaves DNS= out of resolved.conf
 #              entirely, so the host has exactly ONE scope.
@@ -66,8 +67,8 @@ dns_client_method: netplan
 #   (forge-brizza used eth0 — a real rename matched by MAC + set-name —
 #    and was retired 2026-08-30; noted because Brizza v2 may reuse the
 #    same cloud-init and inherit the same non-default key.)
-#   forge-ai       enp6s18    (kernel ALTNAME; presents as ens18)
-#   forge-erp      enp6s18    (kernel ALTNAME; presents as ens18)
+#   forge-ai       enp6s18    (kernel ALTNAME; presents as ens18; gone)
+#   forge-erp      enp6s18    (kernel ALTNAME; presents as ens18; gone)
 #
 # ⚠️ The key is NOT necessarily what any tool shows you. On forge-ai and
 # forge-erp every diagnostic (`ip -br link`, `networkctl list`,
@@ -84,7 +85,7 @@ dns_client_netplan_path: /etc/netplan/90-bezaforge-dns.yaml
 # ------------------------------------------------------------
 # LLMNR
 # ------------------------------------------------------------
-# Off everywhere. resolved routes SINGLE-LABEL names (a bare "forge-ai"
+# Off everywhere. resolved routes SINGLE-LABEL names (a bare "forge-edge"
 # from a Docker container via dockerd's 127.0.0.11) to LLMNR multicast,
 # which waits ~4s for silence before the search domain resolves the name
 # instantly. Measured 3.85s vs 28ms (FORGE-5). Nothing on this network

@@ -1,5 +1,5 @@
 ---
-# forge-station: today's tower (forge-hypervisor) reinstalled as bare-metal
+# forge-station: the tower (forge-hypervisor until 2026-12-05) reinstalled as bare-metal
 # Arch Linux. A second workstation that replicates the laptop (same desktop,
 # development tools and dotfiles), plus gaming and local AI on the RX 7900 XT.
 # Plan: Tower becomes the gaming, AI and storage machine, steps 8 and 10.
@@ -221,10 +221,10 @@ health_expected_mounts:
 sata_lpm_manage: true
 
 # forge-ops' nightly rsync of its data (roles/forge-ops-backup-rsync) lands
-# here over NFS, on its two addresses, as the hypervisor exports it today.
+# here over NFS, on its two addresses, as the hypervisor exported it.
 # Leases off (the role's default), so the copies keep the source's times.
-# forge-ops' mount needs no change at the cut-over: it names 10.10.10.10 and
-# /backuppool/forge-ops-backup, which this machine takes over.
+# forge-ops' mount needed no change at the cut-over: it names 10.10.10.10 and
+# /backuppool/forge-ops-backup, which this machine took over.
 nfs_server_manage: true
 nfs_server_exports:
   - path: /backuppool/forge-ops-backup
@@ -233,7 +233,7 @@ nfs_server_exports:
       - "10.10.10.20(rw,sync,no_subtree_check,no_root_squash)"
   # File Browser's three sources on forge-ops (#1968), the same exports as
   # forge-hypervisor's at these paths; its host_vars say why each is what
-  # it is. forge-ops' filebrowser_nfs_* values point here at the cut-over.
+  # it is. forge-ops' filebrowser_nfs_* values point here.
   - path: /bezapool/files
     clients:
       - "10.10.20.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"

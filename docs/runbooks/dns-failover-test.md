@@ -47,18 +47,16 @@ If failover works for REFUSED but not BLACKHOLE, that is a real and useful findi
    → expect a public address (values vary)
 
 3. **Two terminals** — the Phase A block commands are self-timing and hold their terminal, so measurement happens in the other. (In practice a second machine can do the measuring over SSH instead; the block only needs to hold *a* terminal.)
-4. **Physical or Proxmox-console access is available** if something goes badly. forge-ops is bare metal — it has no Proxmox console. forge-edge is bare metal too. forge-ai (VM 101) has one, at `https://10.10.10.10:8006`; it is often stopped, because it shares the GPU with forge-arcade (VM 105).
+4. **Physical access is available** if something goes badly. Every host is bare metal since the tower stopped being a hypervisor on 2026-12-05, so there is no VM console to fall back on: forge-ops and forge-edge need a monitor and keyboard at the rack, and forge-station is the desktop.
 
 ### Host reference (use IPs — DNS is the thing being broken)
 
 | host | address | resolver method |
 |---|---|---|
 | forge-ops | `10.10.20.20` | resolved global (`DNS=`) |
-| forge-ai | `10.10.50.10` | netplan link scope |
 | forge-edge | `10.10.10.30` | resolved global (`DNS=`); runs the dnsmasq secondary (#1966) |
-| forge-hypervisor | `10.10.10.10` | static resolv.conf; ran the secondary until #1966 |
+| forge-station | `10.10.10.10` | NetworkManager → systemd-resolved (stub resolv.conf). The tower's address; as forge-hypervisor it ran the secondary until #1966. Not part of the recorded runs below |
 | The admin laptop | `10.10.40.99` | NetworkManager → resolv.conf **and** systemd-resolved (nsswitch `resolve` is first) |
-| Proxmox UI | `https://10.10.10.10:8006` | — |
 
 ---
 
@@ -134,7 +132,7 @@ Re-run the A2 measurements. Failover here will be slower — that is expected, a
 
 ### A4. Repeat A1–A3 on the remaining hosts
 
-Order: **forge-edge** → **forge-ai** (if it is running) → **forge-ops**.
+Order: **forge-edge** → **forge-ops**. (forge-ai was in this order until it was retired with Proxmox.)
 
 forge-ops is last and deserves care: it is where AdGuard runs.
 
@@ -310,13 +308,13 @@ forge-hypervisor resolves through `1.1.1.1` and was not part of the test.
 
 ⚠️ **Phase B leaves every host on the secondary; resolved does not fail back on its own.** The same is true after *any* AdGuard bounce — a `--tags adguard` deploy, a forge-ops reboot, an `update.yml` pass (which runs the failback itself before it finishes, and fails if a host is still on the secondary).
 
-**Since #663 the hosts fail themselves back.** The primary-DNS check that runs every 2 minutes (`roles/dns-client` on the fleet, `roles/networking` in `ansible-arch` on the workstation) restarts `systemd-resolved` when the host is off the primary *and* the primary answers a direct `dig`. So within about two minutes of AdGuard coming back, every host is on `10.10.20.20` again with nothing to run. Each failback is counted in `bezaforge_dns_failback_total`, so a bounce that healed itself still leaves a trace. The workstation is scraped by Prometheus (the `node-exporter-workstation` job) whenever it is on home WiFi, so "DNS Not Using Primary" covers it too.
+**Since #663 the hosts fail themselves back.** The primary-DNS check that runs every 2 minutes (`roles/dns-client` on the servers, `roles/networking` on the workstations) restarts `systemd-resolved` when the host is off the primary *and* the primary answers a direct `dig`. So within about two minutes of AdGuard coming back, every host is on `10.10.20.20` again with nothing to run. Each failback is counted in `bezaforge_dns_failback_total`, so a bounce that healed itself still leaves a trace. The workstation is scraped by Prometheus (the `node-exporter-workstation` job) whenever it is on home WiFi, so "DNS Not Using Primary" covers it too.
 
 A failback is tried at most once per 30 minutes per host. If a restart does not land the host on the primary, the check leaves it alone and "DNS Not Using Primary" fires after its 30-minute window. That is the case to act on by hand:
 
 ```bash
 cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure/ansible
-ansible forge-ops,forge-ai,forge-edge -i inventory/hosts.yml \
+ansible forge-ops,forge-edge -i inventory/hosts.yml \
   -m systemd -a "name=systemd-resolved state=restarted" \
   --become --ask-become-pass --ask-vault-pass
 ```

@@ -47,7 +47,7 @@ restic_backup_sources:
   # from forge-station once it runs.
   # The vault copy's Syncthing identity (ADR 0012): the device key and
   # certificate every other vault device trusts, and config.xml with its
-  # devices and folder. Without them a rebuilt hypervisor comes back as a new
+  # devices and folder. Without them a rebuilt forge-station comes back as a new
   # device that every peer has to pair with again. The index database below
   # is excluded: Syncthing rebuilds it by rescanning. key.pem leaves the house
   # only as restic ciphertext.
@@ -89,7 +89,7 @@ restic_check_schedule: "Sun *-*-* 05:00:00"
 restic_keep_daily: 7
 restic_keep_weekly: 4
 # Bumped 6→12 + added yearly for financial-grade offsite retention of the
-# forge-erp ERPNext dumps (FORGE-62). restic forget is repo-global, so all
+# ERPNext dumps (FORGE-62). restic forget is repo-global, so all
 # sources gain it; the others are small + dedup'd, so the extra Nearline
 # cost is minor.
 restic_keep_monthly: 12

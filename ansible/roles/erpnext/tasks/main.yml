@@ -1,7 +1,7 @@
 ---
 # ============================================================
-# erpnext role — codifies the live frappe_docker ERPNext deploy on
-# forge-erp (FORGE-30). Two compose projects: the shared MariaDB
+# erpnext role — codifies the live frappe_docker ERPNext deploy, on
+# forge-ops since #1965 (forge-erp before it; FORGE-30). Two compose projects: the shared MariaDB
 # (owns the external mariadb-network + mariadb_db-data volume) is
 # brought up FIRST, then the erpnext-one app project.
 #
@@ -27,7 +27,7 @@
 #     its backend is traefik_erp_backend_url).
 # ============================================================
 
-# --- Docker engine (idempotent — already present on forge-erp) ---
+# --- Docker engine (off on forge-ops, where roles/docker installs it) ---
 - name: Ensure the Docker apt keyring dir exists
   ansible.builtin.file:
     path: /etc/apt/keyrings
@@ -181,7 +181,7 @@
           - erpnext_wanted_tag | length > 0
           - erpnext_wanted_tag is version(erpnext_running_tag, '>=')
         fail_msg: >-
-          forge-erp runs {{ erpnext_running_image }} and this checkout asks
+          {{ inventory_hostname }} runs {{ erpnext_running_image }} and this checkout asks
           for {{ erpnext_wanted_image }}. That is not a move forward (or one
           of the two carries no vX.Y.Z tag), so nothing was touched. An older
           image against a migrated database is the version-skew trap — pull
@@ -251,14 +251,14 @@
       register: erpnext_ledger_before
       changed_when: false
 
-    - name: Check for the forge-erp backup script
+    - name: Check for the ERPNext backup script
       ansible.builtin.stat:
         path: "{{ erpnext_backup_script }}"
       register: erpnext_backup_script_stat
 
     # The script is roles/forge-erp's nightly job: `bench backup --with-files`
-    # and then the copy to bezapool, so the dump is off this VM before the
-    # database is migrated.
+    # and then the copy to forge-station, so the dump is off this host before
+    # the database is migrated.
     - name: Back up ERPNext and push the backup off the VM
       ansible.builtin.command:
         cmd: "{{ erpnext_backup_script }}"
@@ -266,8 +266,8 @@
       when: erpnext_backup_script_stat.stat.exists
 
     # A host that has never run roles/forge-erp has no script. The dump is
-    # still taken; it stays on this VM until that role is deployed.
-    - name: Back up ERPNext on the VM (no off-VM push configured)
+    # still taken; it stays on this host until that role is deployed.
+    - name: Back up ERPNext on this host (no push configured)
       ansible.builtin.command:
         argv:
           - docker

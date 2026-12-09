@@ -5,8 +5,8 @@
 # Restructured 2026-07-02 (FORGE-85): all.yml → all/vars.yml so a
 # sibling encrypted all/vault.yml can hold fleet-shared secrets.
 # Currently there: vault_fileshare_smb_password (the `files` SMB
-# credential — read by roles/fileshare on the hypervisor AND
-# roles/fileshare-client on forge-ai).
+# credential — read by roles/fileshare on forge-station; forge-ai's
+# roles/fileshare-client read it too, until both went).
 # ============================================================
 
 # Silences the "discovered Python interpreter" warning Ansible
@@ -37,7 +37,7 @@ knowledge_vault_name: "{{ vault_knowledge_vault_name }}"
 # Until 2026-12-01 this was SSH only, hence the name. This
 # codifies hand-added UFW rules that existed only on forge-ops
 # (drift discovered 2026-06-08, FORGE-36 session) — without them a
-# fresh-UFW host (e.g. forge-ai) would lock the admin out the moment
+# fresh-UFW host (as forge-ai was) would lock the admin out the moment
 # the common role enables UFW.
 #
 # The admin works from a laptop:
@@ -66,17 +66,13 @@ common_admin_ssh_sources:
 # Fleet node_exporter UFW posture (FORGE-59) — this allow only matters
 # on hosts running an ACTIVE default-deny UFW, which is exactly the
 # `common`-managed set:
-#   - forge-ops, forge-ai,
+#   - forge-ops,
 #     forge-edge           → run `common` → get this allow. ✓
 #   - forge-station        → workstation-firewall's UFW, which opens 9100
 #                            to Prometheus (its host_vars) → reachable.
-#   - forge-erp            → no `common` BY DESIGN (a first-touch UFW
-#                            enable could lock it out, site.yml); no
-#                            active UFW → reachable. If UFW is ever
-#                            enabled here, add a 9100 allow from
-#                            10.10.20.20 alongside it.
-# So there is no live gap; all six scraped targets in
-# roles/monitoring/files/prometheus.yml are reachable. Documented here
+# (forge-erp ran no `common` and no UFW until it went with Proxmox.)
+# So there is no live gap; every node target in
+# roles/monitoring/files/prometheus.yml is reachable. Documented here
 # (not added as dead gated tasks) so the next firewall change on a
 # non-`common` host carries the rule forward.
 common_monitoring_sources:
@@ -270,9 +266,11 @@ syncthing_home_folders:
     home_path: dotfiles
     ignore_patterns:
       - (?d)__pycache__
-  # Claude Code's session transcripts, so `claude --resume` works on either
-  # machine (ADR 0015, point 2). Each project directory's memory/ stays
-  # machine-local, as Claude Code documents auto memory.
+  # Claude Code's session transcripts, so a session started on one machine
+  # can be resumed on the other (ADR 0015, point 2). Claude Code runs inside
+  # Claude Desktop, whose own copy reads them from here; there has been no
+  # separate CLI on PATH since 2026-12-06. Each project directory's memory/
+  # stays machine-local, as Claude Code documents auto memory.
   #
   # The marker is .stignore, not .stfolder. Claude Code's periodic cleanup
   # deletes empty directories under ~/.claude/projects, and .stfolder is

@@ -4,7 +4,7 @@
 # ============================================================
 
 # The interactive admin account. Matches ansible_user on every host this
-# role runs against; forge-hypervisor is out of scope (root, no such user).
+# role runs against.
 admin_access_user: "{{ bezaforge_admin_user }}"
 
 # Read-only diagnostic groups.

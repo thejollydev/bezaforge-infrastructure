@@ -9,7 +9,7 @@
 # installed and running on bezapool/gdrive only. This role
 # brings that hand-managed config under Ansible control AND
 # extends coverage to forge-ops-backup, downloads, media, and
-# vzdump per ADR 0001.
+# vzdump per ADR 0001 (the datasets now are in host_vars).
 # ============================================================
 
 - name: Install sanoid (idempotent if already installed)

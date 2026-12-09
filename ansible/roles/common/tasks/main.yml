@@ -70,7 +70,7 @@
 # manual mode, so apt upgrades won't revert it.
 #
 # Gated on sudo.ws existing → Debian hosts (forge-ops,
-# hypervisor — classic sudo, no sudo.ws) skip cleanly.
+# forge-edge — classic sudo, no sudo.ws) skip cleanly.
 # NOTE: a brand-new 26.04 host still needs ONE manual switch by
 # hand first (become is broken until classic sudo is selected,
 # so this task can't bootstrap it) — thereafter it enforces it.
@@ -303,8 +303,8 @@
 # ------------------------------------------------------------
 # Resolver config now lives in roles/dns-client, which runs on EVERY host
 # that needs a resolver rather than only the ones that happen to run this
-# role. forge-brizza and forge-erp deliberately do not run `common`
-# (site.yml: a first-touch UFW enable could lock admin out of forge-erp),
+# role. forge-brizza and forge-erp deliberately did not run `common`
+# (a first-touch UFW enable could have locked admin out of forge-erp),
 # so keeping DNS here left them outside the only place it was configured —
 # which is exactly how the #638 audit found them with no fallback and
 # nothing reporting it.
@@ -319,8 +319,8 @@
 # NFS client
 # ------------------------------------------------------------
 # All NFS tasks are conditional on the nfs_client host var.
-# forge-ops has nfs_client: true, forge-ai has false — so
-# these tasks are skipped entirely on forge-ai.
+# forge-ops has nfs_client: true, forge-edge has false — so
+# these tasks are skipped entirely on forge-edge.
 #
 # ansible.posix.mount manages /etc/fstab entries AND mounts
 # the filesystem in one task. state: mounted means:

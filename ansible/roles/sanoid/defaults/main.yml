@@ -30,8 +30,9 @@
 #           granularity is genuinely useful.
 # - forge-ops-backup: derivative copy refreshed nightly. No
 #           value in hourly. 7 dailies plus weeklies/monthlies.
-# - vzdump: NOT snapshotted — it IS the VM backups (snapshotting backups
-#           pins pruned copies; see FORGE-44 note below).
+# - vzdump: was NOT snapshotted while it held the VM backups
+#           (snapshotting backups pins pruned copies; see FORGE-44 note
+#           below). It holds the last images until #1971 decides.
 # ------------------------------------------------------------
 sanoid_templates:
   # The Drive copy is refreshed monthly since the reshape (#1972; Insync on

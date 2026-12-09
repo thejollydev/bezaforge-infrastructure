@@ -72,8 +72,12 @@
     # host's auto_update_mode says whether it updates or only reports.
     - role: auto-update
       tags: auto-update
-    # Deploy stamp — must stay LAST, `tags: always` (#671). See the
-    # hypervisor play above for why.
+    # ⚠️ MUST STAY LAST IN EVERY PLAY, and `tags: always` so a tag-scoped
+    # run still reaches it (#671). It records which commit each role that
+    # actually ran was deployed from: placed anywhere but last, it would
+    # stamp roles before they had run. scripts/deploy-drift-check.py and
+    # the "Deploy Drift" alert turn those stamps into a merged-but-never-
+    # deployed warning, so that "merged" stops standing in for "shipped".
     - role: deploy-stamp
       tags: always
 
@@ -97,13 +101,14 @@
       tags: network
     # Resolver config (#638). Before `common` and everything after it,
     # since any later role may need to resolve a name. Extracted OUT of
-    # `common` because forge-brizza and forge-erp need DNS and deliberately
-    # do not run `common` — they were silently unconfigured.
+    # `common` because forge-brizza and forge-erp needed DNS and deliberately
+    # did not run `common`, so they were silently unconfigured. Both are gone;
+    # the role stays separate.
     - role: dns-client
       tags: dns-client
     # Read-only journal/log access for the admin user (#638 session). Same
-    # four plays as dns-client because that is exactly the set of hosts with
-    # the admin account — forge-hypervisor is root-only.
+    # plays as dns-client because that is exactly the set of hosts with
+    # the admin account.
     - role: admin-access
       tags: admin-access
     # Which installed kernel GRUB boots by default (#1398). Opt-in per
@@ -185,7 +190,7 @@
     - role: auto-update
       tags: auto-update
     # Deploy stamp — must stay LAST, `tags: always` (#671). See the
-    # hypervisor play above for why.
+    # edge hosts' play above for why.
     - role: deploy-stamp
       tags: always
 
@@ -258,8 +263,7 @@
 # installs the LTS kernel ZFS is built for, and before the desktop, because
 # Insync's Drive folder is on bezapool. no-sleep first, since a storage host
 # that suspends takes everything below with it. sata-lpm before anything that
-# does I/O against the pools, and zfs before every role that uses them, as in
-# the hypervisor's play.
+# does I/O against the pools, and zfs before every role that uses them.
 #
 # The one workstation play a fleet update runs: the pools serve the fleet,
 # so a merged change to their roles is deployed by the weekly pass like any
@@ -314,8 +318,8 @@
     - role: gpu-nvidia
       tags: gpu-nvidia
 
-# Before the roles that use the card: Steam's 32-bit Vulkan libraries and
-# Ollama's ROCm build both expect this stack to be installed already.
+# Before the roles that use the card: Steam's 32-bit Vulkan libraries,
+# Lemonade and ComfyUI all expect this stack to be installed already.
 - name: Workstations, AMD GPU
   hosts: amd_gpu
   become: true

@@ -194,8 +194,8 @@ compose_services:
   - netbox
   - langfuse
   - homepage
-  # Open WebUI — shared chat UI fronting Ollama (forge-ai) + Brizza/Hermes
-  # (added later). Env-var service: secret in .env (open_webui_secret_key,
+  # Open WebUI — shared chat UI. It fronted Ollama on forge-ai, gone since
+  # 2026-12-05; whether it moves to Lemonade or goes is #2007. Env-var service: secret in .env (open_webui_secret_key,
   # vault), non-secrets inline in the compose. FORGE-53.
   - open-webui
   # Calibre-Web-Automated — ebook library + reader. Simple service (no
@@ -245,8 +245,8 @@ nfs_client: true
 #
 # These two have real remote consumers and so are filtered rather than
 # removed:
-#   2222  Gitea SSH. vault-sync on forge-hypervisor (10.10.10.10) pushes
-#         the knowledge vault through it — verified, its origin is
+#   2222  Gitea SSH. forge-station (10.10.10.10), the vault's only
+#         committer (ADR 0015), pushes the knowledge vault through it — verified, its origin is
 #         ssh://git@git.bezaforge.dev:2222 and that name resolves here —
 #         plus the admin laptop from The Bunker WiFi and WireGuard.
 #         forge-agents (10.10.50.20) had a per-port allow here for its
@@ -349,7 +349,7 @@ erpnext_behind_local_traefik: true
 # Where this host keeps images (docker_containerd_data_root above), for the
 # upgrade's free-space check.
 erpnext_image_store: "{{ docker_containerd_data_root }}"
-# The push to the hypervisor leaves on the management VLAN, which this host
+# The push to forge-station leaves on the management VLAN, which this host
 # is on directly: `ip route get 10.10.10.10` gives src 10.10.10.20.
 forge_erp_backup_source_ip: "{{ management_ip }}"
 

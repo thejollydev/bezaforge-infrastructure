@@ -8,7 +8,7 @@
    map to guest = never
    # Modern clients only.
    server min protocol = SMB3_00
-   # hosts-allow IS the access guard (hypervisor has no UFW/common role).
+   # hosts-allow is the second guard, behind the host firewall.
    hosts allow = {{ fileshare_allowed_networks | join(' ') }}
    hosts deny = 0.0.0.0/0
    # Don't advertise as a print server.

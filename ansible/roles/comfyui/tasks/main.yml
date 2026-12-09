@@ -1,13 +1,13 @@
 ---
 # ============================================================
-# comfyui role — ComfyUI image generation on forge-ai (#1188)
+# comfyui role — ComfyUI image generation on forge-station (#1188)
 #
 # A git checkout of ComfyUI at a release tag, run from a uv-managed
 # Python 3.13 venv with PyTorch's ROCm wheels, as a systemd service
-# under its own user. Runs after roles/rocm (GPU groups) and
-# roles/ollama (the other tenant of the card).
+# under its own user. Runs after roles/gpu-amd (the ROCm stack) and
+# roles/lemonade (the other tenant of the card).
 #
-# Runs on Ubuntu (forge-ai) and on Arch (forge-station). Only the
+# Ran on Ubuntu (forge-ai) and runs on Arch (forge-station). Only the
 # prerequisite packages and the UFW rule differ: uv, the interpreter, the
 # PyTorch ROCm wheels and the service are the same on both, and the wheels
 # carry their own ROCm runtime, so this role needs no /opt/rocm.

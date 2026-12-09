@@ -18,15 +18,12 @@
 # ------------------------------------------------------------
 # WHY ITS OWN ROLE AND NOT `common`
 # ------------------------------------------------------------
-# Same reason roles/dns-client exists: `common` runs on forge-ops and
-# forge-ai only. forge-brizza and forge-erp deliberately do not run it
-# (site.yml — a first-touch UFW enable could lock admin out of forge-erp),
-# so putting this there would cover half the fleet and look complete.
-#
-# forge-hypervisor is deliberately NOT in scope: its ansible_user is root,
-# there is no admin user on that host at all (`id <user>` -> no such
-# user), and root already reads the full journal. Adding it there would
-# fail on a nonexistent user.
+# Same reason roles/dns-client exists: `common` and "has the admin
+# account" were different sets of hosts. forge-brizza and forge-erp did not
+# run `common` (a first-touch UFW enable could have locked admin out of
+# forge-erp), so putting this there would have covered half the fleet and
+# looked complete. forge-hypervisor, root-only with no admin user, was out
+# of scope. All three are gone; the role stays its own.
 
 - name: Add the admin user to read-only diagnostic groups
   ansible.builtin.user:

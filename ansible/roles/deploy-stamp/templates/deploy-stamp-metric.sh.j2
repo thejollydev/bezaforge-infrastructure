@@ -15,7 +15,7 @@
 # Prometheus target labels WIN over metric labels: when a scraped series
 # carries a label the scrape config also sets, the metric's own value is
 # renamed to `exported_<label>` and the target's value takes the name.
-# prometheus.yml sets `role:` on three jobs — forge-ops (docker-host),
+# prometheus.yml set `role:` on three jobs — forge-ops (docker-host),
 # forge-hypervisor (hypervisor) and forge-brizza (assistant-host) — so a
 # `role` label here was silently rewritten on exactly those three hosts.
 # Every stamp was written correctly; they just arrived in Prometheus

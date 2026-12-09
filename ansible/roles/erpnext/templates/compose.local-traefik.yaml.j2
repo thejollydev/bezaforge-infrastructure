@@ -4,7 +4,7 @@
 # erpnext-one.yaml stays vendored as frappe_docker resolved it, so a version
 # bump never has to carry this change.
 #
-# - No published port. The base file publishes forge-erp's own address,
+# - No published port. The base file publishes forge-erp's old address,
 #   which does not exist here, and Traefik reaches the frontend by container
 #   name on {{ erpnext_traefik_network }} instead.
 # - The frontend's nginx takes the client address from X-Forwarded-For only

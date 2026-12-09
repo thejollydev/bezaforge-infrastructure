@@ -38,7 +38,7 @@
 #
 # Targets on the same Docker network use container names
 # (e.g., 'node-exporter:9100'). Remote hosts use IPs
-# (e.g., '10.10.50.10:9100' for forge-ai).
+# (e.g., '10.10.10.30:9100' for forge-edge).
 
 - name: Deploy Prometheus scrape config
   ansible.builtin.copy:

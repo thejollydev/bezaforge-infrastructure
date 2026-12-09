@@ -1,15 +1,15 @@
 ---
 # ============================================================
-# forge-erp role defaults — app-consistent ERPNext backup +
-# off-VM durability (FORGE-60/61/62).
+# forge-erp role defaults — app-consistent ERPNext backup and its
+# push to forge-station (FORGE-60/61/62).
 #
-# forge-erp (VMID 103) runs ERPNext via frappe_docker (compose
-# project erpnext-one). This role does NOT manage the ERPNext
-# deploy itself (that's FORGE-30) — it adds the backup layer the
-# BCL-3 audit found missing: a scheduled, app-consistent
-# `bench backup` whose output is pushed off-VM to bezapool
-# (sanoid history + restic→GCS), plus the qemu-guest-agent that
-# lets the nightly Proxmox vzdump take an fs-frozen VM image.
+# ERPNext runs on forge-ops through frappe_docker (compose project
+# erpnext-one); it ran on the forge-erp VM until #1965, which is where
+# this role's name comes from. This role does NOT manage the ERPNext
+# deploy itself (roles/erpnext) — it adds the backup layer the BCL-3
+# audit found missing: a scheduled, app-consistent `bench backup`
+# whose output is pushed to forge-station's backuppool (sanoid
+# history + restic→GCS).
 # ============================================================
 
 # --- ERPNext identifiers (frappe_docker project erpnext-one) ---
@@ -24,29 +24,30 @@ forge_erp_backups_host_dir: "/var/lib/docker/volumes/erpnext-one_sites/_data/{{ 
 forge_erp_backup_file_glob: "*-erp_bezaforge_dev-*"
 
 # --- Schedule + local retention ---
-# 03:30 — after the 02:00 vzdump, before the hypervisor's 04:00
+# 03:30 — after forge-ops' own dumps, before forge-station's 04:00
 # restic→GCS window (so GCS carries the same-night dump). Local files
-# older than retention_days are pruned; the hypervisor's sanoid
+# older than retention_days are pruned; forge-station's sanoid
 # snapshots extend history to financial-grade (FORGE-62).
 forge_erp_backup_schedule: "*-*-* 03:30:00"
 forge_erp_backup_retention_days: 14
 
-# --- Off-VM push (rsync over SSH → bezapool; mirrors brizza FORGE-25) ---
-# SSH not NFS: the remote rsync runs ON the hypervisor against the local
-# ZFS path, and forge-erp isn't an NFS client anyway.
+# --- Push (rsync over SSH → forge-station's backuppool; FORGE-25 pattern) ---
+# SSH not NFS: the remote rsync runs ON forge-station against the local
+# ZFS path.
 forge_erp_backup_dest_host: 10.10.10.10
 forge_erp_backup_dest_user: root
 forge_erp_backup_dest_path: /backuppool/forge-erp-backup/backups
-# Dedicated key, generated on first run; pubkey registered once on the
-# hypervisor root authorized_keys (from="10.10.20.50"-scoped). The play
-# prints the exact line to add.
+# Dedicated key, generated on first run; pubkey registered once in
+# forge-station's root authorized_keys, scoped with from= to
+# forge_erp_backup_source_ip. The play prints the exact line to add.
 forge_erp_backup_ssh_key: /root/.ssh/id_ed25519_forge_erp_backup
-# The address the hypervisor accepts this key from: the host the role runs
-# on. forge-erp's 10.10.20.50 until #1965, forge-ops' 10.10.20.20 after it,
-# which is a new key and a new authorized_keys line.
+# The address forge-station accepts this key from: the host the role runs
+# on (forge-ops sets its management address). It was forge-erp's
+# 10.10.20.50 until #1965.
 forge_erp_backup_source_ip: "{{ ansible_host }}"
 
 # --- Host timezone ---
 # forge-erp shipped on Etc/UTC while the rest of the fleet is America/Detroit,
-# which skews ERPNext's scheduler runs + financial report timestamps. Align it.
+# which skewed ERPNext's scheduler runs + financial report timestamps. Any
+# host this runs on is aligned.
 forge_erp_timezone: America/Detroit

@@ -7,7 +7,7 @@
 #
 # History:
 # The Docker provider only discovers containers local to forge-ops, so the
-# ERPNext stack (which lives on forge-erp, deployed via roles/erpnext) must be
+# ERPNext stack (which lived on forge-erp until #1965, deployed via roles/erpnext) had to be
 # declared here explicitly as a router + service. The frontend already carries
 # UPSTREAM_REAL_IP_ADDRESS: 10.10.20.20, confirming it expects forge-ops Traefik
 # as its proxy. Traefik's file provider watches this directory and hot-reloads
