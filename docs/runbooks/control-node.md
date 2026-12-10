@@ -1,6 +1,6 @@
 # Control node: running the fleet from forge-station
 
-Since 2026-12-07 work runs on either workstation, so playbooks run from the laptop or forge-station, whichever is in use. `roles/control-node`, applied to the `control_node` group, gives a workstation what the laptop was given by hand:
+Since 2026-12-07 work runs on either workstation, so playbooks run from the laptop or forge-station, whichever is in use. `roles/control-node`, applied to the `control_node` group, gives each workstation the same access to the fleet. Both are in the group: forge-station from the start, and the laptop since 2026-12-09, whose access had been set up by hand with one alias, for forge-ops. Each gets:
 
 - Ansible, `ansible-lint` and `yamllint` from the Arch repositories, and the collections in `ansible/requirements.yml`.
 - Every target's SSH host key pinned in `~/.ssh/known_hosts`. The keys are read from the targets over a connection the run already trusts, never scanned.

@@ -29,7 +29,7 @@ sudo pacman -S ansible
 ansible-galaxy collection install -r ansible/requirements.yml
 ```
 
-Since 2026-12-07 work runs on either workstation. A run that starts on the laptop configures it locally, as before; a run from forge-station reaches it over SSH at the first of its addresses that answers (docked Ethernet, home Wi-Fi, WireGuard), and leaves it out of the run when none does (`group_vars/workstations`, `roles/workstation-reach`). forge-station's access comes from `roles/control-node`; see `docs/runbooks/control-node.md`.
+Since 2026-12-07 work runs on either workstation. A run that starts on the laptop configures it locally, as before; a run from forge-station reaches it over SSH at the first of its addresses that answers (docked Ethernet, home Wi-Fi, WireGuard), and leaves it out of the run when none does (`group_vars/workstations`, `roles/workstation-reach`). Both workstations get their access to the fleet (SSH aliases, pinned host keys, their key on every server) from `roles/control-node`; see `docs/runbooks/control-node.md`.
 
 ## Usage
 
