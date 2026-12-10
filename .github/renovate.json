@@ -9,7 +9,9 @@
   "labels": ["dependencies"],
   "prConcurrentLimit": 0,
   "prHourlyLimit": 0,
-  "dependencyDashboardTitle": "Renovate — dependency dashboard (FORGE-81)",
+  "dependencyDashboard": {
+    "title": "Renovate — dependency dashboard (FORGE-81)"
+  },
   "ansible-galaxy": {
     "description": "requirements.yml collections are intentionally unpinned; nothing to bump until versions are added.",
     "enabled": true
@@ -123,6 +125,13 @@
       "pinDigests": true
     },
     {
+      "description": "A digest update for a versioned tag goes into the same branch as that image's version update, so that when both are pending they are one PR and the version update wins. Renovate keeps the first update for a dependency in a branch and drops any other ('Ignoring upgrade collision', lib/workers/repository/updates/branchify.ts), and a dependency's version updates come before its digest update (lib/workers/repository/process/lookup/index.ts). Before this rule the docker datasource named the digest branch after the current tag (renovate/clickhouse-clickhouse-server-26.10) and the version update after the new major (renovate/clickhouse-clickhouse-server-26.x). Each run rebased the version PR, then opened a digest PR for the current tag, which passed CI and merged first, on the same line, so the version PR conflicted again: ClickHouse 26.10 to 26.11 (#616) sat for nine days that way (#2048). The topic is the default branchTopic with the current value's major in place of newMajor, which a digest update does not carry. Majors are left alone: their major- prefix keeps them in a branch of their own, so an undecided major never holds a digest back. Grouped images (ERPNext, LangFuse) take the group's branch whatever this says, and digest-only or unversioned tags keep the datasource's own branch name.",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "matchCurrentValue": "/^[^0-9]*[0-9]/",
+      "branchTopic": "{{{depNameSanitized}}}-{{{replace '^[^0-9]*([0-9]+).*$' '$1' currentValue}}}.x"
+    },
+    {
       "description": "The renovate-version input is a bare version string, not an image reference — a digest pin would emit '44.24.3@sha256:...' and the action would fail to resolve it. Must come AFTER the pinDigests rule above; later rules win.",
       "matchPackageNames": ["ghcr.io/renovatebot/renovate"],
       "pinDigests": false
@@ -131,6 +140,12 @@
       "description": "The same exception for the erpnext_version line: a bare version string with nowhere to put a digest. Without this, whenever the line was already on the newest release Renovate tried to pin a digest onto it, could not, and logged 'Error updating branch: update failure' for renovate/erpnext on every run. Matched by file, not by package: the image refs in files/erpnext-one.yaml are the same package and must stay digest-pinned.",
       "matchFileNames": ["ansible/roles/erpnext/defaults/main.yml"],
       "matchPackageNames": ["frappe/erpnext"],
+      "pinDigests": false
+    },
+    {
+      "description": "The same exception for the openproject_release line, which was left out when its custom manager was added: Renovate tried to pin a digest onto the bare version every run, could not, and listed renovate/pin-dependencies as errored on the dependency dashboard with 'Error updating branch: update failure' (found while fixing #2048). The image line in the compose file reads its tag from ${OPENPROJECT_RELEASE}, so there is no digest to keep anywhere.",
+      "matchFileNames": ["ansible/roles/openproject/defaults/main.yml"],
+      "matchPackageNames": ["openproject/openproject"],
       "pinDigests": false
     },
     {
