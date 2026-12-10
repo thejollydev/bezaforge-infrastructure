@@ -46,14 +46,16 @@
 # --- Gitea's SSH algorithms (#1998) ---
 # Written before the compose file that includes it: Gitea's sshd will not
 # start if SSH_INCLUDE_FILE names a file that is not there. The folder is
-# root's, mode 0700, like the host keys beside it.
+# root's, mode 0700, like the host keys beside it. The mode is 0600 because
+# the image's start script runs `chmod 0600 /data/ssh/*`: with 0644 here the
+# task changed the file on every pass and restarted Gitea each time.
 - name: Write Gitea's SSH algorithms
   ansible.builtin.template:
     src: gitea-ssh-algorithms.conf.j2
     dest: "{{ bezaforge_root }}/gitea/data/ssh/bezaforge-algorithms.conf"
     owner: root
     group: root
-    mode: "0644"
+    mode: "0600"
     validate: sshd -t -f %s
   when: "'gitea' in compose_services"
   notify: Restart Gitea
