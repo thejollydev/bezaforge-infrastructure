@@ -163,7 +163,7 @@ services:
   langfuse-clickhouse:
     # 26.8 is ClickHouse's current long-term-support release. Langfuse v4
     # needs >= 25.12 and suggests 26.4, which ClickHouse no longer supports.
-    image: clickhouse/clickhouse-server:26.10@sha256:0d36c67d6c5ce7b28ac5d4dd05ad976af0eb845915186dea27b144293462fffc
+    image: clickhouse/clickhouse-server:26.11@sha256:1fc009338f2267e76698d75a02a095fdc3677cd94b6d820be7f769e54d8cda17
     container_name: langfuse-clickhouse
     restart: unless-stopped
     user: "101:101"
