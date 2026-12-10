@@ -161,8 +161,8 @@ services:
       retries: 5
 
   langfuse-clickhouse:
-    # 26.8 is ClickHouse's current long-term-support release. Langfuse v4
-    # needs >= 25.12 and suggests 26.4, which ClickHouse no longer supports.
+    # Follows Renovate's minor updates like every other image, not ClickHouse's
+    # long-term-support releases (decided 2026-10-05). Langfuse v4 needs >= 25.12.
     image: clickhouse/clickhouse-server:26.11@sha256:1fc009338f2267e76698d75a02a095fdc3677cd94b6d820be7f769e54d8cda17
     container_name: langfuse-clickhouse
     restart: unless-stopped
