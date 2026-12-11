@@ -33,6 +33,16 @@
 # `targetVersions`, so leave it off until every API client reads the new field.
 openproject_release: "17.9.11"
 
+# The bundled Postgres major the all-in-one image starts. It must match the
+# major the data in pgdata was written by ($PGDATA/PG_VERSION, 17 since
+# 2026-07). The 18.x images default to PGVERSION=18 and bundle 17 and 18;
+# on a mismatch their supervisord prints "Configured PostgreSQL 18 cannot use
+# PostgreSQL 17 data" and refuses to start (docker/prod/supervisord, v18.0.2).
+# Moving the data to 18 is its own change: OpenProject's migration guide
+# (installation-and-operations/misc/migration-to-postgresql18), a fresh dump
+# first, and this value changed in the same piece of work.
+openproject_pgversion: "17"
+
 # Public URL — Traefik routes pm.bezaforge.dev → this container on
 # bezaforge-net. AdGuard rewrites the host to 10.10.20.20. The
 # hostname is deliberately tool-agnostic (pm, not openproject) so a
