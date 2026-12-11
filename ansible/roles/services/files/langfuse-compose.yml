@@ -137,7 +137,7 @@ services:
     # Langfuse v4 needs Postgres 15 or newer. Isolated DB, no cross-DB
     # dependency. Container name kept as 'langfuse-db' so the db-dumps role
     # needs no change.
-    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
     container_name: langfuse-db
     restart: unless-stopped
     environment:
