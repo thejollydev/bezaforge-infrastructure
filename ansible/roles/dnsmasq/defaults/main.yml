@@ -50,7 +50,7 @@ dnsmasq_internal_target: "{{ bezaforge_dns_default_target }}"
 # and any future disagreement between inventory and AdGuard would silently
 # recreate the split-answer bug this role exists to remove. (It also holds
 # records for things that are not Ansible hosts at all: `omada` is the
-# OC220 controller, `forge-dev` does not currently exist.)
+# OC220 controller.)
 #
 # THE FILTER: drop every record whose answer is already the wildcard's
 # answer. Those are covered by the `address=/domain/target` catch-all at the
