@@ -70,13 +70,14 @@ fileshare_workgroup: WORKGROUP
 # Who may reach SMB (445). Internal VLANs + WireGuard + loopback. A second
 # guard behind forge-station's UFW (roles/workstation-firewall), which was
 # the only one while the share ran on the hypervisor, which had no UFW.
+# Only networks with machines on them: the dev (10.10.30.0/24) and AI
+# (10.10.50.0/24) VLANs are empty and were dropped on 2026-12-11 (#1971).
+# A machine built on either adds its network back in the same change.
 fileshare_allowed_networks:
   - "127.0.0.1"
   - "10.10.10.0/24"   # mgmt
   - "10.10.20.0/24"   # production (forge-ops)
-  - "10.10.30.0/24"   # dev
   - "10.10.40.0/24"   # home (laptop + Windows desktop)
-  - "10.10.50.0/24"   # AI: empty since forge-ai left (2026-12-05, #1971)
   - "10.10.99.0/24"   # WireGuard
 
 # Secrets:
