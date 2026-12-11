@@ -189,7 +189,7 @@ services:
       start_period: 1s
 
   langfuse-redis:
-    image: redis:8@sha256:388ac71aef2483ab383a2efe3dfc8bbb1f746339e5239382969b35070b73d00b
+    image: redis:8@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
     container_name: langfuse-redis
     restart: unless-stopped
     # noeviction: Redis is a durable-ish queue here, not just a cache —
