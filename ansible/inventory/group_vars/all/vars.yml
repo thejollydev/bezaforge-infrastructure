@@ -133,11 +133,9 @@ bezaforge_dns_rewrites:
   # container is destroyed.
   # forge-agents.bezaforge.dev (10.10.50.20) left with the host, retired
   # 2026-10-21 with the agent team. The address is free.
-  # forge-dev (VMID 102) does not currently exist — removed from the fleet.
-  # Mirrored deliberately on the owner's call 2026-08-08: it is to be rebuilt
-  # it, so this is a placeholder rather than stale config, and the two
-  # resolvers agreeing matters more than the record being live.
-  - {domain: "forge-dev.bezaforge.dev", answer: "10.10.30.10"}
+  # forge-dev.bezaforge.dev (10.10.30.10) was held from 2026-08-08 for a
+  # rebuilt forge-dev VM; retired 2026-12-11 with Proxmox gone (#1971). A
+  # future dev machine on VLAN 30 gets a fresh record when it exists.
   # --- passed through to the public answer ------------------------------
   # The WireGuard endpoint. Its public A record is the gateway's WAN
   # address, kept current by roles/services' cloudflare-ddns. Answer "A"
