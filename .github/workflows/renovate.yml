@@ -3,7 +3,7 @@
 #
 # Runs Renovate in our own GitHub Actions runner (no third-party Mend app has
 # repo access). Renovate reads .github/renovate.json and opens PRs for
-# container-image, GitHub Actions, and Terraform-provider updates. Patch,
+# container-image and GitHub Actions updates. Patch,
 # minor and digest updates merge themselves once CI is green; a major waits
 # as a PR and is announced as one (#1378). Deployment stays manual — a merged bump is git-visible but NOT
 # live until the fleet update pass deploys it (docs/runbooks/fleet-update.md).
