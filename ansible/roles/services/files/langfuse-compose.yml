@@ -163,7 +163,7 @@ services:
   langfuse-clickhouse:
     # Follows Renovate's minor updates like every other image, not ClickHouse's
     # long-term-support releases (decided 2026-10-05). Langfuse v4 needs >= 25.12.
-    image: clickhouse/clickhouse-server:26.11@sha256:1fc009338f2267e76698d75a02a095fdc3677cd94b6d820be7f769e54d8cda17
+    image: clickhouse/clickhouse-server:26.11@sha256:c022323edbf6b5ca624226ba3f8b0aa7065ad8ce7ff907f9c66e61c0e7982e5d
     container_name: langfuse-clickhouse
     restart: unless-stopped
     user: "101:101"
