@@ -22,14 +22,6 @@ secrets/
 # OS
 .DS_Store
 Thumbs.db
-# Terraform
-terraform/.terraform/
-terraform/terraform.tfstate
-terraform/terraform.tfstate.*
-terraform/.terraform.lock.hcl
-terraform/terraform.tfvars
-terraform/*.tfplan
-
 # Claude
 .claude/
 CLAUDE.local.md
