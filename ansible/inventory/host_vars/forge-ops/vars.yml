@@ -28,6 +28,14 @@ network_mgmt_vlan: 10
 network_prod_interface: enp44s0.20
 network_prod_vlan: 20
 network_prod_gateway: 10.10.20.1
+# The second 2.5GbE port, cabled to a gateway port whose profile is The
+# Bunker (VLAN 40), untagged. It carries no address of forge-ops's own: Home
+# Assistant's container holds one there through macvlan (roles/homeassistant,
+# #2060). roles/homeassistant also brings it up on a running host, since this
+# file only takes effect at boot.
+network_link_only_interfaces:
+  - name: enp43s0
+    purpose: "Home Assistant's port to The Bunker, VLAN 40 untagged (roles/homeassistant, #2060)"
 # network_mgmt_dns REMOVED 2026-08-09 (#638, Piece 4).
 #
 # This host used to carry `dns-nameservers 1.1.1.1` on enp44s0, applied via
@@ -162,6 +170,16 @@ filebrowser_mount_root: /mnt/filebrowser
 # x-systemd.mount-timeout: with the server down (forge-station off), boot
 # gives up on the mount after 30 seconds instead of holding Docker for it.
 filebrowser_nfs_opts: "defaults,_netdev,nofail,x-systemd.mount-timeout=30,nfsvers=4.1,nosuid,nodev,noexec"
+
+# ------------------------------------------------------------
+# Home Assistant (roles/homeassistant), ha.bezaforge.dev
+# ------------------------------------------------------------
+# A container with a leg on The Bunker through enp43s0 (#2060). The MAC is
+# fixed so an Omada DHCP reservation can hold the address for it.
+homeassistant_manage: true
+homeassistant_bunker_parent: enp43s0
+homeassistant_bunker_address: 10.10.40.20
+homeassistant_bunker_mac: "02:42:0a:0a:28:14"
 
 # Compose projects taken down by roles/docker: containers, then the
 # directory under bezaforge_root and the data in it. An entry leaves this

@@ -19,3 +19,9 @@
 #     does (host_vars/forge-edge/vars.yml).
 
 network_manage_interfaces: false
+
+# Ports brought up with no address of their own, for a container that holds
+# its address there through macvlan. `purpose` becomes the comment above the
+# stanza. On forge-ops: Home Assistant's port to The Bunker (#2060).
+#   - {name: enp43s0, purpose: "..."}
+network_link_only_interfaces: []

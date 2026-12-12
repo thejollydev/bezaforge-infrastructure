@@ -38,6 +38,15 @@ backup_services:
   - name: gitea
   - name: grafana
   # harbor removed 2026-05-17 (retired — see ROADMAP carryover #8)
+  - name: homeassistant
+    # config/ is everything: .storage/ holds the integrations, devices,
+    # dashboards and users. The recorder's live SQLite database is skipped,
+    # since a copy taken mid-write may not open; Home Assistant's own
+    # backups (Settings > System > Backups, written to config/backups/)
+    # carry a consistent copy of it, and this picks those up.
+    excludes:
+      - "config/home-assistant_v2.db*"
+      - "config/tts/"
   - name: homepage
   # jellyfin removed 2026-07-18 (media stack retired — #485)
   # kavita removed 2026-06-20 (Kavita retired — FORGE-16)

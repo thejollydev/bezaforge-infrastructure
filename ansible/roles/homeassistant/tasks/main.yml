@@ -1,0 +1,155 @@
+---
+# roles/homeassistant — see defaults/main.yml for what and why.
+
+- name: Require Home Assistant's place on The Bunker
+  ansible.builtin.assert:
+    that:
+      - homeassistant_bunker_parent | length > 0
+      # A /24 is all this checks for: the address must share the subnet's
+      # first three octets.
+      - homeassistant_bunker_subnet is match('^([0-9]+\\.){3}0/24$')
+      - homeassistant_bunker_address is match('^' ~ (homeassistant_bunker_subnet | regex_replace('0/24$', '') | regex_escape) ~ '[0-9]{1,3}$')
+      - homeassistant_bunker_mac is match('^02(:[0-9a-f]{2}){5}$')
+    fail_msg: >-
+      Set homeassistant_bunker_parent, homeassistant_bunker_address (inside
+      {{ homeassistant_bunker_subnet }}, a /24) and homeassistant_bunker_mac (a
+      lowercase, locally administered 02:xx:xx:xx:xx:xx) in
+      host_vars/{{ inventory_hostname }}.
+    quiet: true
+
+# ------------------------------------------------------------
+# The port to The Bunker
+# ------------------------------------------------------------
+# roles/network writes its stanza into /etc/network/interfaces, which takes
+# effect only at the next boot. Bringing the link up here makes a deploy
+# work without one; it carries no address, so nothing else on the host
+# changes. With no cable in it the link stays down and Home Assistant
+# still starts, but finds nothing on The Bunker.
+- name: Require the port to The Bunker to exist
+  ansible.builtin.stat:
+    path: "/sys/class/net/{{ homeassistant_bunker_parent }}"
+  register: homeassistant_parent_stat
+
+- name: Stop if it does not
+  ansible.builtin.assert:
+    that: homeassistant_parent_stat.stat.exists
+    fail_msg: >-
+      {{ homeassistant_bunker_parent }} is not a network interface on
+      {{ inventory_hostname }}. Check `ip -br link` and
+      homeassistant_bunker_parent.
+    quiet: true
+
+# IFF_UP is bit 0 of the flags the kernel reports.
+- name: Read the port's flags
+  ansible.builtin.slurp:
+    src: "/sys/class/net/{{ homeassistant_bunker_parent }}/flags"
+  register: homeassistant_parent_flags
+
+- name: Bring the port up
+  ansible.builtin.command:
+    argv: [ip, link, set, dev, "{{ homeassistant_bunker_parent }}", up]
+  when: (homeassistant_parent_flags.content | b64decode | trim | int(base=16)) % 2 == 0
+  changed_when: true
+
+# ------------------------------------------------------------
+# The configuration
+# ------------------------------------------------------------
+# Traefik's requests reach Home Assistant from bezaforge-net, whose subnet
+# Docker chose when roles/docker created it. Read it rather than repeat it.
+- name: Read bezaforge-net
+  community.docker.docker_network_info:
+    name: bezaforge-net
+  register: homeassistant_proxy_net
+
+- name: Note the subnet Traefik's requests come from
+  ansible.builtin.set_fact:
+    homeassistant_trusted_proxies: >-
+      {{ homeassistant_proxy_net.network.IPAM.Config | map(attribute='Subnet') | list }}
+
+- name: Require it to be known
+  ansible.builtin.assert:
+    that: homeassistant_trusted_proxies | length > 0
+    fail_msg: bezaforge-net has no subnet; run the play with --tags docker first.
+    quiet: true
+
+# Home Assistant runs as root in its container and owns what it writes.
+- name: Create Home Assistant's directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ homeassistant_dir }}"
+    - "{{ homeassistant_dir }}/config"
+
+- name: Write configuration.yaml
+  ansible.builtin.template:
+    src: configuration.yaml.j2
+    dest: "{{ homeassistant_dir }}/config/configuration.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  register: homeassistant_configuration
+
+# The UI's automation, script and scene editors write these. Created empty
+# once, and left alone after that.
+- name: Create the files the UI editors write
+  ansible.builtin.copy:
+    content: "{{ item.content }}\n"
+    dest: "{{ homeassistant_dir }}/config/{{ item.name }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: false
+  loop:
+    - {name: automations.yaml, content: "[]"}
+    - {name: scripts.yaml, content: "{}"}
+    - {name: scenes.yaml, content: "[]"}
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ homeassistant_dir }}/docker-compose.yml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0644"
+
+# ------------------------------------------------------------
+# The container
+# ------------------------------------------------------------
+# Compose recreates the container when the compose file changes.
+# configuration.yaml is in a mounted directory, which it does not compare,
+# so a change to it restarts Home Assistant here.
+# A check-mode run before the first deploy has no project directory yet, so
+# there is nothing for compose to compare: the two tasks that follow are left
+# out of that one run.
+- name: Look for the compose file
+  ansible.builtin.stat:
+    path: "{{ homeassistant_dir }}/docker-compose.yml"
+  register: homeassistant_compose_file
+
+- name: Start Home Assistant
+  register: homeassistant_started
+  community.docker.docker_compose_v2:
+    project_src: "{{ homeassistant_dir }}"
+    state: present
+    remove_orphans: true
+    wait: true
+    wait_timeout: 180
+  when: homeassistant_compose_file.stat.exists or not ansible_check_mode
+
+- name: Restart Home Assistant for its new configuration
+  community.docker.docker_compose_v2:
+    project_src: "{{ homeassistant_dir }}"
+    state: restarted
+    wait: true
+    wait_timeout: 180
+  # A container that was just created or recreated already read it.
+  when:
+    - homeassistant_compose_file.stat.exists or not ansible_check_mode
+    - homeassistant_configuration is changed
+    - homeassistant_started is not changed

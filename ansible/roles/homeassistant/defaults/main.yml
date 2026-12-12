@@ -1,0 +1,62 @@
+---
+# ============================================================
+# homeassistant — Home Assistant Container on forge-ops (#2060)
+# ============================================================
+# The home's lights, thermostat, TVs and printers in one place, and the
+# dashboard on the wall tablet. Served as https://ha.bezaforge.dev by
+# Traefik, through the container's labels.
+#
+# WHY IT HAS A LEG ON THE BUNKER. Every device it controls is on The
+# Bunker (VLAN 40), and forge-ops is on Production (20). Unicast crosses
+# the gateway both ways, but discovery does not: mDNS, SSDP and Govee's
+# LAN control all find devices by multicast, which stays inside one
+# network, and Govee Lights Local has no way to enter an address by hand.
+# So the container joins The Bunker directly, through forge-ops's second
+# port (homeassistant_bunker_parent), cabled to a gateway port whose
+# profile is The Bunker, untagged.
+#
+# WHY MACVLAN AND NOT HOST NETWORKING. Home Assistant's own docs run it
+# with host networking. Here that would put a Bunker address on forge-ops
+# itself, and forge-ops would then answer Bunker clients straight back
+# through that port while their requests came in through the gateway: the
+# laptop's SSH and Ansible sessions, Samba and every Traefik route would
+# run asymmetrically through a stateful gateway. With macvlan the address
+# belongs to the container alone; forge-ops keeps the two addresses it
+# had, and the port itself carries no address (roles/network's
+# network_link_only_interfaces).
+#
+# What that means in practice:
+#   * The container has two networks. bezaforge-net carries Traefik's
+#     requests and the default route, so its traffic to the internet leaves
+#     like every other service's. The Bunker network carries discovery and
+#     the conversation with each device.
+#   * forge-ops cannot reach the container's Bunker address (a macvlan
+#     parent never can). Nothing needs to: Traefik uses bezaforge-net.
+#   * Port 8123 on the Bunker address bypasses UFW and roles/docker-firewall,
+#     because macvlan traffic never passes through the host's netfilter.
+#     Every device on The Bunker can reach Home Assistant's own login page
+#     at http://<address>:8123. The Bunker can already reach the same page
+#     through Traefik, so it widens no access, but it is plain HTTP.
+#
+# The address is fixed here and the MAC with it, so an Omada DHCP
+# reservation for that MAC keeps the gateway from leasing the address to
+# anything else: the gateway's DHCP pool is not verified to stop short of
+# it (ip-allocation.md, 2026-11-21).
+
+# The image, with its version and digest, is in templates/docker-compose.yml.j2,
+# where Renovate sees it.
+
+homeassistant_dir: "{{ bezaforge_root }}/homeassistant"
+homeassistant_host: "ha.{{ domain }}"
+homeassistant_timezone: America/Detroit
+
+# The port on forge-ops that is cabled to The Bunker. It carries no address
+# of its own; roles/network brings it up (network_link_only_interfaces).
+homeassistant_bunker_parent: ""
+
+# The Bunker, and Home Assistant's place on it.
+homeassistant_bunker_subnet: 10.10.40.0/24
+homeassistant_bunker_gateway: 10.10.40.1
+homeassistant_bunker_address: ""
+# Locally administered (the 02 prefix), so it can collide with no vendor's.
+homeassistant_bunker_mac: ""

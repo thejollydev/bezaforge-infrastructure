@@ -29,3 +29,12 @@ iface {{ network_prod_interface }} inet static
 	gateway {{ network_prod_gateway }}
 	vlan-raw-device {{ network_mgmt_interface }}
 
+{% for iface in network_link_only_interfaces %}
+# {{ iface.purpose }}
+# Link up, no address: whatever uses the port holds its own.
+auto {{ iface.name }}
+iface {{ iface.name }} inet manual
+	up ip link set dev $IFACE up
+	down ip link set dev $IFACE down
+
+{% endfor %}
