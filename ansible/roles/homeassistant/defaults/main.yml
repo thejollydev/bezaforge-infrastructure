@@ -38,16 +38,21 @@
 #     at http://<address>:8123. The Bunker can already reach the same page
 #     through Traefik, so it widens no access, but it is plain HTTP.
 #
-# The address is fixed here and the MAC with it, so an Omada DHCP
-# reservation for that MAC keeps the gateway from leasing the address to
-# anything else: the gateway's DHCP pool is not verified to stop short of
-# it (ip-allocation.md, 2026-11-21).
+# The address is fixed here and the MAC with it. Pick it outside The
+# Bunker's DHCP pool (10.10.40.100-200 in Omada, read 2026-12-12), and give
+# it an Omada DHCP reservation for that MAC so it is named there and the
+# gateway never leases it to anything else.
 
 # The image, with its version and digest, is in templates/docker-compose.yml.j2,
 # where Renovate sees it.
 
 homeassistant_dir: "{{ bezaforge_root }}/homeassistant"
 homeassistant_host: "ha.{{ domain }}"
+
+# Home Assistant's own record of its HTTP settings, where the role makes it
+# trust Traefik (tasks/main.yml, "Traefik's trust").
+homeassistant_http_store: "{{ homeassistant_dir }}/config/.storage/http"
+
 homeassistant_timezone: America/Detroit
 
 # The port on forge-ops that is cabled to The Bunker. It carries no address
