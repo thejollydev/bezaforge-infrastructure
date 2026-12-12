@@ -178,6 +178,12 @@
     - role: filebrowser
       tags: filebrowser
       when: filebrowser_manage | default(false) | bool
+    # Home Assistant (#2060). Its container also sits on The Bunker through
+    # forge-ops's second port, which roles/network describes; the route is
+    # its own container labels. Behind a switch in host_vars.
+    - role: homeassistant
+      tags: homeassistant
+      when: homeassistant_manage | default(false) | bool
     - role: db-dumps
       tags: backups
     - role: minio-exports

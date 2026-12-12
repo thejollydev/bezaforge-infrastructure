@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+# roles/homeassistant writes this file and restarts Home Assistant when it
+# changes. Everything set in the web UI lives in .storage/ and the three
+# included files, which the role creates once and never touches again.
+
+# The integrations a new install loads: the frontend, history, discovery,
+# the mobile app, and the rest of Home Assistant's defaults.
+default_config:
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# Traefik sits in front on bezaforge-net. Without this, Home Assistant
+# refuses proxied requests outright, and with it alone (no trusted
+# proxies) it would log every client as Traefik's address.
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+{% for subnet in homeassistant_trusted_proxies %}
+    - {{ subnet }}
+{% endfor %}

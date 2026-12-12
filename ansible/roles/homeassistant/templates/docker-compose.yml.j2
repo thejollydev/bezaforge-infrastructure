@@ -1,0 +1,45 @@
+# {{ ansible_managed }}
+# Home Assistant (roles/homeassistant). Its configuration is config/ beside
+# this file; configuration.yaml in it is written by the role.
+networks:
+  bezaforge-net:
+    external: true
+  # The Bunker, through forge-ops's second port. ip_range holds Docker's own
+  # address allocation to the one address Home Assistant uses.
+  bunker:
+    driver: macvlan
+    driver_opts:
+      parent: {{ homeassistant_bunker_parent }}
+    ipam:
+      config:
+        - subnet: {{ homeassistant_bunker_subnet }}
+          gateway: {{ homeassistant_bunker_gateway }}
+          ip_range: {{ homeassistant_bunker_address }}/32
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d
+    container_name: homeassistant
+    restart: unless-stopped
+    environment:
+      - TZ={{ homeassistant_timezone }}
+    volumes:
+      - {{ homeassistant_dir }}/config:/config
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      # The default route: traffic to the internet leaves through forge-ops,
+      # like every other service's.
+      bezaforge-net:
+        gw_priority: 1
+      bunker:
+        ipv4_address: {{ homeassistant_bunker_address }}
+        mac_address: "{{ homeassistant_bunker_mac }}"
+    # No ports: Traefik reaches it over bezaforge-net. The Bunker address
+    # also answers on 8123 (defaults/main.yml says why).
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.homeassistant.rule=Host(`{{ homeassistant_host }}`)"
+      - "traefik.http.routers.homeassistant.entrypoints=websecure"
+      - "traefik.http.routers.homeassistant.tls.certresolver=letsencrypt"
+      - "traefik.http.services.homeassistant.loadbalancer.server.port=8123"

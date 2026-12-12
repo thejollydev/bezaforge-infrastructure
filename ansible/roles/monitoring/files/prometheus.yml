@@ -133,6 +133,7 @@ scrape_configs:
           - https://traefik.bezaforge.dev      # Traefik dashboard
           - https://erp.bezaforge.dev          # ERPNext
           - https://files.bezaforge.dev        # File Browser
+          - https://ha.bezaforge.dev           # Home Assistant
           - https://books.bezaforge.dev        # Calibre-Web
           - https://chat.bezaforge.dev         # Open WebUI
           - https://langfuse.bezaforge.dev     # LangFuse

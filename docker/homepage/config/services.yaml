@@ -80,6 +80,12 @@
         description: The file share · view and download
         icon: filebrowser.png
         siteMonitor: https://files.bezaforge.dev
+    - Home Assistant:
+        # A container on forge-ops with a leg on The Bunker (#2060).
+        href: https://ha.bezaforge.dev
+        description: The house · lights, thermostat, TVs
+        icon: home-assistant.png
+        siteMonitor: https://ha.bezaforge.dev
     - Learning feed:
         # Static nginx host; the laptop renders and rsyncs the episodes.
         href: https://learn.bezaforge.dev/feed.xml
