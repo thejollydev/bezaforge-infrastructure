@@ -92,8 +92,11 @@ seedbox_prowlarr_port: 9696
 # Byparr's caps. Its browser is the one thing here that runs pages from
 # unvetted sites; these keep a runaway, or the browser processes its open
 # issue says can pile up, from taking forge-ops' memory.
+# The pids cap counts threads, not processes, and one Firefox runs hundreds:
+# at 512, two solves at once hit it 15 times and Firefox segfaulted on each
+# (#2062). 2048 leaves room for several at once and still stops a pile-up.
 seedbox_byparr_memory: 3g
-seedbox_byparr_pids: 512
+seedbox_byparr_pids: 2048
 
 # VueTorrent, qBittorrent's alternative web UI (#2062). Renovate moves the
 # version (.github/renovate.json); the checksum is the release asset's
