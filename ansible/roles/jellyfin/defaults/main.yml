@@ -1,0 +1,50 @@
+---
+# ============================================================
+# jellyfin — the media server on forge-ops (#2061)
+# ============================================================
+# Plays the library on bezapool to the TVs, phones and browsers, served as
+# https://jellyfin.bezaforge.dev by Traefik through the container's labels.
+# It transcodes on forge-ops' own GPU, the i9-12900H's Iris Xe, which
+# Jellyfin drives through Intel QSV.
+#
+# A compose project under bezaforge_root. The same service ran here from
+# 2026-04-05 until #485 retired it on 2026-07-18; #2061 brought it back,
+# with the media on forge-station since the tower cut-over.
+#
+# The library is bezapool/media on forge-station, NFS-mounted here
+# (media_mount_path, from nfs_mounts in host_vars/forge-ops) and shared with
+# roles/seedbox, which downloads into it. Jellyfin sees it read-only: it
+# never writes to the library. The export squashes every client to the
+# media owner, 1500:1500, the file share's owner, and Jellyfin runs as that
+# owner too. require-nfs.sh refuses to start it when the mount is missing,
+# so an empty library is never scanned and its entries never dropped.
+#
+# The library has no snapshots and no off-site copy: its undo is fetching
+# it again. Jellyfin's own config/ is in the nightly backup
+# (roles/forge-ops-backup-rsync).
+#
+# What the role does not do: the first-run wizard (the admin account, the
+# libraries) and the transcoding settings are made in Jellyfin's own web
+# UI, which keeps them in config/. docs/services.md lists them.
+
+# The image, with its version and digest, is in templates/docker-compose.yml.j2,
+# where Renovate sees it.
+
+jellyfin_dir: "{{ bezaforge_root }}/jellyfin"
+jellyfin_host: "jellyfin.{{ domain }}"
+jellyfin_timezone: America/Detroit
+
+# The media owner on forge-station (roles/fileshare's owner). No such user
+# exists on forge-ops; the IDs are numbers.
+jellyfin_uid: 1500
+jellyfin_gid: 1500
+
+# The GPU's render node. Its group is read from the host at deploy time,
+# since the number is the host's to choose.
+jellyfin_render_device: /dev/dri/renderD128
+jellyfin_render_group: render
+
+# Where roles/common mounts bezapool/media on this host, and where the
+# container sees it.
+jellyfin_media_host_path: "{{ media_mount_path }}"
+jellyfin_media_path: /media

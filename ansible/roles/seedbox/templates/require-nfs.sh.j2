@@ -1,0 +1,25 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# qBittorrent's entry point. The library is an NFS mount on forge-ops,
+# bind-mounted into the container. If it was not mounted when the container
+# started, the bind shows the empty directory underneath: downloads would
+# fill forge-ops' own disk, and every torrent would look missing and start
+# again. So qBittorrent starts only when the library is NFS. Otherwise the
+# container exits, and Docker starts it again (restart: unless-stopped)
+# until the mount is back.
+set -eu
+
+path={{ seedbox_media_path }}
+# /proc/self/mountinfo: field 5 is the mount point, and the filesystem type
+# follows the "-" that ends the optional fields.
+fstype=$(awk -v p="$path" '$5 == p { for (i = 7; i <= NF; i++) if ($i == "-") { print $(i + 1); exit } }' /proc/self/mountinfo)
+case "$fstype" in
+  nfs | nfs4) ;;
+  *)
+    echo "require-nfs: $path is ${fstype:-not a mount}, not NFS. Is the NFS mount up on forge-ops? Not starting." >&2
+    exit 1
+    ;;
+esac
+
+# The image's own entry point, s6-overlay's init.
+exec /init "$@"

@@ -1,0 +1,42 @@
+# {{ ansible_managed }}
+# Jellyfin (roles/jellyfin). Everything set in its web UI lives in config/.
+networks:
+  bezaforge-net:
+    external: true
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+    container_name: jellyfin
+    restart: unless-stopped
+    # The media owner, so the read-only library and the data directories
+    # share one ownership. The render group lets it open the GPU.
+    user: "{{ jellyfin_uid }}:{{ jellyfin_gid }}"
+    group_add:
+      - "{{ jellyfin_render_gid }}"
+    devices:
+      - {{ jellyfin_render_device }}:{{ jellyfin_render_device }}
+    # require-nfs.sh refuses to start Jellyfin unless the library is an NFS
+    # mount, then hands over to the image's own entry point.
+    entrypoint: ["/bin/sh", "/usr/local/bin/require-nfs.sh"]
+    environment:
+      - TZ={{ jellyfin_timezone }}
+      # The address the apps are told to use.
+      - JELLYFIN_PublishedServerUrl=https://{{ jellyfin_host }}
+    volumes:
+      - {{ jellyfin_dir }}/require-nfs.sh:/usr/local/bin/require-nfs.sh:ro
+      - {{ jellyfin_dir }}/config:/config
+      - {{ jellyfin_dir }}/cache:/cache
+      - {{ jellyfin_media_host_path }}:{{ jellyfin_media_path }}:ro
+    networks:
+      - bezaforge-net
+    # No ports: Traefik reaches it over bezaforge-net. Without host
+    # networking there is no DLNA and no local auto-discovery; the apps are
+    # given the address instead.
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.jellyfin.rule=Host(`{{ jellyfin_host }}`)"
+      - "traefik.http.routers.jellyfin.entrypoints=websecure"
+      - "traefik.http.routers.jellyfin.tls.certresolver=letsencrypt"
+      - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"

@@ -117,6 +117,31 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 - **Monitoring:** the blackbox probe checks `ha.bezaforge.dev` through Traefik. Homepage has a tile
 - **Ansible roles:** `ansible/roles/homeassistant/`, with the port in `network_link_only_interfaces` (`roles/network`, `host_vars/forge-ops`)
 
+### Jellyfin
+- **Image:** `jellyfin/jellyfin` (pinned by digest; Renovate moves it)
+- **Runs on:** forge-ops, as the `jellyfin` compose project under `/opt/bezaforge/jellyfin` (#2061)
+- **URL:** `https://jellyfin.bezaforge.dev`. No published ports and no host networking, so no DLNA and no discovery on the LAN: the apps are given the address
+- **Library:** `bezapool/media` on forge-station, NFS-mounted at `/mnt/media` on forge-ops and seen read-only at `/media` in the container. The export squashes every client to the media owner, 1500, and Jellyfin runs as 1500. Its entry point refuses to start unless `/media` is an NFS mount, so a missing mount never empties the library; the NFS remount timer restarts it once the mount is back
+- **Transcoding:** on forge-ops's Iris Xe (`/dev/dri/renderD128`, with the host's `render` group). Set once in the web UI: Dashboard → Playback → Transcoding → Intel QuickSync (QSV), with the decoding codecs the GPU has ticked
+- **Set up by hand:** the first-run wizard (the admin account; the libraries under `/media`, e.g. `/media/movies` and `/media/shows`) and the transcoding setting above, all kept in `config/`
+- **Backups:** `config/` goes to bezapool with the nightly rsync; the cache does not. The library has no snapshots and no off-site copy
+- **Monitoring:** the blackbox probe checks `jellyfin.bezaforge.dev` through Traefik. Homepage has a tile
+- **Ansible roles:** `ansible/roles/jellyfin/`, with the mount in `nfs_mounts` (`host_vars/forge-ops`) and the export in `nfs_server_exports` (`host_vars/forge-station`)
+
+### Seedbox (qBittorrent behind ProtonVPN)
+- **Images:** `qmcgaw/gluetun` and `linuxserver/qbittorrent` (pinned by digest; Renovate moves them)
+- **Runs on:** forge-ops, as the `seedbox` compose project under `/opt/bezaforge/seedbox` (#2061)
+- **URL:** `https://seedbox.bezaforge.dev`, qBittorrent's web UI, routed by Traefik to the `gluetun` container, which holds qBittorrent's network
+- **The tunnel:** Gluetun connects to a ProtonVPN P2P server over WireGuard (`PORT_FORWARD_ONLY=on`) and firewalls everything else. qBittorrent has `network_mode: service:gluetun`, so it has no route out but the tunnel: if the tunnel drops, it is offline, not exposed. The ISP sees one WireGuard connection to Proton
+- **The forwarded port:** Proton forwards a random port per connection. Gluetun runs `qbt-port.sh` when it gets one, which sets qBittorrent's listening port and binds it to the tunnel's interface, and again with port 0 on `lo` when the tunnel goes down. The script uses qBittorrent's API from localhost, so "bypass authentication for clients on localhost" is on; requests through Traefik still need the login
+- **Secret:** `vault_seedbox_wireguard_private_key` in `host_vars/forge-ops/vault.yml`, the `PrivateKey` of a WireGuard config made at account.proton.me with NAT-PMP (port forwarding) ticked. It needs a paid Proton plan, and Proton's keys last a year
+- **Downloads:** into `/media/downloads` (incomplete ones under `downloads/incomplete`) on the same NFS mount as Jellyfin, so moving a finished download into the library is a rename. The entry point refuses to start qBittorrent without the mount
+- **Set up by hand:** the web UI password. qBittorrent prints a temporary one in its log on first start (`docker logs qbittorrent`); sign in with it and set a real one under Tools → Options → Web UI
+- **Checking the tunnel:** `docker exec gluetun wget -qO- https://ipinfo.io` shows a Proton address, and `docker logs gluetun | grep -i "port forward"` the port it got
+- **Backups:** qBittorrent's config and torrent list go to bezapool with the nightly rsync; Gluetun's server list does not
+- **Monitoring:** the blackbox probe checks `seedbox.bezaforge.dev` through Traefik, which fails when Gluetun is down. Homepage has a tile
+- **Ansible roles:** `ansible/roles/seedbox/`
+
 ---
 
 ## Static Sites

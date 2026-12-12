@@ -1,0 +1,64 @@
+# {{ ansible_managed }}
+# The seedbox (roles/seedbox): qBittorrent inside Gluetun's ProtonVPN tunnel.
+# The WireGuard key is in .env beside this file.
+networks:
+  bezaforge-net:
+    external: true
+
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3@sha256:fa19cc76b2af13d57a8d3dc3066f2ada061b1c761b8aecf989b3877c0486e027
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    env_file: .env
+    environment:
+      - TZ={{ seedbox_timezone }}
+      - VPN_SERVICE_PROVIDER=protonvpn
+      - VPN_TYPE=wireguard
+      - SERVER_COUNTRIES={{ seedbox_vpn_countries }}
+      # Only the P2P servers, the ones that forward a port.
+      - PORT_FORWARD_ONLY=on
+      - VPN_PORT_FORWARDING=on
+      # Gluetun fills in the port and interface; qbt-port.sh says why.
+      - "VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh /qbt-port.sh {{ '{{PORT}}' }} {{ '{{VPN_INTERFACE}}' }}"
+      - "VPN_PORT_FORWARDING_DOWN_COMMAND=/bin/sh /qbt-port.sh 0 lo"
+    volumes:
+      - {{ seedbox_dir }}/gluetun:/gluetun
+      - {{ seedbox_dir }}/qbt-port.sh:/qbt-port.sh:ro
+    networks:
+      - bezaforge-net
+    # qBittorrent's web UI is reached through this container, since it has
+    # qBittorrent's network. No ports: Traefik reaches it over bezaforge-net.
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.seedbox.rule=Host(`{{ seedbox_host }}`)"
+      - "traefik.http.routers.seedbox.entrypoints=websecure"
+      - "traefik.http.routers.seedbox.tls.certresolver=letsencrypt"
+      - "traefik.http.services.seedbox.loadbalancer.server.port={{ seedbox_webui_port }}"
+
+  qbittorrent:
+    image: linuxserver/qbittorrent:5.3.1_v2.1.3-ls493@sha256:f9ce3b344bcbb2b5921392879a2a8347fe03b52ee4c66fbe35ef5bc526545a5c
+    container_name: qbittorrent
+    restart: unless-stopped
+    # Gluetun's network and nothing else: no way out but the tunnel.
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    # require-nfs.sh refuses to start qBittorrent unless the library is an
+    # NFS mount, then hands over to the image's own entry point.
+    entrypoint: ["/bin/sh", "/usr/local/bin/require-nfs.sh"]
+    environment:
+      - PUID={{ seedbox_uid }}
+      - PGID={{ seedbox_gid }}
+      - TZ={{ seedbox_timezone }}
+      - WEBUI_PORT={{ seedbox_webui_port }}
+    volumes:
+      - {{ seedbox_dir }}/require-nfs.sh:/usr/local/bin/require-nfs.sh:ro
+      - {{ seedbox_dir }}/qbittorrent:/config
+      - {{ seedbox_media_host_path }}:{{ seedbox_media_path }}

@@ -1,0 +1,139 @@
+---
+# roles/seedbox — see defaults/main.yml for what and why.
+
+- name: Require the WireGuard key and the library mount
+  ansible.builtin.assert:
+    that:
+      - seedbox_wireguard_private_key | length > 0
+      - media_mount_path is defined
+      - nfs_mounts | selectattr('path', 'equalto', media_mount_path) | list | length == 1
+    fail_msg: >-
+      Set vault_seedbox_wireguard_private_key in
+      host_vars/{{ inventory_hostname }}/vault.yml (a ProtonVPN WireGuard
+      PrivateKey, made with NAT-PMP ticked), and make media_mount_path one of
+      nfs_mounts there.
+    quiet: true
+
+- name: Require /dev/net/tun for the tunnel
+  ansible.builtin.stat:
+    path: /dev/net/tun
+  register: seedbox_tun
+
+- name: Stop if it is missing
+  ansible.builtin.assert:
+    that: seedbox_tun.stat.exists and seedbox_tun.stat.ischr
+    fail_msg: /dev/net/tun is not on {{ inventory_hostname }}; Gluetun needs it.
+    quiet: true
+
+# ------------------------------------------------------------
+# Files
+# ------------------------------------------------------------
+- name: Create the seedbox's project directory
+  ansible.builtin.file:
+    path: "{{ seedbox_dir }}"
+    state: directory
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0755"
+
+# Gluetun runs as root and keeps its server list here.
+- name: Create Gluetun's directory
+  ansible.builtin.file:
+    path: "{{ seedbox_dir }}/gluetun"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# qBittorrent's image runs as the media owner and owns its config.
+- name: Create qBittorrent's config directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ seedbox_uid }}"
+    group: "{{ seedbox_gid }}"
+    mode: "0750"
+  loop:
+    - "{{ seedbox_dir }}/qbittorrent"
+    - "{{ seedbox_dir }}/qbittorrent/qBittorrent"
+
+# The settings qBittorrent must start with: where downloads go, bound to the
+# tunnel, and the API open to localhost for qbt-port.sh. Written once;
+# qBittorrent rewrites the file as its settings change in the UI.
+- name: Seed qBittorrent's settings
+  ansible.builtin.template:
+    src: qbittorrent.conf.j2
+    dest: "{{ seedbox_dir }}/qbittorrent/qBittorrent/qBittorrent.conf"
+    owner: "{{ seedbox_uid }}"
+    group: "{{ seedbox_gid }}"
+    mode: "0640"
+    force: false
+
+- name: Write the entry point that requires the library mount
+  ansible.builtin.template:
+    src: require-nfs.sh.j2
+    dest: "{{ seedbox_dir }}/require-nfs.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  register: seedbox_entrypoint
+
+- name: Write the port script Gluetun runs
+  ansible.builtin.template:
+    src: qbt-port.sh.j2
+    dest: "{{ seedbox_dir }}/qbt-port.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  register: seedbox_port_script
+
+- name: Write the WireGuard key
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ seedbox_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ seedbox_dir }}/docker-compose.yml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0644"
+
+# ------------------------------------------------------------
+# The containers
+# ------------------------------------------------------------
+# A check-mode run before the first deploy has no project directory yet, so
+# there is nothing for compose to compare: the two tasks that follow are
+# left out of that one run.
+- name: Look for the compose file
+  ansible.builtin.stat:
+    path: "{{ seedbox_dir }}/docker-compose.yml"
+  register: seedbox_compose_file
+
+# Compose waits for Gluetun's tunnel before starting qBittorrent. wait is
+# off: with forge-station down qBittorrent keeps exiting until the library
+# is back, and the deploy should not fail for that.
+- name: Start the seedbox
+  register: seedbox_started
+  community.docker.docker_compose_v2:
+    project_src: "{{ seedbox_dir }}"
+    state: present
+    remove_orphans: true
+  when: seedbox_compose_file.stat.exists or not ansible_check_mode
+
+# The two scripts are mounted files, which compose does not compare. A new
+# key needs nothing here: compose reads .env into the container's
+# environment, so a change to it recreates Gluetun above.
+- name: Restart the seedbox for its new scripts
+  community.docker.docker_compose_v2:
+    project_src: "{{ seedbox_dir }}"
+    state: restarted
+  when:
+    - seedbox_compose_file.stat.exists or not ansible_check_mode
+    - seedbox_entrypoint is changed or seedbox_port_script is changed
+    - seedbox_started is not changed

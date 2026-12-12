@@ -134,6 +134,8 @@ scrape_configs:
           - https://erp.bezaforge.dev          # ERPNext
           - https://files.bezaforge.dev        # File Browser
           - https://ha.bezaforge.dev           # Home Assistant
+          - https://jellyfin.bezaforge.dev     # Jellyfin
+          - https://seedbox.bezaforge.dev      # qBittorrent, through Gluetun
           - https://books.bezaforge.dev        # Calibre-Web
           - https://chat.bezaforge.dev         # Open WebUI
           - https://langfuse.bezaforge.dev     # LangFuse
