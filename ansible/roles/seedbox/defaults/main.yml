@@ -6,13 +6,16 @@
 # WireGuard connection to Proton and none of the torrent traffic. Its web
 # UI is https://seedbox.bezaforge.dev, through Traefik.
 #
-# Three containers in one compose project under bezaforge_root:
+# Four containers in one compose project under bezaforge_root:
 #   gluetun      holds the WireGuard tunnel to a ProtonVPN P2P server, with
 #                its own firewall: nothing leaves except through the tunnel.
 #   qbittorrent  has no network of its own (network_mode: service:gluetun).
 #                It shares Gluetun's, so when the tunnel is down it has no
 #                way out at all. That is the kill switch, and it does not
 #                depend on qBittorrent's settings.
+#   byparr       solves Cloudflare's bot check for Prowlarr (#2062), a
+#                drop-in for FlareSolverr, in the same namespace, so
+#                Prowlarr reaches it at localhost:8191.
 #   prowlarr     the indexer manager for roles/arr's Sonarr and Radarr
 #                (#2062), in the same namespace, so its searches go through
 #                the tunnel too. Gluetun still answers Docker's container
@@ -85,6 +88,12 @@ seedbox_webui_port: 8080
 # Prowlarr, in the tunnel (#2062), at prowlarr.bezaforge.dev.
 seedbox_prowlarr_host: "prowlarr.{{ domain }}"
 seedbox_prowlarr_port: 9696
+
+# Byparr's caps. Its browser is the one thing here that runs pages from
+# unvetted sites; these keep a runaway, or the browser processes its open
+# issue says can pile up, from taking forge-ops' memory.
+seedbox_byparr_memory: 3g
+seedbox_byparr_pids: 512
 
 # VueTorrent, qBittorrent's alternative web UI (#2062). Renovate moves the
 # version (.github/renovate.json); the checksum is the release asset's
