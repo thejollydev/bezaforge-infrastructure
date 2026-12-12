@@ -73,10 +73,12 @@ fileshare_workgroup: WORKGROUP
 # Only networks with machines on them: the dev (10.10.30.0/24) and AI
 # (10.10.50.0/24) VLANs are empty and were dropped on 2026-12-11 (#1971).
 # A machine built on either adds its network back in the same change.
+# Production (10.10.20.0/24) went the same day: forge-ops reaches the pools
+# over NFS, never SMB, and the firewall already refused SMB from it, so
+# this list now matches workstation_firewall_samba_sources.
 fileshare_allowed_networks:
   - "127.0.0.1"
   - "10.10.10.0/24"   # mgmt
-  - "10.10.20.0/24"   # production (forge-ops)
   - "10.10.40.0/24"   # home (laptop + Windows desktop)
   - "10.10.99.0/24"   # WireGuard
 
