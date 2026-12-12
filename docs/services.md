@@ -128,19 +128,36 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 - **Monitoring:** the blackbox probe checks `jellyfin.bezaforge.dev` through Traefik. Homepage has a tile
 - **Ansible roles:** `ansible/roles/jellyfin/`, with the mount in `nfs_mounts` (`host_vars/forge-ops`) and the export in `nfs_server_exports` (`host_vars/forge-station`)
 
-### Seedbox (qBittorrent behind ProtonVPN)
-- **Images:** `qmcgaw/gluetun` and `linuxserver/qbittorrent` (pinned by digest; Renovate moves them)
+### Seedbox (qBittorrent and Prowlarr behind ProtonVPN)
+- **Images:** `qmcgaw/gluetun`, `linuxserver/qbittorrent` and `linuxserver/prowlarr` (pinned by digest; Renovate moves them)
 - **Runs on:** forge-ops, as the `seedbox` compose project under `/opt/bezaforge/seedbox` (#2061)
-- **URL:** `https://seedbox.bezaforge.dev`, qBittorrent's web UI, routed by Traefik to the `gluetun` container, which holds qBittorrent's network
+- **URLs:** `https://seedbox.bezaforge.dev`, qBittorrent's web UI, and `https://prowlarr.bezaforge.dev`, both routed by Traefik to the `gluetun` container, which holds their network
+- **Web UI:** VueTorrent (#2062), a release the role downloads (checked against its sha256) and mounts at `/vuetorrent`; the role turns on qBittorrent's alternative web UI through the API. Renovate moves the version, and the checksum beside it has to move in the same PR
+- **Prowlarr:** the indexers for Sonarr and Radarr (#2062), in Gluetun's namespace like qBittorrent, so its searches go through the tunnel. Gluetun still resolves container names, so Prowlarr reaches `sonarr` and `radarr`, and they reach it at `gluetun:9696`
 - **The tunnel:** Gluetun connects to a ProtonVPN P2P server over WireGuard (`PORT_FORWARD_ONLY=on`) and firewalls everything else. qBittorrent has `network_mode: service:gluetun`, so it has no route out but the tunnel: if the tunnel drops, it is offline, not exposed. The ISP sees one WireGuard connection to Proton
 - **The forwarded port:** Proton forwards a random port per connection. Gluetun runs `qbt-port.sh` when it gets one, which sets qBittorrent's listening port and binds it to the tunnel's interface, and again with port 0 on `lo` when the tunnel goes down. The script uses qBittorrent's API from localhost, so "bypass authentication for clients on localhost" is on; requests through Traefik still need the login
 - **Secret:** `vault_seedbox_wireguard_private_key` in `host_vars/forge-ops/vault.yml`, the `PrivateKey` of a WireGuard config made at account.proton.me with NAT-PMP (port forwarding) ticked. It needs a paid Proton plan, and Proton's keys last a year
 - **Downloads:** into `/media/downloads` (incomplete ones under `downloads/incomplete`) on the same NFS mount as Jellyfin, so moving a finished download into the library is a rename. The entry point refuses to start qBittorrent without the mount
 - **Set up by hand:** the web UI password. qBittorrent prints a temporary one in its log on first start (`docker logs qbittorrent`); sign in with it and set a real one under Tools → Options → Web UI
 - **Checking the tunnel:** `docker exec gluetun wget -qO- https://ipinfo.io` shows a Proton address, and `docker logs gluetun | grep -i "port forward"` the port it got
-- **Backups:** qBittorrent's config and torrent list go to bezapool with the nightly rsync; Gluetun's server list does not
-- **Monitoring:** the blackbox probe checks `seedbox.bezaforge.dev` through Traefik, which fails when Gluetun is down. Homepage has a tile
+- **Backups:** qBittorrent's config and torrent list, and Prowlarr's config, go to bezapool with the nightly rsync; Gluetun's server list and VueTorrent do not
+- **Monitoring:** the blackbox probes check `seedbox.bezaforge.dev` and `prowlarr.bezaforge.dev` through Traefik, which fail when Gluetun is down. Homepage has tiles
 - **Ansible roles:** `ansible/roles/seedbox/`
+
+### Sonarr, Radarr and Seerr
+- **Images:** `linuxserver/sonarr`, `linuxserver/radarr` and `ghcr.io/seerr-team/seerr` (pinned by digest; Renovate moves them)
+- **Runs on:** forge-ops, as the `arr` compose project under `/opt/bezaforge/arr` (#2062)
+- **URLs:** `https://sonarr.bezaforge.dev`, `https://radarr.bezaforge.dev` and `https://requests.bezaforge.dev` (Seerr)
+- **What they do:** Sonarr (shows) and Radarr (films) search through Prowlarr, send what they pick to qBittorrent, and move finished downloads from `/media/downloads` into `/media/shows` and `/media/movies`, renamed for Jellyfin. Seerr is the request page: it signs in with Jellyfin accounts and hands requests to Sonarr or Radarr
+- **Library:** Sonarr and Radarr see the media NFS mount at `/media`, the path qBittorrent uses, so their paths agree and a move is a rename on one dataset. They run as 1500 and refuse to start without the mount. Seerr needs no library
+- **Set up by hand, in the web UIs:**
+  - Sonarr, Radarr, Prowlarr: the login (each asks on first visit)
+  - Sonarr and Radarr: a download client, qBittorrent at host `gluetun`, port `8080`, with the qBittorrent login; root folders `/media/shows` and `/media/movies`
+  - Prowlarr: the indexers; Settings → Apps → Sonarr (`http://sonarr:8989`) and Radarr (`http://radarr:7878`) with their API keys, and `http://gluetun:9696` as the Prowlarr server
+  - Seerr: sign in with Jellyfin at `http://jellyfin:8096`, then add Radarr (`radarr`, 7878) and Sonarr (`sonarr`, 8989) with their API keys, and the users who may request
+- **Backups:** their config directories go to bezapool with the nightly rsync, without logs and artwork
+- **Monitoring:** blackbox probes for all three URLs through Traefik. Homepage has tiles
+- **Ansible roles:** `ansible/roles/arr/`; Prowlarr is in `ansible/roles/seedbox/`
 
 ---
 

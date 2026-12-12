@@ -1,0 +1,83 @@
+# {{ ansible_managed }}
+# Sonarr, Radarr and Seerr (roles/arr). Everything set in their web UIs
+# lives in their config directories.
+networks:
+  bezaforge-net:
+    external: true
+
+x-media-app: &media-app
+  restart: unless-stopped
+  # require-nfs.sh refuses to start unless the library is an NFS mount,
+  # then hands over to the image's own entry point.
+  entrypoint: ["/bin/sh", "/usr/local/bin/require-nfs.sh"]
+  environment:
+    - PUID={{ arr_uid }}
+    - PGID={{ arr_gid }}
+    - TZ={{ arr_timezone }}
+  networks:
+    - bezaforge-net
+
+services:
+  sonarr:
+    <<: *media-app
+    image: linuxserver/sonarr:4.0.20.3014-ls9@sha256:b1741c12b620ed9345bafd5b0266c28ac8c44b46a3ee8548ab0f15c501d54156
+    container_name: sonarr
+    volumes:
+      - {{ arr_dir }}/require-nfs.sh:/usr/local/bin/require-nfs.sh:ro
+      - {{ arr_dir }}/sonarr:/config
+      - {{ arr_media_host_path }}:{{ arr_media_path }}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.sonarr.rule=Host(`{{ arr_sonarr_host }}`)"
+      - "traefik.http.routers.sonarr.entrypoints=websecure"
+      - "traefik.http.routers.sonarr.tls.certresolver=letsencrypt"
+      - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
+
+  radarr:
+    <<: *media-app
+    image: linuxserver/radarr:7.0.3.10918-ls330@sha256:aadd795db4c32fd8a94afce373491d37e8030a1c876b845b5eb37f18e79b9bda
+    container_name: radarr
+    volumes:
+      - {{ arr_dir }}/require-nfs.sh:/usr/local/bin/require-nfs.sh:ro
+      - {{ arr_dir }}/radarr:/config
+      - {{ arr_media_host_path }}:{{ arr_media_path }}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.radarr.rule=Host(`{{ arr_radarr_host }}`)"
+      - "traefik.http.routers.radarr.entrypoints=websecure"
+      - "traefik.http.routers.radarr.tls.certresolver=letsencrypt"
+      - "traefik.http.services.radarr.loadbalancer.server.port=7878"
+
+  # Seerr's own documented settings: init, no new privileges, no
+  # capabilities. It needs no library: it only asks Sonarr and Radarr.
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+    container_name: seerr
+    restart: unless-stopped
+    init: true
+    environment:
+      - TZ={{ arr_timezone }}
+      - LOG_LEVEL=info
+    volumes:
+      - {{ arr_dir }}/seerr:/app/config
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
+    networks:
+      - bezaforge-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.seerr.rule=Host(`{{ arr_seerr_host }}`)"
+      - "traefik.http.routers.seerr.entrypoints=websecure"
+      - "traefik.http.routers.seerr.tls.certresolver=letsencrypt"
+      - "traefik.http.services.seerr.loadbalancer.server.port=5055"

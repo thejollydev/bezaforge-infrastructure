@@ -98,6 +98,28 @@
         description: Downloads into the library · through ProtonVPN only
         icon: qbittorrent.png
         siteMonitor: https://seedbox.bezaforge.dev
+    - Requests:
+        # Seerr (#2062): ask for a film or show; it goes to Radarr or Sonarr.
+        href: https://requests.bezaforge.dev
+        description: Ask for a film or show · signs in with Jellyfin
+        icon: overseerr.png
+        siteMonitor: https://requests.bezaforge.dev
+    - Sonarr:
+        href: https://sonarr.bezaforge.dev
+        description: Shows · fetches and files new episodes
+        icon: sonarr.png
+        siteMonitor: https://sonarr.bezaforge.dev
+    - Radarr:
+        href: https://radarr.bezaforge.dev
+        description: Films · fetches and files them
+        icon: radarr.png
+        siteMonitor: https://radarr.bezaforge.dev
+    - Prowlarr:
+        # In the seedbox's VPN tunnel.
+        href: https://prowlarr.bezaforge.dev
+        description: Indexers for Sonarr and Radarr · through ProtonVPN
+        icon: prowlarr.png
+        siteMonitor: https://prowlarr.bezaforge.dev
     - Learning feed:
         # Static nginx host; the laptop renders and rsyncs the episodes.
         href: https://learn.bezaforge.dev/feed.xml

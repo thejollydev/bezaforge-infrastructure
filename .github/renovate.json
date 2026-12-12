@@ -28,6 +28,20 @@
   "customManagers": [
     {
       "customType": "regex",
+      "description": "VueTorrent, the qBittorrent web UI roles/seedbox downloads from its GitHub release. A bare version string, so no built-in manager sees it. The role checks the zip against seedbox_vuetorrent_sha256, which must be updated in the same PR (the release API lists each asset's sha256): a bump without it fails the deploy rather than serving an unchecked file.",
+      "managerFilePatterns": [
+        "/^ansible/roles/seedbox/defaults/main\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "seedbox_vuetorrent_version:\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "autoReplaceStringTemplate": "seedbox_vuetorrent_version: {{{newValue}}}",
+      "depNameTemplate": "VueTorrent/VueTorrent",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "description": "The PyTorch wheels the comfyui role installs. Bare version strings in an Ansible list, so no built-in manager sees them. The pin IS the install: roles/comfyui passes these as constraints, so a stale pin is a stale venv that nothing reports. Local versions (+rocm7.2) are part of the wheel filename, which is why this uses the custom HTML datasource rather than pypi: PyPI carries the CUDA build of the same package names, and pointing at it would propose a torch that cannot see this GPU.",
       "managerFilePatterns": ["/^ansible/roles/comfyui/defaults/main\\.ya?ml$/"],
       "matchStrings": [

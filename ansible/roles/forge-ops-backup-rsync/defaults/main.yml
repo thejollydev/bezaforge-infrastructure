@@ -24,6 +24,13 @@ rsync_schedule: "*-*-* 02:45:00"
 #  Add them back here if/when HashiCorp Vault is deployed.)
 backup_services:
   - name: adguard
+  - name: arr
+    # Sonarr's, Radarr's and Seerr's settings and databases (#2062): the
+    # shows and films they watch, quality profiles, requests. Logs and the
+    # downloaded artwork are not worth keeping.
+    excludes:
+      - "*/logs/"
+      - "*/MediaCover/"
   - name: calibre-web
     excludes:
       # Watched drop-folder; files are moved into library/ after import.
@@ -78,10 +85,13 @@ backup_services:
       - "data/wal/"
   - name: seedbox
     # qBittorrent's settings and its torrent list, with the resume data
-    # under qbittorrent/ (#2061). gluetun/ is Proton's server list, which
-    # Gluetun fetches again.
+    # under qbittorrent/ (#2061), and Prowlarr's indexers (#2062). gluetun/
+    # is Proton's server list, which Gluetun fetches again, and VueTorrent
+    # is downloaded again.
     excludes:
       - "gluetun/"
+      - "vuetorrent-*/"
+      - "prowlarr/logs/"
   - name: traefik
   # umami is deliberately absent: its database is dumped nightly by
   # roles/db-dumps, and every other file under /opt/bezaforge/umami is

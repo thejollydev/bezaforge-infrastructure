@@ -127,11 +127,12 @@ nfs_mounts:
     restart_container: filebrowser
     opts: "{{ filebrowser_nfs_opts }},ro"
   # The media library, bezapool/media on forge-station (#2061): Jellyfin
-  # reads it and the seedbox downloads into it. Read-write here; Jellyfin's
+  # reads it, the seedbox downloads into it, and Sonarr and Radarr file the
+  # downloads into it (#2062). Read-write here; Jellyfin's
   # container binds it read-only. Both refuse to start without it.
   - src: "{{ filebrowser_nfs_server }}:/bezapool/media"
     path: "{{ media_mount_path }}"
-    restart_containers: [jellyfin, qbittorrent]
+    restart_containers: [jellyfin, qbittorrent, sonarr, radarr]
     opts: "{{ filebrowser_nfs_opts }},rw"
   # bezapool/vault RO mount REMOVED 2026-06-09 (FORGE-49): its only
   # consumer was Cognee (retired 2026-06-09); the hypervisor export
@@ -199,6 +200,8 @@ homeassistant_bunker_mac: "02:42:0a:0a:28:14"
 media_mount_path: /mnt/media
 jellyfin_manage: true
 seedbox_manage: true
+# Sonarr, Radarr and Seerr (roles/arr, #2062); Prowlarr is in the seedbox.
+arr_manage: true
 
 # Compose projects taken down by roles/docker: containers, then the
 # directory under bezaforge_root and the data in it. An entry leaves this

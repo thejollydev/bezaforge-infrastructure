@@ -187,6 +187,10 @@
     - role: seedbox
       tags: [seedbox, media]
       when: seedbox_manage | default(false) | bool
+    # Sonarr, Radarr and Seerr (#2062), after the seedbox they send to.
+    - role: arr
+      tags: [arr, media]
+      when: arr_manage | default(false) | bool
     # Home Assistant (#2060). Its container also sits on The Bunker through
     # forge-ops's second port, which roles/network describes; the route is
     # its own container labels. Behind a switch in host_vars.
