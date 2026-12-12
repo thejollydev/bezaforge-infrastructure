@@ -25,7 +25,9 @@
 #
 # What the role does not do: the first-run wizard (the admin account, the
 # libraries) and the transcoding settings are made in Jellyfin's own web
-# UI, which keeps them in config/. docs/services.md lists them.
+# UI, which keeps them in config/. docs/services.md lists them. The branding
+# is the exception: the role writes config/branding.xml, so the theme is
+# here, not in Dashboard > Branding.
 
 # The image, with its version and digest, is in templates/docker-compose.yml.j2,
 # where Renovate sees it.
@@ -48,3 +50,18 @@ jellyfin_render_group: render
 # container sees it.
 jellyfin_media_host_path: "{{ media_mount_path }}"
 jellyfin_media_path: /media
+
+# The web theme (#2062): Jellyfish, the one maintained theme that declares
+# support for Jellyfin 12's new ("Modern") layout as well as the legacy
+# ones, so no device has to be switched to a legacy display mode. It is
+# pinned to a commit, since its one tagged release (1.0, 2025) predates
+# Jellyfin 12; jsDelivr serves the file from GitHub at that commit. The
+# fonts, icons and colour palette it imports in turn are not pinned. Move
+# the commit by hand after looking at what changed:
+#   https://github.com/n00bcodr/Jellyfish/commits/main
+# The CSS reaches the web client and the mobile apps, which are the web
+# client; not the dashboard, and not the native TV apps.
+jellyfin_jellyfish_commit: e10261a1aa18714fe93363a1355beed72e47a502
+jellyfin_custom_css: |
+  /* Jellyfish, https://github.com/n00bcodr/Jellyfish (roles/jellyfin) */
+  @import url("https://cdn.jsdelivr.net/gh/n00bcodr/Jellyfish@{{ jellyfin_jellyfish_commit }}/theme.css");

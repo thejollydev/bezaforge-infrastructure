@@ -58,6 +58,12 @@
   loop:
     - config
     - cache
+    - config/config
+
+- name: Look for Jellyfin's config directory
+  ansible.builtin.stat:
+    path: "{{ jellyfin_dir }}/config/config"
+  register: jellyfin_config_dir
 
 - name: Write the entry point that requires the library mount
   ansible.builtin.template:
@@ -67,6 +73,18 @@
     group: root
     mode: "0755"
   register: jellyfin_entrypoint
+
+# Jellyfin reads its branding when it starts, so a change restarts it
+# below. Its own data directory, so it is written as the media owner.
+- name: Write the branding, with the theme
+  ansible.builtin.template:
+    src: branding.xml.j2
+    dest: "{{ jellyfin_dir }}/config/config/branding.xml"
+    owner: "{{ jellyfin_uid }}"
+    group: "{{ jellyfin_gid }}"
+    mode: "0644"
+  register: jellyfin_branding
+  when: not ansible_check_mode or jellyfin_config_dir.stat.exists
 
 - name: Write the compose file
   ansible.builtin.template:
@@ -97,12 +115,13 @@
     remove_orphans: true
   when: jellyfin_compose_file.stat.exists or not ansible_check_mode
 
-# The entry point is a mounted file, which compose does not compare.
-- name: Restart Jellyfin for its new entry point
+# The entry point is a mounted file, which compose does not compare, and
+# the branding is read at start.
+- name: Restart Jellyfin for its new entry point or branding
   community.docker.docker_compose_v2:
     project_src: "{{ jellyfin_dir }}"
     state: restarted
   when:
     - jellyfin_compose_file.stat.exists or not ansible_check_mode
-    - jellyfin_entrypoint is changed
+    - jellyfin_entrypoint is changed or jellyfin_branding is changed
     - jellyfin_started is not changed
