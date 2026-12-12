@@ -79,6 +79,9 @@ insync_drive_dataset: bezapool/googledrive
 syncthing: true         # ADR 0015, #1974: settings under "Workstation sync"
 winboat: false         # laptop only until chosen otherwise (ADR 0017)
 node_exporter: true
+# Its secrets are in GNOME's keyring, which answers the Secret Service here
+# (roles/desktop-kde); the laptop's are in KWallet.
+kwallet_secret_service: false
 # Every standard collector plus systemd's, not the laptop's textfile only
 # (roles/workstation-services): this machine serves the pools, and the
 # fleet's alerts on failed units, CPU and Host Down read it as they read

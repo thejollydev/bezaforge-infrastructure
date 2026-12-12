@@ -23,3 +23,43 @@
       - union
       - power-profiles-daemon
     state: present
+
+# KWallet as the only Secret Service (kwallet_secret_service, defaults/main.yml).
+# From the login of 2026-12-11 GNOME's keyring claimed org.freedesktop.secrets
+# on the laptop before KWallet's ksecretd, so nothing could read the entries in
+# KWallet: the Ansible keyring, gh. Masking its user units stops it starting
+# at login, and a user D-Bus file of the same name, which wins over
+# /usr/share/dbus-1/services, makes a request for the name start ksecretd.
+- name: Turn GNOME's keyring service off where KWallet holds the secrets
+  when: kwallet_secret_service | bool
+  become: false
+  block:
+    - name: Create the user unit and D-Bus service directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0700'
+      loop:
+        - "{{ workstation_home }}/.config/systemd/user"
+        - "{{ workstation_home }}/.local/share/dbus-1/services"
+
+    - name: Mask gnome-keyring-daemon's user socket and service
+      ansible.builtin.file:
+        src: /dev/null
+        dest: "{{ workstation_home }}/.config/systemd/user/{{ item }}"
+        state: link
+        force: true
+      loop:
+        - gnome-keyring-daemon.socket
+        - gnome-keyring-daemon.service
+
+    - name: Start KWallet's ksecretd when the Secret Service is asked for
+      ansible.builtin.copy:
+        dest: "{{ workstation_home }}/.local/share/dbus-1/services/org.freedesktop.secrets.service"
+        mode: '0644'
+        content: |
+          # Managed by Ansible (desktop-kde, kwallet_secret_service).
+          # Overrides gnome-keyring's file in /usr/share/dbus-1/services.
+          [D-BUS Service]
+          Name=org.freedesktop.secrets
+          Exec=/usr/bin/ksecretd

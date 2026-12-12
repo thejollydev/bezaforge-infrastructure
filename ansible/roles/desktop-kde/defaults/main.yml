@@ -1,0 +1,7 @@
+---
+# KWallet answers the Secret Service (org.freedesktop.secrets) rather than
+# GNOME's keyring. Both claim the name at login and the first to start wins,
+# so a host whose secrets are in KWallet turns GNOME's keyring service off.
+# The gnome-keyring package stays: Bitwarden, JetBrains Toolbox, Seahorse
+# and qtkeychain depend on it. Set per host (host_vars).
+kwallet_secret_service: false
