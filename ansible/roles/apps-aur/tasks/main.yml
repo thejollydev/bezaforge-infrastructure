@@ -23,5 +23,15 @@
       # Claude Desktop. It downloads and updates its own copy of Claude Code
       # for the sessions it runs, so there is no separate installer.
       - claude-desktop-extra
+      # Betterbird, the Thunderbird fork on the ESR line, which replaced
+      # Thunderbird (#2055). It reads the same ~/.thunderbird directory.
+      - betterbird-bin
     state: present
     use: paru
+
+# Only once Betterbird is installed, so a failed AUR build never leaves a
+# workstation without a mail client. The profiles in ~/.thunderbird stay.
+- name: Remove Thunderbird, replaced by Betterbird
+  community.general.pacman:
+    name: thunderbird
+    state: absent
