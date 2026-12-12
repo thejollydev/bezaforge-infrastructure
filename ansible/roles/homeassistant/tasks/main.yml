@@ -153,3 +153,87 @@
     - homeassistant_compose_file.stat.exists or not ansible_check_mode
     - homeassistant_configuration is changed
     - homeassistant_started is not changed
+
+# ------------------------------------------------------------
+# Traefik's trust
+# ------------------------------------------------------------
+# Home Assistant keeps its HTTP settings in .storage/http: a "stable" config,
+# and a "pending" one while a change made in the UI is on trial. YAML cannot
+# set them (configuration.yaml.j2 says why), so the role makes sure the
+# stable config trusts bezaforge-net and changes nothing else in the file.
+# Proxies added in the UI are kept. The file is Home Assistant's own and not
+# a documented interface: its version stamp is kept as found, and if a
+# release changes the layout, the assert below stops the run rather than
+# writing something Home Assistant cannot read.
+#
+# Home Assistant writes the file on its first start. It holds the settings
+# in memory and saves them back, so it is stopped while the file is written.
+- name: Wait for Home Assistant's HTTP settings
+  ansible.builtin.wait_for:
+    path: "{{ homeassistant_http_store }}"
+    timeout: 180
+  when: not ansible_check_mode
+
+- name: Look for Home Assistant's HTTP settings
+  ansible.builtin.stat:
+    path: "{{ homeassistant_http_store }}"
+  register: homeassistant_http_store_file
+
+- name: Trust Traefik in Home Assistant's HTTP settings
+  when: homeassistant_http_store_file.stat.exists
+  block:
+    - name: Read Home Assistant's HTTP settings
+      ansible.builtin.slurp:
+        src: "{{ homeassistant_http_store }}"
+      register: homeassistant_http_raw
+
+    - name: Note them
+      ansible.builtin.set_fact:
+        homeassistant_http_current: "{{ homeassistant_http_raw.content | b64decode | from_json }}"
+
+    - name: Require the layout this role knows
+      ansible.builtin.assert:
+        that:
+          - homeassistant_http_current.key | default('') == 'http'
+          - homeassistant_http_current.data.stable is mapping
+        fail_msg: >-
+          {{ homeassistant_http_store }} is not laid out as Home Assistant
+          2026.12 left it (data.stable). A release has changed it: check the
+          file and update this role before deploying.
+        quiet: true
+
+    - name: Work out the trusted settings
+      vars:
+        stable: "{{ homeassistant_http_current.data.stable }}"
+      ansible.builtin.set_fact:
+        homeassistant_http_stable_wanted: >-
+          {{ stable | combine({
+               'use_x_forwarded_for': true,
+               'trusted_proxies': stable.trusted_proxies | default([]) | union(homeassistant_trusted_proxies)
+             }) }}
+
+    - name: Stop Home Assistant to change them
+      community.docker.docker_compose_v2:
+        project_src: "{{ homeassistant_dir }}"
+        state: stopped
+      when: homeassistant_http_stable_wanted != homeassistant_http_current.data.stable
+
+    - name: Write the trusted settings
+      ansible.builtin.copy:
+        content: >-
+          {{ homeassistant_http_current
+             | combine({'data': {'stable': homeassistant_http_stable_wanted}}, recursive=true)
+             | to_nice_json(indent=2, sort_keys=false) }}
+        dest: "{{ homeassistant_http_store }}"
+        owner: root
+        group: root
+        mode: "0600"
+      when: homeassistant_http_stable_wanted != homeassistant_http_current.data.stable
+
+    - name: Start Home Assistant with them
+      community.docker.docker_compose_v2:
+        project_src: "{{ homeassistant_dir }}"
+        state: present
+        wait: true
+        wait_timeout: 180
+      when: homeassistant_http_stable_wanted != homeassistant_http_current.data.stable
