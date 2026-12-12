@@ -1,5 +1,6 @@
 # {{ ansible_managed }}
-# The seedbox (roles/seedbox): qBittorrent inside Gluetun's ProtonVPN tunnel.
+# The seedbox (roles/seedbox): qBittorrent and Prowlarr inside Gluetun's
+# ProtonVPN tunnel.
 # The WireGuard key is in .env beside this file.
 networks:
   bezaforge-net:
@@ -31,15 +32,22 @@ services:
       - {{ seedbox_dir }}/qbt-port.sh:/qbt-port.sh:ro
     networks:
       - bezaforge-net
-    # qBittorrent's web UI is reached through this container, since it has
-    # qBittorrent's network. No ports: Traefik reaches it over bezaforge-net.
+    # qBittorrent's and Prowlarr's web UIs are reached through this
+    # container, since they have its network. No ports: Traefik reaches it
+    # over bezaforge-net.
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=bezaforge-net"
       - "traefik.http.routers.seedbox.rule=Host(`{{ seedbox_host }}`)"
       - "traefik.http.routers.seedbox.entrypoints=websecure"
       - "traefik.http.routers.seedbox.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.seedbox.service=seedbox"
       - "traefik.http.services.seedbox.loadbalancer.server.port={{ seedbox_webui_port }}"
+      - "traefik.http.routers.prowlarr.rule=Host(`{{ seedbox_prowlarr_host }}`)"
+      - "traefik.http.routers.prowlarr.entrypoints=websecure"
+      - "traefik.http.routers.prowlarr.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.prowlarr.service=prowlarr"
+      - "traefik.http.services.prowlarr.loadbalancer.server.port={{ seedbox_prowlarr_port }}"
 
   qbittorrent:
     image: linuxserver/qbittorrent:5.3.1_v2.1.3-ls493@sha256:f9ce3b344bcbb2b5921392879a2a8347fe03b52ee4c66fbe35ef5bc526545a5c
@@ -62,3 +70,21 @@ services:
       - {{ seedbox_dir }}/require-nfs.sh:/usr/local/bin/require-nfs.sh:ro
       - {{ seedbox_dir }}/qbittorrent:/config
       - {{ seedbox_media_host_path }}:{{ seedbox_media_path }}
+      # VueTorrent, the web UI qBittorrent serves (alternative_webui_path).
+      - {{ seedbox_vuetorrent_dir }}/vuetorrent:/vuetorrent:ro
+
+  prowlarr:
+    image: linuxserver/prowlarr:3.1.0.5799-ls172@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    container_name: prowlarr
+    restart: unless-stopped
+    # Gluetun's network, so indexer searches go through the tunnel.
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      - PUID={{ seedbox_uid }}
+      - PGID={{ seedbox_gid }}
+      - TZ={{ seedbox_timezone }}
+    volumes:
+      - {{ seedbox_dir }}/prowlarr:/config

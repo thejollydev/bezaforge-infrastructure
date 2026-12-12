@@ -56,6 +56,36 @@
   loop:
     - "{{ seedbox_dir }}/qbittorrent"
     - "{{ seedbox_dir }}/qbittorrent/qBittorrent"
+    - "{{ seedbox_dir }}/prowlarr"
+
+# VueTorrent, unpacked into a directory named for its version, so a new
+# version is a new bind mount and compose recreates qBittorrent for it.
+- name: Create VueTorrent's directory
+  ansible.builtin.file:
+    path: "{{ seedbox_vuetorrent_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download VueTorrent
+  ansible.builtin.get_url:
+    url: "https://github.com/VueTorrent/VueTorrent/releases/download/{{ seedbox_vuetorrent_version }}/vuetorrent.zip"
+    dest: "{{ seedbox_vuetorrent_dir }}/vuetorrent.zip"
+    checksum: "sha256:{{ seedbox_vuetorrent_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  # A check-mode run before the first deploy has no directory to put it in.
+  when: not ansible_check_mode
+
+- name: Unpack VueTorrent
+  ansible.builtin.unarchive:
+    src: "{{ seedbox_vuetorrent_dir }}/vuetorrent.zip"
+    dest: "{{ seedbox_vuetorrent_dir }}"
+    remote_src: true
+    creates: "{{ seedbox_vuetorrent_dir }}/vuetorrent/public/index.html"
+  when: not ansible_check_mode
 
 # The settings qBittorrent must start with: where downloads go, bound to the
 # tunnel, and the API open to localhost for qbt-port.sh. Written once;
@@ -137,3 +167,37 @@
     - seedbox_compose_file.stat.exists or not ansible_check_mode
     - seedbox_entrypoint is changed or seedbox_port_script is changed
     - seedbox_started is not changed
+
+# ------------------------------------------------------------
+# VueTorrent as qBittorrent's web UI
+# ------------------------------------------------------------
+# Set through qBittorrent's API from inside the shared namespace, where it
+# answers without a login (the localhost bypass qbt-port.sh uses).
+# qBittorrent keeps the setting in its own config. Read first, so the run
+# changes nothing when it is already set; qBittorrent may still be
+# starting, so the read retries.
+- name: Read qBittorrent's web UI settings
+  community.docker.docker_container_exec:
+    container: gluetun
+    argv: [wget, -qO-, "http://127.0.0.1:{{ seedbox_webui_port }}/api/v2/app/preferences"]
+  register: seedbox_qbt_prefs
+  changed_when: false
+  retries: 12
+  delay: 5
+  until: seedbox_qbt_prefs.rc == 0
+  when: not ansible_check_mode
+
+- name: Serve VueTorrent
+  community.docker.docker_container_exec:
+    container: gluetun
+    argv:
+      - wget
+      - -qO-
+      - --post-data
+      - 'json={"alternative_webui_enabled":true,"alternative_webui_path":"/vuetorrent"}'
+      - "http://127.0.0.1:{{ seedbox_webui_port }}/api/v2/app/setPreferences"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - (seedbox_qbt_prefs.stdout | from_json).alternative_webui_enabled is not true
+      or (seedbox_qbt_prefs.stdout | from_json).alternative_webui_path != '/vuetorrent'

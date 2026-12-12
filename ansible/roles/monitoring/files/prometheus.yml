@@ -136,6 +136,10 @@ scrape_configs:
           - https://ha.bezaforge.dev           # Home Assistant
           - https://jellyfin.bezaforge.dev     # Jellyfin
           - https://seedbox.bezaforge.dev      # qBittorrent, through Gluetun
+          - https://prowlarr.bezaforge.dev     # Prowlarr, through Gluetun
+          - https://sonarr.bezaforge.dev       # Sonarr
+          - https://radarr.bezaforge.dev       # Radarr
+          - https://requests.bezaforge.dev     # Seerr
           - https://books.bezaforge.dev        # Calibre-Web
           - https://chat.bezaforge.dev         # Open WebUI
           - https://langfuse.bezaforge.dev     # LangFuse

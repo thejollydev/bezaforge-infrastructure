@@ -65,7 +65,7 @@ About seventy roles take a fresh Debian or Arch install to a working machine. On
 | Area | Roles |
 |---|---|
 | Server base | `common` (packages, UFW, sysctl, resolver), `ssh-server` (one SSH baseline on every host, workstations included), `fail2ban`, `unattended-upgrades`, `auto-update`, `systemd-hygiene`, `coredump`, `kernel-pin`, `network`, `admin-access` |
-| Containers | `docker`, `docker-firewall`, `docker-prune`, `traefik`, `services`, `openproject`, `erpnext`, `filebrowser`, `homeassistant`, `jellyfin`, `seedbox` |
+| Containers | `docker`, `docker-firewall`, `docker-prune`, `traefik`, `services`, `openproject`, `erpnext`, `filebrowser`, `homeassistant`, `jellyfin`, `seedbox`, `arr` |
 | DNS | `adguard`, `dnsmasq`, `dns-client` |
 | Observability | `monitoring` (Prometheus, Grafana with dashboards and alert rules in version control, Loki, Promtail, cAdvisor, blackbox exporter), `node-exporter`, `host-watch`, `pagecache-watch`, `mail-relay`, `deploy-stamp`, `health-check` |
 | Storage and backups | `zfs`, `sanoid`, `nfs-server`, `fileshare`, `restic-gcs`, `gdrive-replica`, `db-dumps`, `minio-exports`, `postgres-major`, `syncthing`, `git-mirror-sync`, `sata-lpm`, `no-sleep` |
@@ -100,7 +100,8 @@ Secrets live in ansible-vault files and are injected three ways depending on the
 | File Browser | The file share and the Drive copy from any browser, the phone included |
 | Home Assistant | The house's lights, thermostat and TVs, and the wall-tablet dashboard |
 | Jellyfin | Films and shows from the media library, on the TVs, phones and browsers |
-| Seedbox | qBittorrent, downloading into the media library through ProtonVPN only |
+| Seedbox | qBittorrent and Prowlarr, downloading into the media library through ProtonVPN only |
+| Sonarr, Radarr and Seerr | Fetch and file shows and films; Seerr is the request page |
 | ERPNext | Accounting and operations |
 | Homepage | Service dashboard |
 | Calibre-Web-Automated | Ebook library |

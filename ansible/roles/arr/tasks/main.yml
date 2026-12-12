@@ -1,0 +1,91 @@
+---
+# roles/arr — see defaults/main.yml for what and why.
+
+- name: Require the library mount to be declared
+  ansible.builtin.assert:
+    that:
+      - media_mount_path is defined
+      - nfs_mounts | selectattr('path', 'equalto', media_mount_path) | list | length == 1
+    fail_msg: >-
+      Sonarr's and Radarr's library is the NFS mount at media_mount_path,
+      which must be one of nfs_mounts in host_vars/{{ inventory_hostname }}.
+    quiet: true
+
+# ------------------------------------------------------------
+# Files
+# ------------------------------------------------------------
+- name: Create the project directory
+  ansible.builtin.file:
+    path: "{{ arr_dir }}"
+    state: directory
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0755"
+
+- name: Create Sonarr's and Radarr's config directories
+  ansible.builtin.file:
+    path: "{{ arr_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ arr_uid }}"
+    group: "{{ arr_gid }}"
+    mode: "0750"
+  loop:
+    - sonarr
+    - radarr
+
+- name: Create Seerr's config directory
+  ansible.builtin.file:
+    path: "{{ arr_dir }}/seerr"
+    state: directory
+    owner: "{{ arr_seerr_uid }}"
+    group: "{{ arr_seerr_uid }}"
+    mode: "0750"
+
+- name: Write the entry point that requires the library mount
+  ansible.builtin.template:
+    src: require-nfs.sh.j2
+    dest: "{{ arr_dir }}/require-nfs.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  register: arr_entrypoint
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ arr_dir }}/docker-compose.yml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0644"
+
+# ------------------------------------------------------------
+# The containers
+# ------------------------------------------------------------
+# A check-mode run before the first deploy has no project directory yet, so
+# there is nothing for compose to compare: the two tasks that follow are
+# left out of that one run.
+- name: Look for the compose file
+  ansible.builtin.stat:
+    path: "{{ arr_dir }}/docker-compose.yml"
+  register: arr_compose_file
+
+# wait is off: with forge-station down Sonarr and Radarr keep exiting until
+# the library is back, and the deploy should not fail for that.
+- name: Start Sonarr, Radarr and Seerr
+  register: arr_started
+  community.docker.docker_compose_v2:
+    project_src: "{{ arr_dir }}"
+    state: present
+    remove_orphans: true
+  when: arr_compose_file.stat.exists or not ansible_check_mode
+
+# The entry point is a mounted file, which compose does not compare.
+- name: Restart Sonarr and Radarr for their new entry point
+  community.docker.docker_compose_v2:
+    project_src: "{{ arr_dir }}"
+    services: [sonarr, radarr]
+    state: restarted
+  when:
+    - arr_compose_file.stat.exists or not ansible_check_mode
+    - arr_entrypoint is changed
+    - arr_started is not changed

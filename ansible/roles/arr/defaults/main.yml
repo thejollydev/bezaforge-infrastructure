@@ -1,0 +1,46 @@
+---
+# ============================================================
+# arr — Sonarr, Radarr and Seerr on forge-ops (#2062)
+# ============================================================
+# The automation around roles/seedbox and roles/jellyfin:
+#   sonarr   shows: watches for episodes and sends them to qBittorrent,
+#            then renames and files them into the library.
+#   radarr   films, the same way.
+#   seerr    the request page: pick a film or show and it goes to Radarr or
+#            Sonarr. Signs in with Jellyfin accounts.
+# Prowlarr, which gives Sonarr and Radarr their indexers, is in roles/seedbox,
+# inside the VPN tunnel. Sonarr and Radarr reach it and qBittorrent at the
+# gluetun container (gluetun:9696 and gluetun:8080); Seerr reaches Jellyfin,
+# Sonarr and Radarr by container name. All on bezaforge-net, with no
+# published ports: the web UIs are sonarr., radarr. and requests.bezaforge.dev
+# through Traefik.
+#
+# Sonarr and Radarr see the library at /media, the same path qBittorrent
+# downloads under, so a finished download is in the same place for both, and
+# moving it into /media/shows or /media/movies is a rename on the same
+# dataset. They run as the media owner, 1500, and refuse to start without
+# the NFS mount.
+#
+# What the role does not do: the connections between the apps, their
+# logins, quality profiles and root folders, all set in their web UIs and
+# kept in their config directories. docs/services.md lists them.
+
+# The images, with their versions and digests, are in
+# templates/docker-compose.yml.j2, where Renovate sees them.
+
+arr_dir: "{{ bezaforge_root }}/arr"
+arr_timezone: America/Detroit
+
+arr_sonarr_host: "sonarr.{{ domain }}"
+arr_radarr_host: "radarr.{{ domain }}"
+arr_seerr_host: "requests.{{ domain }}"
+
+# The media owner on forge-station, as for roles/jellyfin and roles/seedbox.
+arr_uid: 1500
+arr_gid: 1500
+
+# Seerr's image runs as its node user and writes its config as that.
+arr_seerr_uid: 1000
+
+arr_media_host_path: "{{ media_mount_path }}"
+arr_media_path: /media
