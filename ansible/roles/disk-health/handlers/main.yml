@@ -1,0 +1,4 @@
+---
+- name: Reload systemd (disk-health)
+  ansible.builtin.systemd:
+    daemon_reload: true

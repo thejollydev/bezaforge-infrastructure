@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# {{ ansible_managed }} — roles/disk-health/templates/bezaforge-disk-smart-metric.py.j2
+#
+# Publishes every disk's SMART state as node_exporter textfile metrics, so a
+# failing disk is a firing alert in Discord rather than a discovery. Reads
+# `smartctl --json`, never the human output.
+#
+#   bezaforge_disk_smart_read_ok{device,model,serial}  1 when smartctl could
+#       open the disk and read its SMART data (exit status bits 0 and 1 clear)
+#   bezaforge_disk_smart_passed{device,model,serial}   the drive's own overall
+#       verdict; for NVMe this is 0 whenever critical_warning is set
+#   bezaforge_disk_smart_counter{device,model,serial,counter}  raw error
+#       counts: reallocated, reported_uncorrect, pending, offline_uncorrectable,
+#       udma_crc_errors (ATA), media_errors (NVMe)
+#
+# A counter is published only when the drive reports it. Alerts compare a
+# counter with its value a day earlier, so the labels carry the serial: a
+# disk that comes back under another device name starts a fresh series
+# instead of matching a different disk.
+#
+# Write-then-rename: node_exporter reads the directory continuously, and
+# rename(2) on one filesystem is atomic.
+
+import json
+import os
+import subprocess
+import sys
+
+OUT = "{{ disk_health_metric_file }}"
+
+# ATA attribute id -> counter name.
+ATA_COUNTERS = {
+    5: "reallocated",
+    187: "reported_uncorrect",
+    197: "pending",
+    198: "offline_uncorrectable",
+    199: "udma_crc_errors",
+}
+
+
+def esc(value):
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+def braced(labels):
+    return "{" + labels + "}"
+
+
+def devices():
+    out = subprocess.run(
+        ["smartctl", "--scan-open", "--json"], capture_output=True, text=True
+    ).stdout
+    return [(d["name"], d.get("type", "auto")) for d in json.loads(out).get("devices", [])]
+
+
+def main():
+    read_ok = [
+        "# HELP bezaforge_disk_smart_read_ok 1 when smartctl could read this disk's SMART data.",
+        "# TYPE bezaforge_disk_smart_read_ok gauge",
+    ]
+    passed = [
+        "# HELP bezaforge_disk_smart_passed The disk's own overall SMART verdict (1 passed, 0 failing).",
+        "# TYPE bezaforge_disk_smart_passed gauge",
+    ]
+    counters = [
+        "# HELP bezaforge_disk_smart_counter Raw SMART error counts, by counter.",
+        "# TYPE bezaforge_disk_smart_counter gauge",
+    ]
+
+    for name, dtype in devices():
+        result = subprocess.run(
+            ["smartctl", "--json", "-H", "-A", "-i", "-d", dtype, name],
+            capture_output=True, text=True,
+        )
+        try:
+            data = json.loads(result.stdout)
+        except ValueError:
+            data = {}
+        status = data.get("smartctl", {}).get("exit_status", result.returncode)
+        labels = 'device="%s",model="%s",serial="%s"' % (
+            esc(name), esc(data.get("model_name", "")), esc(data.get("serial_number", ""))
+        )
+        ok = 0 if status & 0b11 else 1
+        read_ok.append("bezaforge_disk_smart_read_ok" + braced(labels) + " %d" % ok)
+        if not ok:
+            continue
+
+        verdict = data.get("smart_status", {}).get("passed")
+        if verdict is not None:
+            passed.append("bezaforge_disk_smart_passed" + braced(labels) + " %d" % (1 if verdict else 0))
+
+        for attr in data.get("ata_smart_attributes", {}).get("table", []):
+            counter = ATA_COUNTERS.get(attr.get("id"))
+            if counter:
+                counters.append(
+                    "bezaforge_disk_smart_counter"
+                    + braced(labels + ',counter="%s"' % counter)
+                    + " %d" % attr.get("raw", {}).get("value", 0)
+                )
+        nvme = data.get("nvme_smart_health_information_log")
+        if nvme and "media_errors" in nvme:
+            counters.append(
+                "bezaforge_disk_smart_counter"
+                + braced(labels + ',counter="media_errors"')
+                + " %d" % nvme["media_errors"]
+            )
+
+    tmp = "%s.%d" % (OUT, os.getpid())
+    with open(tmp, "w") as fh:
+        fh.write("\n".join(read_ok + passed + counters) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

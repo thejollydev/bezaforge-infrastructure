@@ -754,6 +754,281 @@ groups:
           notification_settings:
             receiver: Discord
         # ============================================================
+        # Zpool Not Online + Disk SMART (2026-12-11, #2053)
+        # ============================================================
+        # forge-station holds bezapool, two drives striped with no
+        # redundancy, and after the cut-over (#1969) nothing reported a
+        # failing disk or pool there: smartd was not running, the host sends
+        # no mail, and ZFS event mail was never set up. Pool state comes from
+        # node_exporter's zfs collector; disk state from roles/disk-health's
+        # hourly textfile metric.
+        #
+        # Error counters alert on GROWTH over a day, not on being above zero:
+        # the Crucial MX500 boot SSD reports a pending count that flips
+        # between 0 and 1 as a firmware quirk, and already carries one
+        # reallocated block. Pending alone alerts above 1 (a failing disk
+        # piles them up fast; the MX500 never passes 1).
+        - uid: bfg9zpoolstate01
+          title: Zpool Not Online
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: node_zfs_zpool_state{state="online"}
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.zpool }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: OK
+          for: 5m
+          annotations:
+            summary: 'zpool {{ $labels.zpool }} on {{ $labels.instance }} is not ONLINE'
+            description: 'ZFS reports this pool as something other than ONLINE (degraded, faulted, suspended, unavailable). bezapool is two drives striped with no redundancy, so a faulted bezapool means its data is unreadable until the disk is back; the other copies are GCS (restic) and the laptop. Run zpool status -v <pool> on forge-station first and read which device is at fault before doing anything else; do not scrub or export a pool with a failing device. The Disk SMART rules say whether a drive itself reports failing. Metric source: node_exporter zfs collector on forge-station. noDataState is NoData: if the series vanishes, the pool or the exporter is gone, and that must not read as healthy.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        - uid: bfg9disksmart01
+          title: Disk SMART Failing
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: bezaforge_disk_smart_passed
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.device }} {{ $labels.model }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: NoData
+          execErrState: OK
+          for: 1m
+          annotations:
+            summary: 'Disk {{ $labels.device }} ({{ $labels.model }}, {{ $labels.serial }}) on {{ $labels.instance }} reports SMART failing'
+            description: 'The drives own overall SMART self-assessment is FAILED (for NVMe, a critical warning is set). Expect it to fail outright: check which pool or filesystem it carries (zpool status, lsblk) and plan its replacement now. Read the detail with smartctl -a <device> on the host, through Ansible since it needs root. Metric source: bezaforge-disk-smart-metric.timer (roles/disk-health). noDataState is NoData so a dead metric timer fires rather than reading as healthy.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        - uid: bfg9disksmart02
+          title: Disk Error Counters Growing
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 90000
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: bezaforge_disk_smart_counter{counter!="pending"} - (bezaforge_disk_smart_counter{counter!="pending"} offset 1d)
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.device }} {{ $labels.counter }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: OK
+          for: 1m
+          annotations:
+            summary: 'Disk {{ $labels.device }} ({{ $labels.model }}) on {{ $labels.instance }}: {{ $labels.counter }} rose by {{ $values.A }} in a day'
+            description: 'A SMART error counter grew over the last day. reallocated, reported_uncorrect, offline_uncorrectable and media_errors growing means the medium is failing: check smartctl -a <device> and what the disk carries, and plan a replacement. udma_crc_errors growing points at the cable or the port, not the disk: reseat or replace the SATA cable. noDataState is OK: the comparison needs a day of history, and Disk SMART Failing owns the absent-series case.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        - uid: bfg9disksmart03
+          title: Disk Pending Sectors
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: bezaforge_disk_smart_counter{counter="pending"}
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.device }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: OK
+          for: 1h
+          annotations:
+            summary: 'Disk {{ $labels.device }} ({{ $labels.model }}) on {{ $labels.instance }} has {{ $values.A }} pending sectors'
+            description: 'Sectors the drive could not read and is waiting to remap. A few that clear on rewrite are survivable; a growing number means the disk is going. The threshold is above 1 because the Crucial MX500 SSD reports 0 or 1 here as a firmware quirk. Check smartctl -a <device> and run a scrub of its pool once the disk is understood.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        - uid: bfg9disksmart04
+          title: Disk SMART Unreadable
+          condition: C
+          data:
+            - refId: A
+              relativeTimeRange:
+                from: 3600
+                to: 0
+              datasourceUid: dfdseqn41ybk0e
+              model:
+                editorMode: code
+                expr: bezaforge_disk_smart_read_ok
+                instant: true
+                intervalMs: 1000
+                legendFormat: '{{ $labels.device }}'
+                maxDataPoints: 43200
+                range: false
+                refId: A
+            - refId: C
+              datasourceUid: __expr__
+              model:
+                conditions:
+                    - evaluator:
+                        params:
+                            - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                            - C
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                datasource:
+                    type: __expr__
+                    uid: __expr__
+                expression: A
+                intervalMs: 1000
+                maxDataPoints: 43200
+                refId: C
+                type: threshold
+          noDataState: OK
+          execErrState: OK
+          for: 2h
+          annotations:
+            summary: 'smartctl cannot read SMART data from {{ $labels.device }} on {{ $labels.instance }}'
+            description: 'The disk answered the scan but smartctl could not open it or read its SMART data, for two hours. Either the disk is dropping off the bus (check dmesg and zpool status), or a USB enclosure does not pass SMART through. A disk that never reads is a known case to record here, not to silence.'
+          isPaused: false
+          notification_settings:
+            receiver: Discord
+        # ============================================================
         # Coredump on forge-ops (#1282)
         # ============================================================
         # The first rule on Loki rather than Prometheus. Every process crash on
