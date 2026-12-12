@@ -316,7 +316,17 @@ health_expected_containers:
 # 6.12.107 and 6.12.113 stay installed, their packages still held, so either
 # can be pinned again by setting its `uname -r` here. Clearing removes the
 # GRUB default the role wrote; it does not release the holds.
-kernel_pin_version: ""
+#
+# Pinned on 6.12.118 from 2026-12-12. 6.12.121, booted 2026-12-09, took four
+# oopses in the dentry cache in 2.5 days: __d_lookup_rcu page faults in
+# cadvisor at 14:58 and 19:16 on 12-11, a fault in ___d_drop as dockerd
+# removed the ERPNext frontend at 00:20 on 12-12, then list_del corruption in
+# list_lru_del while Docker restarted at 00:30, after which a soft lockup
+# left forge-ops answering ping and nothing else until it was power-cycled.
+# 6.12.113, 6.12.116 and 6.12.118 ran 32 days between them with none.
+# 6.12.118 is the single change: if the oopses return on it, the kernel is
+# cleared and the memory corruption watched under #1973 is the lead.
+kernel_pin_version: "6.12.118+deb13-amd64"
 
 # git-mirror-sync: GitHub's main copied to GitLab and Gitea. Account names
 # and tokens are vaulted; until they are there, the role installs nothing.
