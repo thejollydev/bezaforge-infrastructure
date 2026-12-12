@@ -88,3 +88,27 @@ services:
       - TZ={{ seedbox_timezone }}
     volumes:
       - {{ seedbox_dir }}/prowlarr:/config
+
+  # Byparr, FlareSolverr's drop-in replacement (#2062): loads indexer pages
+  # behind Cloudflare's bot check in a hardened Firefox and hands Prowlarr
+  # the cookies. In Gluetun's network, so its browsing goes through the
+  # tunnel, and Prowlarr reaches it at localhost:8191. It loads pages from
+  # sites nobody vets, so it is capped: memory and process count, and no
+  # privilege escalation. /tmp in RAM, as its README asks, to spare the disk.
+  byparr:
+    image: ghcr.io/thephaseless/byparr:latest@sha256:c66fa161187b8fa527bfad7eefa2647ea1c553f77df68cbffd6fe83366d1787b
+    container_name: byparr
+    restart: unless-stopped
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      - TZ={{ seedbox_timezone }}
+    shm_size: 1gb
+    tmpfs:
+      - /tmp:exec,mode=1777,size=1G
+    mem_limit: {{ seedbox_byparr_memory }}
+    pids_limit: {{ seedbox_byparr_pids }}
+    security_opt:
+      - no-new-privileges
