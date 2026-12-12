@@ -1,0 +1,15 @@
+---
+# ============================================================
+# disk-health role defaults — SMART state as Prometheus metrics
+# ============================================================
+# forge-station holds bezapool, two drives striped with no redundancy, and
+# until 2026-12-11 nothing reported a failing disk there: smartd was
+# installed but not running, the host sends no mail, and ZFS's own event
+# mail was never set up after the cut-over (#1969). This publishes each
+# disk's SMART verdict and error counters through node_exporter's textfile
+# collector, and Grafana alerts on them in Discord like everything else
+# (alert-rules.yaml, "Disk SMART" rules).
+
+disk_health_metric_script: /usr/local/bin/bezaforge-disk-smart-metric.py
+disk_health_metric_file: /var/lib/prometheus/node-exporter/bezaforge_disk_smart.prom
+disk_health_metric_schedule: hourly

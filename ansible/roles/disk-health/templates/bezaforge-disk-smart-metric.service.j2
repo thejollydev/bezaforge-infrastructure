@@ -1,0 +1,8 @@
+# Managed by Ansible role: disk-health — do not edit by hand.
+# Publishes each disk's SMART state as node_exporter textfile metrics.
+[Unit]
+Description=BezaForge disk SMART metric
+
+[Service]
+Type=oneshot
+ExecStart={{ disk_health_metric_script }}

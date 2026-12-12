@@ -302,6 +302,8 @@
       tags: nfs-server
     - role: sanoid
       tags: sanoid
+    - role: disk-health
+      tags: disk-health
     - role: restic-gcs
       tags: restic-gcs
     # Creates vaultsync, the user it runs as.

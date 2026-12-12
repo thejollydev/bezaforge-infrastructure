@@ -1,0 +1,11 @@
+# Managed by Ansible role: disk-health — do not edit by hand.
+[Unit]
+Description=BezaForge disk SMART metric (hourly)
+
+[Timer]
+OnCalendar={{ disk_health_metric_schedule }}
+# The series must exist soon after boot: an absent one reads as healthy.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

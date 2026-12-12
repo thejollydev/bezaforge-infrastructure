@@ -1,0 +1,57 @@
+---
+# ============================================================
+# disk-health role — each disk's SMART state, published to Prometheus
+# ============================================================
+# Runs on the storage group (forge-station). See defaults/main.yml for why.
+# Grafana's "Disk SMART" and "Zpool Not Online" rules in roles/monitoring
+# alert on what this publishes.
+
+- name: Install smartmontools
+  ansible.builtin.package:
+    name: smartmontools
+    state: present
+
+- name: Ensure the node exporter textfile directory exists
+  ansible.builtin.file:
+    path: "{{ disk_health_metric_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the disk SMART metric script
+  ansible.builtin.template:
+    src: bezaforge-disk-smart-metric.py.j2
+    dest: "{{ disk_health_metric_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the disk SMART metric unit and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - bezaforge-disk-smart-metric.service
+    - bezaforge-disk-smart-metric.timer
+  notify: Reload systemd (disk-health)
+
+- name: Flush handlers (reload systemd for the disk SMART units)
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start the disk SMART metric timer
+  ansible.builtin.systemd:
+    name: bezaforge-disk-smart-metric.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+# Now rather than at the next hour: an absent series reads as a healthy one.
+- name: Generate the disk SMART metrics now
+  ansible.builtin.command:
+    cmd: "{{ disk_health_metric_script }}"
+  changed_when: false
+  when: not ansible_check_mode
