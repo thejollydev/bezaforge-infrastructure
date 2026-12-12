@@ -343,9 +343,9 @@
 # x-systemd.mount-timeout and is never tried again; Docker no longer waits
 # for it (roles/docker's drop-in wants, not requires, the mounts). This
 # timer tries each missing mount every five minutes and restarts the
-# container that needs it (an nfs_mounts item's restart_container) once it
-# is back, so forge-ops runs with forge-station off and recovers when it
-# returns.
+# containers that need it (an nfs_mounts item's restart_container, or its
+# list restart_containers) once it is back, so forge-ops runs with
+# forge-station off and recovers when it returns.
 - name: Install the NFS remount script
   ansible.builtin.template:
     src: nfs-remount.sh.j2

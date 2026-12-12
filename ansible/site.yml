@@ -178,6 +178,15 @@
     - role: filebrowser
       tags: filebrowser
       when: filebrowser_manage | default(false) | bool
+    # Jellyfin and the seedbox (#2061). Both use the media library, an NFS
+    # mount from roles/common's nfs_mounts, so they come after common and
+    # docker too. Behind switches in host_vars.
+    - role: jellyfin
+      tags: [jellyfin, media]
+      when: jellyfin_manage | default(false) | bool
+    - role: seedbox
+      tags: [seedbox, media]
+      when: seedbox_manage | default(false) | bool
     # Home Assistant (#2060). Its container also sits on The Bunker through
     # forge-ops's second port, which roles/network describes; the route is
     # its own container labels. Behind a switch in host_vars.

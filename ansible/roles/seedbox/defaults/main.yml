@@ -1,0 +1,74 @@
+---
+# ============================================================
+# seedbox — qBittorrent behind a ProtonVPN tunnel on forge-ops (#2061)
+# ============================================================
+# Downloads and seeds into the media library, so the ISP sees one encrypted
+# WireGuard connection to Proton and none of the torrent traffic. Its web
+# UI is https://seedbox.bezaforge.dev, through Traefik.
+#
+# Two containers in one compose project under bezaforge_root:
+#   gluetun      holds the WireGuard tunnel to a ProtonVPN P2P server, with
+#                its own firewall: nothing leaves except through the tunnel.
+#   qbittorrent  has no network of its own (network_mode: service:gluetun).
+#                It shares Gluetun's, so when the tunnel is down it has no
+#                way out at all. That is the kill switch, and it does not
+#                depend on qBittorrent's settings.
+#
+# Proton forwards one random incoming port per connection, and it changes
+# when the tunnel reconnects. Gluetun runs qbt-port.sh each time, which sets
+# qBittorrent's listening port to it through qBittorrent's API, and binds it
+# to the tunnel's interface. When the tunnel goes down the same script binds
+# qBittorrent to the loopback interface instead. The retired seedbox (#485)
+# listened on a fixed 6881 that Proton never forwarded, so peers could not
+# reach it.
+#
+# The script calls the API from inside the shared network namespace, so
+# qBittorrent is seeded with "bypass authentication for clients on
+# localhost" on. Only the two containers share that namespace; Traefik's
+# requests come from bezaforge-net and still need the login.
+#
+# Downloads land in the media library, bezapool/media on forge-station,
+# NFS-mounted here (media_mount_path) and shared with roles/jellyfin.
+# require-nfs.sh keeps qBittorrent from starting without it, so a download
+# never lands on forge-ops' own disk.
+#
+# The secret, in host_vars/forge-ops/vault.yml:
+#   vault_seedbox_wireguard_private_key  the PrivateKey line of a WireGuard
+#     config made at account.proton.me (VPN, WireGuard), with NAT-PMP (port
+#     forwarding) ticked. Proton's keys last a year.
+# Port forwarding needs a paid Proton plan and a P2P server
+# (https://protonvpn.com/support/port-forwarding).
+#
+# What the role does not do: set qBittorrent's web UI password. qBittorrent
+# prints a temporary one in its log on first start; docs/services.md says
+# how to read it and replace it.
+
+# The images, with their versions and digests, are in
+# templates/docker-compose.yml.j2, where Renovate sees them.
+
+seedbox_dir: "{{ bezaforge_root }}/seedbox"
+seedbox_host: "seedbox.{{ domain }}"
+seedbox_timezone: America/Detroit
+
+# The media owner on forge-station, as for roles/jellyfin. qBittorrent's
+# image runs as these IDs.
+seedbox_uid: 1500
+seedbox_gid: 1500
+
+# Where roles/common mounts bezapool/media on this host, and where the
+# container sees it. Downloads go into downloads/ under it.
+seedbox_media_host_path: "{{ media_mount_path }}"
+seedbox_media_path: /media
+seedbox_download_dir: "{{ seedbox_media_path }}/downloads"
+seedbox_incomplete_dir: "{{ seedbox_media_path }}/downloads/incomplete"
+
+# Which Proton servers Gluetun picks from. PORT_FORWARD_ONLY limits it to
+# the P2P servers, the only ones that forward a port. The retired seedbox
+# used the Netherlands.
+seedbox_vpn_countries: Netherlands
+
+seedbox_wireguard_private_key: "{{ vault_seedbox_wireguard_private_key | default('') }}"
+
+# qBittorrent's web UI port inside the shared namespace. Gluetun publishes
+# nothing; Traefik reaches it on bezaforge-net.
+seedbox_webui_port: 8080

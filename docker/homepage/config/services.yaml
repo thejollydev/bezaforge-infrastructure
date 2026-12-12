@@ -86,6 +86,18 @@
         description: The house · lights, thermostat, TVs
         icon: home-assistant.png
         siteMonitor: https://ha.bezaforge.dev
+    - Jellyfin:
+        # A container on forge-ops; the library is on forge-station (#2061).
+        href: https://jellyfin.bezaforge.dev
+        description: Films and shows · on the TVs and phones
+        icon: jellyfin.png
+        siteMonitor: https://jellyfin.bezaforge.dev
+    - Seedbox:
+        # qBittorrent inside Gluetun's ProtonVPN tunnel on forge-ops (#2061).
+        href: https://seedbox.bezaforge.dev
+        description: Downloads into the library · through ProtonVPN only
+        icon: qbittorrent.png
+        siteMonitor: https://seedbox.bezaforge.dev
     - Learning feed:
         # Static nginx host; the laptop renders and rsyncs the episodes.
         href: https://learn.bezaforge.dev/feed.xml

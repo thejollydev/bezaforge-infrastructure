@@ -1,0 +1,29 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Run by Gluetun (VPN_PORT_FORWARDING_UP_COMMAND and _DOWN_COMMAND) with the
+# port Proton forwarded and the tunnel's interface, or with 0 and lo when
+# the tunnel goes down. Sets qBittorrent's listening port and interface
+# through its API, which answers without a login on localhost.
+#
+# qBittorrent may still be starting when the first port arrives, so this
+# tries for two and a half minutes before giving up. A port it never
+# receives leaves qBittorrent unreachable to peers, not leaking: it is
+# still bound to the tunnel, or to lo.
+set -u
+
+port=$1
+iface=$2
+json="{\"listen_port\":$port,\"current_network_interface\":\"$iface\",\"random_port\":false,\"upnp\":false}"
+
+i=0
+while [ "$i" -lt 30 ]; do
+  if wget -q -O /dev/null --post-data "json=$json" "http://127.0.0.1:{{ seedbox_webui_port }}/api/v2/app/setPreferences"; then
+    echo "qbt-port: qBittorrent now listens on $port, on $iface"
+    exit 0
+  fi
+  i=$((i + 1))
+  sleep 5
+done
+
+echo "qbt-port: qBittorrent did not answer; its port was not set to $port on $iface" >&2
+exit 1

@@ -102,7 +102,8 @@ dns_client_method: resolved
 # destroyed on the hypervisor and the exports retired with them.
 # Every mount gives up at boot after x-systemd.mount-timeout if its server
 # is down, and Docker starts anyway; roles/common's nfs-remount timer mounts
-# it when the server is back and restarts restart_container, if set.
+# it when the server is back and restarts restart_container or
+# restart_containers, if set.
 nfs_mounts:
   # forge-ops-backup moved to backuppool, the SSHD, in the pool reshape
   # (#1972). The mount point follows the pool's name.
@@ -125,6 +126,13 @@ nfs_mounts:
     path: "{{ filebrowser_mount_root }}/projects"
     restart_container: filebrowser
     opts: "{{ filebrowser_nfs_opts }},ro"
+  # The media library, bezapool/media on forge-station (#2061): Jellyfin
+  # reads it and the seedbox downloads into it. Read-write here; Jellyfin's
+  # container binds it read-only. Both refuse to start without it.
+  - src: "{{ filebrowser_nfs_server }}:/bezapool/media"
+    path: "{{ media_mount_path }}"
+    restart_containers: [jellyfin, qbittorrent]
+    opts: "{{ filebrowser_nfs_opts }},rw"
   # bezapool/vault RO mount REMOVED 2026-06-09 (FORGE-49): its only
   # consumer was Cognee (retired 2026-06-09); the hypervisor export
   # stanza was retired with it.
@@ -180,6 +188,17 @@ homeassistant_manage: true
 homeassistant_bunker_parent: enp43s0
 homeassistant_bunker_address: 10.10.40.20
 homeassistant_bunker_mac: "02:42:0a:0a:28:14"
+
+# ------------------------------------------------------------
+# Jellyfin (roles/jellyfin) and the seedbox (roles/seedbox), #2061
+# ------------------------------------------------------------
+# jellyfin.bezaforge.dev and seedbox.bezaforge.dev. Both use the media
+# library mounted here from forge-station (nfs_mounts above). The seedbox's
+# ProtonVPN WireGuard key is vault_seedbox_wireguard_private_key in
+# vault.yml.
+media_mount_path: /mnt/media
+jellyfin_manage: true
+seedbox_manage: true
 
 # Compose projects taken down by roles/docker: containers, then the
 # directory under bezaforge_root and the data in it. An entry leaves this
@@ -241,6 +260,7 @@ compose_services:
 # jellyfin + seedbox retired 2026-07-18 (#485) — media stack removed from
 # BezaForge entirely; reverses FORGE-67/68. Compose files deleted, the
 # bezapool/media + bezapool/downloads datasets destroyed on the hypervisor.
+# Back since #2061 as roles/jellyfin and roles/seedbox, not here.
 
 # Feature flags
 nfs_client: true

@@ -241,6 +241,14 @@ nfs_server_exports:
     clients:
       - "10.10.20.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
       - "10.10.10.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+  # The media library (#2061): forge-ops' Jellyfin reads it and its
+  # seedbox writes into it, both as the media owner, 1500, as for the
+  # share. bezapool/media is a dataset of its own, made by hand like every
+  # dataset (roles/zfs), with no snapshots and no restic copy.
+  - path: /bezapool/media
+    clients:
+      - "10.10.20.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
+      - "10.10.10.20(rw,sync,no_subtree_check,all_squash,anonuid=1500,anongid=1500)"
   - path: /backuppool/gdrive
     clients:
       - "10.10.20.20(ro,sync,no_subtree_check)"

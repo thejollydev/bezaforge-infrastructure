@@ -1,0 +1,108 @@
+---
+# roles/jellyfin — see defaults/main.yml for what and why.
+
+- name: Require the library mount to be declared
+  ansible.builtin.assert:
+    that:
+      - media_mount_path is defined
+      - nfs_mounts | selectattr('path', 'equalto', media_mount_path) | list | length == 1
+    fail_msg: >-
+      Jellyfin's library is the NFS mount at media_mount_path, which must be
+      one of nfs_mounts in host_vars/{{ inventory_hostname }}.
+    quiet: true
+
+# ------------------------------------------------------------
+# The GPU
+# ------------------------------------------------------------
+- name: Require the GPU's render node
+  ansible.builtin.stat:
+    path: "{{ jellyfin_render_device }}"
+  register: jellyfin_render_stat
+
+- name: Stop if there is none
+  ansible.builtin.assert:
+    that: jellyfin_render_stat.stat.exists and jellyfin_render_stat.stat.ischr
+    fail_msg: >-
+      {{ jellyfin_render_device }} is not on {{ inventory_hostname }}, so
+      Jellyfin could not transcode on the GPU. Check `ls -l /dev/dri`.
+    quiet: true
+
+- name: Read the render group's number
+  ansible.builtin.getent:
+    database: group
+    key: "{{ jellyfin_render_group }}"
+
+- name: Note it
+  ansible.builtin.set_fact:
+    jellyfin_render_gid: "{{ ansible_facts.getent_group[jellyfin_render_group][1] }}"
+
+# ------------------------------------------------------------
+# Files
+# ------------------------------------------------------------
+- name: Create Jellyfin's project directory
+  ansible.builtin.file:
+    path: "{{ jellyfin_dir }}"
+    state: directory
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0755"
+
+# Jellyfin runs as the media owner and writes these.
+- name: Create its data directories
+  ansible.builtin.file:
+    path: "{{ jellyfin_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ jellyfin_uid }}"
+    group: "{{ jellyfin_gid }}"
+    mode: "0750"
+  loop:
+    - config
+    - cache
+
+- name: Write the entry point that requires the library mount
+  ansible.builtin.template:
+    src: require-nfs.sh.j2
+    dest: "{{ jellyfin_dir }}/require-nfs.sh"
+    owner: root
+    group: root
+    mode: "0755"
+  register: jellyfin_entrypoint
+
+- name: Write the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ jellyfin_dir }}/docker-compose.yml"
+    owner: "{{ bezaforge_admin_user }}"
+    group: "{{ bezaforge_admin_user }}"
+    mode: "0644"
+
+# ------------------------------------------------------------
+# The container
+# ------------------------------------------------------------
+# A check-mode run before the first deploy has no project directory yet, so
+# there is nothing for compose to compare: the two tasks that follow are
+# left out of that one run.
+- name: Look for the compose file
+  ansible.builtin.stat:
+    path: "{{ jellyfin_dir }}/docker-compose.yml"
+  register: jellyfin_compose_file
+
+# wait is off: with forge-station down the container keeps exiting until the
+# library is back, and the deploy should not fail for that.
+- name: Start Jellyfin
+  register: jellyfin_started
+  community.docker.docker_compose_v2:
+    project_src: "{{ jellyfin_dir }}"
+    state: present
+    remove_orphans: true
+  when: jellyfin_compose_file.stat.exists or not ansible_check_mode
+
+# The entry point is a mounted file, which compose does not compare.
+- name: Restart Jellyfin for its new entry point
+  community.docker.docker_compose_v2:
+    project_src: "{{ jellyfin_dir }}"
+    state: restarted
+  when:
+    - jellyfin_compose_file.stat.exists or not ansible_check_mode
+    - jellyfin_entrypoint is changed
+    - jellyfin_started is not changed
