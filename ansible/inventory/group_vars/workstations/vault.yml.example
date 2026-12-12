@@ -7,3 +7,6 @@
 vault_drive_rclone_client_id: "example.apps.googleusercontent.com"
 vault_drive_rclone_client_secret: "change-me"
 vault_drive_rclone_token: "{\"access_token\": \"placeholder\", \"token_type\": \"Bearer\", \"refresh_token\": \"placeholder\", \"expiry\": \"2026-01-01T00:00:00Z\"}"
+
+# The NetBox API token, bare, without "Bearer " (roles/control-node).
+vault_netbox_api_token: "change-me"

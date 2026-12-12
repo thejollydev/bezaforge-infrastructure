@@ -15,6 +15,7 @@
 #   3. This machine's key let in for each target's Ansible user.
 #   4. A `Host` alias per target in ~/.ssh/config, so `ssh forge-ops`
 #      works here the way the runbooks write it.
+#   5. The NetBox API token in ~/.config/bezaforge-netbox-token.
 #
 # The first run has to come from a machine that already reaches the
 # fleet, the laptop: `ansible-playbook ansible/site.yml --limit
@@ -151,3 +152,16 @@
           User {{ hostvars[host].ansible_user }}
       {% endif %}
       {% endfor %}
+
+# 5. The NetBox API token, so NetBox can be read and corrected from either
+#    workstation. It was on the laptop only, copied there by hand. The file
+#    holds the bare token: build the header as "Authorization: Bearer $(cat
+#    <file>)". Its value is vault_netbox_api_token in the workstations'
+#    encrypted vars.
+- name: Write the NetBox API token
+  become: false
+  ansible.builtin.copy:
+    dest: "{{ workstation_home }}/.config/bezaforge-netbox-token"
+    content: "{{ vault_netbox_api_token }}\n"
+    mode: "0600"
+  no_log: true
