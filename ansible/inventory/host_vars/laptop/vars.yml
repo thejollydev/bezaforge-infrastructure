@@ -71,6 +71,9 @@ node_exporter: true   # textfile collector only, for the primary-DNS metric
 firewall: false       # no host firewall here; roles/workstation-firewall is off
 plymouth: true
 btrfs: true
+# Its secrets are in KWallet, so KWallet answers the Secret Service and
+# GNOME's keyring service is turned off (roles/desktop-kde).
+kwallet_secret_service: true
 
 # Bootloader. GRUB loads kernels from /boot inside the btrfs root; the EFI
 # partition is mounted at /efi.
