@@ -197,6 +197,15 @@ vault_committer: true
 comfyui_listen: 127.0.0.1
 
 # ------------------------------------------------------------
+# Game streaming (roles/gaming, #1970)
+# ------------------------------------------------------------
+# Sunshine's web UI is opened from the laptop at this machine's address,
+# never on this machine itself, so that address is the origin it has to
+# trust: without it the first-run page cannot set the admin password.
+gaming_sunshine_csrf_allowed_origins:
+  - https://10.10.10.10:47990
+
+# ------------------------------------------------------------
 # Storage (#1967): the storage play in site.yml
 # ------------------------------------------------------------
 # The two pools after the reshape (#1972), carried over from forge-hypervisor

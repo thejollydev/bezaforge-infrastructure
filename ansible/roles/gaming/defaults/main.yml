@@ -65,6 +65,16 @@ gaming_sunshine_service: app-dev.lizardbyte.app.Sunshine
 gaming_sunshine_config:
   encoder: vaapi
 
+# The web UI refuses any request that changes something, setting the admin
+# password included, unless the page was opened at an origin it trusts
+# ("CSRF Protection Error", then "Internal Server Error"). It trusts
+# localhost by itself; the address another machine opens it at has to be
+# listed here, each as protocol, host and port (https://10.10.10.10:47990).
+# They are written to sunshine.conf as `csrf_allowed_origins`, a
+# comma-separated list, which is how the installed web UI's own help text
+# for the option describes it. Empty: only localhost can use the web UI.
+gaming_sunshine_csrf_allowed_origins: []
+
 # ------------------------------------------------------------
 # Firewall: notes only, nothing is changed here
 # ------------------------------------------------------------

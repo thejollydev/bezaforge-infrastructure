@@ -58,10 +58,39 @@
     owner: "{{ workstation_user }}"
     group: "{{ workstation_user }}"
     mode: "0644"
-  loop: "{{ gaming_sunshine_config | dict2items }}"
+  loop: >-
+    {{ gaming_sunshine_config
+       | combine({'csrf_allowed_origins': gaming_sunshine_csrf_allowed_origins | join(',')}
+                 if gaming_sunshine_csrf_allowed_origins | length > 0 else {})
+       | dict2items }}
   loop_control:
     label: "{{ item.key }}"
+  register: gaming_sunshine_conf
   when: gaming_sunshine | bool
+
+# Sunshine reads sunshine.conf only when it starts. It is restarted only if
+# it is running: started from here on a machine nobody has logged in to, it
+# would have no screen to capture. A restart ends a stream in progress.
+- name: Read the state of the Sunshine user service
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ gaming_sunshine_service }}"
+    scope: user
+  register: gaming_sunshine_unit
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_conf is changed
+
+- name: Restart Sunshine so it reads the changed options
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ gaming_sunshine_service }}"
+    state: restarted
+    scope: user
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_conf is changed
+    - gaming_sunshine_unit.status.ActiveState | default('') == 'active'
 
 # Enabled, not started: a user unit needs the user's session, and on the
 # first run after an install there may be none. It starts at the next
