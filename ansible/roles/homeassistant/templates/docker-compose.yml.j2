@@ -25,8 +25,6 @@ services:
       - TZ={{ homeassistant_timezone }}
     volumes:
       - {{ homeassistant_dir }}/config:/config
-      # HACS, pinned by the role (defaults/main.yml says why read-only).
-      - {{ homeassistant_hacs_dir }}:/config/custom_components/hacs:ro
       - /etc/localtime:/etc/localtime:ro
     networks:
       # The default route: traffic to the internet leaves through forge-ops,

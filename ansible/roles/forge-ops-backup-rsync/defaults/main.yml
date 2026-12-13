@@ -54,9 +54,6 @@ backup_services:
     excludes:
       - "config/home-assistant_v2.db*"
       - "config/tts/"
-      # HACS itself, fetched again by roles/homeassistant at its pinned
-      # version. What HACS installed is in config/custom_components/ and kept.
-      - "hacs-*/"
   - name: homepage
   - name: jellyfin
     # config/ holds the users, the libraries, watch history and the fetched
