@@ -538,12 +538,21 @@
 # ------------------------------------------------------------
 # XDG autostart entries, which Plasma runs through systemd once the desktop
 # is up, tray included. See ai_tools_autostart in defaults/main.yml for
-# which apps, and why only one of them starts without its window.
+# which apps, and how each starts without its window.
 - name: Create the autostart directory
   become: false
   ansible.builtin.file:
     path: "{{ ai_tools_autostart_dir }}"
     state: directory
+    mode: "0755"
+
+# Starts ChatGPT and Antigravity with their windows closed; see
+# ai_tools_autostart in defaults/main.yml.
+- name: Install the start-in-tray launcher
+  become: false
+  ansible.builtin.copy:
+    src: start-in-tray
+    dest: "{{ ai_tools_bin }}/start-in-tray"
     mode: "0755"
 
 - name: Start the AI desktop apps at login
