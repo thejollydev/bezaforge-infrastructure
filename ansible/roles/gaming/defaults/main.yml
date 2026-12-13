@@ -57,11 +57,10 @@ gaming_sunshine_service: app-dev.lizardbyte.app.Sunshine
 
 # ~/.config/sunshine/sunshine.conf is plain `key = value`. Only the keys
 # listed here are managed, so what is changed in Sunshine's web UI stays.
-# `encoder = vaapi` is the AMD path (Mesa's VA-API, through gpu-amd). The
-# keys are from LizardByte's configuration documentation; check them against
-# the first stream, which has not been made yet. The web UI (HTTPS on the
-# base port plus 1) is where the admin password is set and the Moonlight
-# client is paired with its PIN; neither is automated.
+# `encoder = vaapi` is the AMD path (Mesa's VA-API, through gpu-amd): the
+# first streams, on 2026-12-13, encoded with `hevc_vaapi` on the RX 7900 XT.
+# The web UI (HTTPS on the base port plus 1) is where the admin password is
+# set and each Moonlight client is paired with its PIN; neither is automated.
 gaming_sunshine_config:
   encoder: vaapi
 
