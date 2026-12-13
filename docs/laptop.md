@@ -78,7 +78,7 @@ The `Workstations, …` plays in `ansible/site.yml` are authoritative for which 
 | `bluetooth` | bluez, bluez-utils | `bluetooth` |
 | `audio` | Full PipeWire stack | — |
 | `gpu-nvidia` | nvidia-open-dkms, CUDA, cuDNN | `gpu_nvidia` |
-| `desktop-kde` | KDE Plasma 6, SDDM, fonts | — |
+| `desktop-kde` | KDE Plasma 6, SDDM, fonts. NumLock on at the login screen (`/etc/sddm.conf.d/numlock.conf`) and in Plasma (`~/.config/kcminputrc`) | — |
 | `desktop-hyprland` | Hyprland, uwsm, wofi, dunst, grim | `hyprland` |
 | `shell` | zsh, plugins, starship, default shell | — |
 | `terminal` | kitty, zellij, tmux | — |
