@@ -82,9 +82,14 @@ ai_tools_uv_packages:
 # same entry rather than adding a second. An empty list removes nothing and
 # starts nothing.
 #
-# Only Claude has a switch for starting without its window: `--startup`, the
-# argument its own launch-at-login uses, leaves it in the system tray.
-# ChatGPT and Antigravity have none, so their windows open.
+# All three start in the system tray, without their windows. Claude has a
+# switch for it: `--startup`, the argument its own launch-at-login uses.
+# ChatGPT and Antigravity have none, so they start through start-in-tray
+# (files/start-in-tray), which closes their windows once their tray icons are
+# up (#2065). That leaves them running only because each keeps going with its
+# window closed: ChatGPT always does on Linux, and Antigravity does with its
+# "Run in background" setting on, which is off by default on Linux and is the
+# user's to set, in the app. With it off, Antigravity quits at login.
 #
 # Claude's desktop app is installed by roles/apps-aur, not here; its entry is
 # kept with the other two so the three are one list.
@@ -95,11 +100,11 @@ ai_tools_autostart:
     icon: claude-desktop
   - file: chatgpt.desktop
     name: ChatGPT
-    exec: chatgpt
+    exec: "{{ ai_tools_bin }}/start-in-tray chatgpt"
     icon: chatgpt
   - file: antigravity.desktop
     name: Antigravity
-    exec: "{{ ai_tools_antigravity_appimage }}"
+    exec: "{{ ai_tools_bin }}/start-in-tray {{ ai_tools_antigravity_appimage }}"
     icon: antigravity
 
 # The key OpenAI signs its pacman repository with (uid "Codex Linux

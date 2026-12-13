@@ -1,0 +1,79 @@
+#!/bin/sh
+# start-in-tray: start a desktop app, then close its window once its tray icon
+# is up, so it runs in the system tray only. Installed by roles/ai-tools for
+# the login autostart of ChatGPT and Antigravity (#2065).
+#
+# Usage: start-in-tray COMMAND [ARGUMENT...]
+#
+# For apps that have a tray icon, no switch to start without their window, and
+# keep running when that window is closed (ChatGPT does; Antigravity does with
+# its "run in background" setting on). It waits for a process it started to
+# register a tray icon, which shows the app can be reopened from there, then
+# has KWin close that process's windows, and any it opens in the next few
+# seconds. Outside KDE, or when no tray icon appears, the app is left as it
+# started. Runs with no terminal, so it reports nothing.
+
+"$@" &
+launched=$!
+
+[ "${XDG_CURRENT_DESKTOP:-}" = KDE ] || exit 0
+
+# Whether process $1 is the one started above or a descendant of it.
+started_here() {
+    p=$1
+    while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+        [ "$p" = "$launched" ] && return 0
+        p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+    done
+    return 1
+}
+
+# The process behind each registered tray icon, one per line.
+tray_owners() {
+    busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+        org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>/dev/null |
+        tr ' ' '\n' | sed -n 's/^"\([^/]*\).*"$/\1/p' |
+        while read -r name; do
+            busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+                org.freedesktop.DBus GetConnectionUnixProcessID s "$name" 2>/dev/null |
+                awk '{print $2}'
+        done
+}
+
+# Up to two minutes: a login can be slow. A second launch of a single-instance
+# app hands over to the running one and exits, and then there is nothing to do.
+owner=
+tries=0
+while [ -z "$owner" ] && [ "$tries" -lt 120 ]; do
+    sleep 1
+    tries=$((tries + 1))
+    kill -0 "$launched" 2>/dev/null || exit 0
+    for pid in $(tray_owners); do
+        if started_here "$pid"; then
+            owner=$pid
+            break
+        fi
+    done
+done
+[ -n "$owner" ] || exit 0
+
+# A KWin script, loaded for a few seconds, closes the owner's normal windows:
+# those open now and any it opens meanwhile.
+plugin="start-in-tray-$owner"
+script="${XDG_RUNTIME_DIR:-/tmp}/$plugin.js"
+cat > "$script" <<JS
+function close(window) {
+    if (window.pid === $owner && window.normalWindow) window.closeWindow();
+}
+workspace.windowList().forEach(close);
+workspace.windowAdded.connect(close);
+JS
+id=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting \
+    loadScript ss "$script" "$plugin" 2>/dev/null | awk '{print $2}')
+if [ -n "$id" ] && [ "$id" -ge 0 ]; then
+    busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script run >/dev/null 2>&1
+    sleep 15
+fi
+busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting \
+    unloadScript s "$plugin" >/dev/null 2>&1
+rm -f "$script"
