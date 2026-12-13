@@ -247,3 +247,79 @@
         wait: true
         wait_timeout: 180
       when: homeassistant_http_stable_wanted != homeassistant_http_current.data.stable
+
+# ------------------------------------------------------------
+# Discovery on The Bunker
+# ------------------------------------------------------------
+# Home Assistant keeps the network adapters it uses in .storage/core.network,
+# which it writes only when they are changed in the UI; with no file it picks
+# the adapter holding the default route, bezaforge-net (defaults/main.yml).
+# The role makes the Bunker interface, by its fixed name, the only one. Like
+# the HTTP settings above, the file is Home Assistant's own: an existing one
+# must have the layout this role knows, and Home Assistant is stopped while
+# it is written, since it saves its settings back from memory.
+- name: Require the Bunker interface by its name
+  ansible.builtin.command:
+    argv: [docker, exec, homeassistant, ip, -o, -4, addr, show, dev, "{{ homeassistant_bunker_ifname }}"]
+  register: homeassistant_bunker_if
+  changed_when: false
+  failed_when: >-
+    homeassistant_bunker_if.rc != 0
+    or (homeassistant_bunker_address ~ '/') not in homeassistant_bunker_if.stdout
+  when: not ansible_check_mode or homeassistant_compose_file.stat.exists
+
+- name: Look for Home Assistant's adapter settings
+  ansible.builtin.stat:
+    path: "{{ homeassistant_network_store }}"
+  register: homeassistant_network_store_file
+
+- name: Read Home Assistant's adapter settings
+  ansible.builtin.slurp:
+    src: "{{ homeassistant_network_store }}"
+  register: homeassistant_network_raw
+  when: homeassistant_network_store_file.stat.exists
+
+- name: Work out the adapter settings
+  vars:
+    current: >-
+      {{ (homeassistant_network_raw.content | b64decode | from_json)
+         if homeassistant_network_store_file.stat.exists
+         else {'version': 1, 'minor_version': 1, 'key': 'core.network', 'data': {}} }}
+  ansible.builtin.set_fact:
+    homeassistant_network_current: "{{ current }}"
+    homeassistant_network_wanted: >-
+      {{ current | combine({'data': {'configured_adapters': [homeassistant_bunker_ifname]}}, recursive=true) }}
+
+- name: Require the layout this role knows
+  ansible.builtin.assert:
+    that:
+      - homeassistant_network_current.key | default('') == 'core.network'
+      - homeassistant_network_current.data is mapping
+    fail_msg: >-
+      {{ homeassistant_network_store }} is not laid out as Home Assistant
+      2026.12 left it (key core.network, data.configured_adapters). A release
+      has changed it: check the file and update this role before deploying.
+    quiet: true
+
+- name: Make The Bunker Home Assistant's adapter
+  when: homeassistant_network_wanted != homeassistant_network_current
+  block:
+    - name: Stop Home Assistant to change it
+      community.docker.docker_compose_v2:
+        project_src: "{{ homeassistant_dir }}"
+        state: stopped
+
+    - name: Write the adapter settings
+      ansible.builtin.copy:
+        content: "{{ homeassistant_network_wanted | to_nice_json(indent=2, sort_keys=false) }}"
+        dest: "{{ homeassistant_network_store }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Start Home Assistant with it
+      community.docker.docker_compose_v2:
+        project_src: "{{ homeassistant_dir }}"
+        state: present
+        wait: true
+        wait_timeout: 180

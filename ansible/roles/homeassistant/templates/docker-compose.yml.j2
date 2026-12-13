@@ -31,7 +31,9 @@ services:
       # like every other service's.
       bezaforge-net:
         gw_priority: 1
+      # Named, so Home Assistant's adapter setting can name it (defaults/main.yml).
       bunker:
+        interface_name: {{ homeassistant_bunker_ifname }}
         ipv4_address: {{ homeassistant_bunker_address }}
         mac_address: "{{ homeassistant_bunker_mac }}"
     # No ports: Traefik reaches it over bezaforge-net. The Bunker address

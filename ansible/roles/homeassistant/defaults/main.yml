@@ -53,6 +53,17 @@ homeassistant_host: "ha.{{ domain }}"
 # trust Traefik (tasks/main.yml, "Traefik's trust").
 homeassistant_http_store: "{{ homeassistant_dir }}/config/.storage/http"
 
+# Discovery listens only on the network adapters Home Assistant is told to
+# use. Left on automatic it picks the one holding the default route, which is
+# bezaforge-net, and finds nothing (#2060). So the Bunker interface gets a
+# fixed name in the compose file, rather than whichever of eth0 and eth1
+# Docker hands it at each start (it swapped on 2026-12-12), and the role
+# makes that name Home Assistant's only adapter (tasks/main.yml, "Discovery
+# on The Bunker"). A change to the adapters in Settings > System > Network
+# is put back on the next deploy.
+homeassistant_bunker_ifname: bunker
+homeassistant_network_store: "{{ homeassistant_dir }}/config/.storage/core.network"
+
 homeassistant_timezone: America/Detroit
 
 # The port on forge-ops that is cabled to The Bunker. It carries no address
