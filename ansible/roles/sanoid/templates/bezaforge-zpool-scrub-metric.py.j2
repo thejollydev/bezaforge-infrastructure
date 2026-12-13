@@ -34,6 +34,12 @@
 # hangs for weeks still fires the alert once its start time ages past
 # the threshold, so nothing is hidden by this.
 #
+# ALSO CAPACITY (#2081). Each pool's used and available bytes, as `zfs list`
+# gives them for the pool's root dataset: what is usable, after redundancy
+# and ZFS's reserved slop, unlike `zpool list`'s raw figures. node_exporter's
+# own filesystem metrics give free space but no used total, since a dataset
+# reports only the data it holds itself. Homepage shows used / (used + avail).
+#
 # Write-then-rename: node_exporter reads the textfile directory
 # continuously; rename(2) on the same filesystem is atomic.
 
@@ -61,6 +67,15 @@ def scan_stats(pool):
     return json.loads(out)["pools"][pool].get("scan_stats") or {}
 
 
+def capacity(pool):
+    out = subprocess.run(
+        ["zfs", "list", "-H", "-p", "-o", "used,avail", "-d", "0", pool],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    used, avail = out.split()
+    return int(used), int(avail)
+
+
 def main():
     lines = [
         "# HELP bezaforge_zpool_last_scrub_timestamp_seconds End time of this pool's last completed scrub (start time while one is running; 0 if never scrubbed or last scan was a resilver).",
@@ -75,7 +90,19 @@ def main():
         "# TYPE bezaforge_zpool_scrub_in_progress gauge",
     ]
 
+    used_lines = [
+        "# HELP bezaforge_zpool_used_bytes Bytes used in this pool, as zfs list reports for its root dataset.",
+        "# TYPE bezaforge_zpool_used_bytes gauge",
+    ]
+    avail_lines = [
+        "# HELP bezaforge_zpool_avail_bytes Bytes still usable in this pool, as zfs list reports for its root dataset.",
+        "# TYPE bezaforge_zpool_avail_bytes gauge",
+    ]
+
     for pool in pools():
+        used, avail = capacity(pool)
+        used_lines.append('bezaforge_zpool_used_bytes{zpool="%s"} %d' % (pool, used))
+        avail_lines.append('bezaforge_zpool_avail_bytes{zpool="%s"} %d' % (pool, avail))
         ss = scan_stats(pool)
         is_scrub = ss.get("function") == "SCRUB"
         state = ss.get("state", "")
@@ -100,7 +127,7 @@ def main():
 
     tmp = "%s.%d" % (OUT, os.getpid())
     with open(tmp, "w") as fh:
-        fh.write("\n".join(lines + errors_lines + running_lines) + "\n")
+        fh.write("\n".join(lines + errors_lines + running_lines + used_lines + avail_lines) + "\n")
     os.chmod(tmp, 0o644)
     os.replace(tmp, OUT)
 

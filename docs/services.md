@@ -183,4 +183,4 @@ Base path: `/opt/bezaforge/{service}/docker-compose.yml`
 - **Image:** `ghcr.io/gethomepage/homepage`
 - **Role:** Unified dashboard with service status widgets
 - **Notes:** Requires `HOMEPAGE_ALLOWED_HOSTS` env var set to the service domain
-- **Disk space:** the Hosts tab shows free space on each host's filesystems, and a Storage group shows bezapool and backuppool, read from node-exporter through Prometheus (`prometheusmetric` widgets, at most four values a tile). The laptop's exporter carries no filesystem metrics, so it has no figures (#2081)
+- **Disk space:** the Hosts tab shows free space on each host's filesystems, and a Storage group shows bezapool and backuppool, read from node-exporter through Prometheus (`prometheusmetric` widgets, at most four values a tile). bezapool's tile also shows how much of the pool is used, from `bezaforge_zpool_used_bytes` and `bezaforge_zpool_avail_bytes`, which the sanoid role's zpool metric script writes hourly on forge-station. The laptop's exporter carries no filesystem metrics, so it has no figures (#2081)

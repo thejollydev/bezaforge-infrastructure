@@ -256,6 +256,16 @@
               query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/bezapool"}
               format:
                 type: bytes
+            - label: Used
+              # bezaforge_zpool_*: the sanoid role's textfile metric (#2081).
+              query: >-
+                100 * bezaforge_zpool_used_bytes{zpool="bezapool"}
+                / (bezaforge_zpool_used_bytes{zpool="bezapool"} + bezaforge_zpool_avail_bytes{zpool="bezapool"})
+              format:
+                type: number
+                suffix: "%"
+                options:
+                  maximumFractionDigits: 1
     - backuppool:
         description: forge-station · backups of forge-ops, ERP, Google Drive
         icon: mdi-backup-restore-#1D4ED8
