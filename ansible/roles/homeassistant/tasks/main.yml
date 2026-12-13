@@ -154,11 +154,10 @@
     - homeassistant_configuration is changed
     - homeassistant_started is not changed
 
-# HACS was installed here for a day (#758) before it turned out Home
-# Assistant 2026.12 has it built in, as Marketplace, which removes a separate
-# HACS on start. Once the container
-# no longer mounts it (compose, above), remove that version's files; drop this task once it has run
-# on every host.
+# HACS was briefly installed here (#758) before it turned out Home Assistant
+# 2026.12 has it built in, as Marketplace, which removes a separate HACS on
+# start. Once the container no longer mounts it (compose, above), remove that
+# version's files. Drop this task once it has run on every host.
 - name: Remove the HACS that Marketplace replaced
   ansible.builtin.file:
     path: "{{ homeassistant_dir }}/hacs-2.0.5"
