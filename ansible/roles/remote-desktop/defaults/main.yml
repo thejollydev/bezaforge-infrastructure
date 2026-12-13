@@ -39,6 +39,15 @@ remote_desktop_dm_config: /etc/plasmalogin.conf
 # lock appears and that KRdp can still connect afterwards.
 remote_desktop_lock_on_login: true
 
+# Whether Plasma locks the session again by itself after that: when it has
+# sat idle, and when the machine wakes from sleep. Where the session is also
+# what Sunshine streams to a TV, a lock that comes back by itself puts the
+# lock screen on the TV, with only a game controller there to type the
+# password, so such a host sets this to false and keeps the one lock after
+# boot. Written to [Daemon] in kscreenlockerrc as Autolock and LockOnResume;
+# the file's other keys stay. Plasma reads it when the session starts.
+remote_desktop_lock_when_idle: true
+
 # Secrets an app keeps for the account (Claude Desktop's sign-in, for one)
 # go to the login keyring, gnome-keyring's. Behind an autologin the session
 # never has the password to unlock one, so the role makes it open, with no

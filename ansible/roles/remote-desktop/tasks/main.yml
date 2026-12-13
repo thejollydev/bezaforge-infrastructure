@@ -64,6 +64,20 @@
       X-KDE-autostart-phase=2
   when: remote_desktop_lock_on_login | bool
 
+- name: Set whether Plasma locks the session again by itself
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kscreenlockerrc"
+    section: Daemon
+    option: "{{ item }}"
+    value: "{{ remote_desktop_lock_when_idle | bool | string | lower }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0600"
+    no_extra_spaces: true
+  loop:
+    - Autolock
+    - LockOnResume
+
 # An autologin never hands the account's password to the session, so a
 # login keyring locked with that password asks for it on screen after every
 # boot, the first time an app reads a secret. Here it is made open: a
