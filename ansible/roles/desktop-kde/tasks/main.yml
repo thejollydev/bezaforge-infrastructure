@@ -63,3 +63,32 @@
           [D-BUS Service]
           Name=org.freedesktop.secrets
           Exec=/usr/bin/ksecretd
+
+# NumLock on from the login screen onwards (#2066). SDDM's greeter, which runs
+# on X11 here, sets it before anyone logs in; Plasma sets it again when the
+# session starts, since its own default leaves the state alone. Plasma's
+# NumLock key counts 0 as on, 1 as off and 2 as unchanged.
+- name: Create SDDM's configuration directory
+  ansible.builtin.file:
+    path: /etc/sddm.conf.d
+    state: directory
+    mode: '0755'
+
+- name: Turn NumLock on at the login screen
+  community.general.ini_file:
+    path: /etc/sddm.conf.d/numlock.conf
+    section: General
+    option: Numlock
+    value: "on"
+    no_extra_spaces: true
+    mode: '0644'
+
+- name: Turn NumLock on when Plasma starts
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kcminputrc"
+    section: Keyboard
+    option: NumLock
+    value: "0"
+    no_extra_spaces: true
+    mode: '0600'
