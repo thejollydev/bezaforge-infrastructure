@@ -120,6 +120,12 @@
         description: Indexers for Sonarr and Radarr · through ProtonVPN
         icon: prowlarr.png
         siteMonitor: https://prowlarr.bezaforge.dev
+    - Simkl:
+        # The permanent watched list (#2062): Jellyfin's Simkl plugin
+        # records what is played, and it stays after a file is deleted.
+        href: https://simkl.com
+        description: What we have watched · kept after files are deleted
+        icon: mdi-playlist-check-#1E40AF
     - Learning feed:
         # Static nginx host; the laptop renders and rsyncs the episodes.
         href: https://learn.bezaforge.dev/feed.xml
@@ -173,16 +179,96 @@
         description: 10.10.10.10 · Arch · RX 7900 XT · bezapool ZFS
         icon: mdi-arch
         ping: 10.10.10.10
+        widget:
+          # Free space, from node-exporter through Prometheus (#2081).
+          type: prometheusmetric
+          url: http://prometheus:9090
+          refreshInterval: 300000
+          metrics:
+            - label: / free
+              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/"}
+              format:
+                type: bytes
+            - label: /srv/models free
+              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/srv/models"}
+              format:
+                type: bytes
+            - label: /srv/games-sata free
+              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/srv/games-sata"}
+              format:
+                type: bytes
     # No web interface, so no link: the tile is its ping.
     - forge-edge:
         description: 10.10.10.30 · M920Q · Debian · secondary DNS, host-watch, mail relay
         icon: debian.png
         ping: 10.10.10.30
+        widget:
+          # Free space, from node-exporter through Prometheus (#2081).
+          type: prometheusmetric
+          url: http://prometheus:9090
+          refreshInterval: 300000
+          metrics:
+            - label: / free
+              query: node_filesystem_avail_bytes{instance="forge-edge",mountpoint="/"}
+              format:
+                type: bytes
     - forge-ops:
         href: https://traefik.bezaforge.dev
         description: 10.10.20.20 · Debian · Docker services host
         icon: docker.png
         ping: 10.10.20.20
+        widget:
+          # Free space, from node-exporter through Prometheus (#2081).
+          type: prometheusmetric
+          url: http://prometheus:9090
+          refreshInterval: 300000
+          metrics:
+            - label: / free
+              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/"}
+              format:
+                type: bytes
+            - label: /opt/bezaforge free
+              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/opt/bezaforge"}
+              format:
+                type: bytes
+            - label: /var/lib/docker free
+              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/var/lib/docker"}
+              format:
+                type: bytes
+            - label: /boot free
+              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/boot"}
+              format:
+                type: bytes
+
+# Free space on forge-station's ZFS pools (#2081). Every dataset in a pool
+# shares the pool's free space, so the pool's own mountpoint reports it.
+- Storage:
+    - bezapool:
+        description: forge-station · media, files, Google Drive
+        icon: mdi-harddisk-#1D4ED8
+        widget:
+          # Free space, from node-exporter through Prometheus (#2081).
+          type: prometheusmetric
+          url: http://prometheus:9090
+          refreshInterval: 300000
+          metrics:
+            - label: Free
+              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/bezapool"}
+              format:
+                type: bytes
+    - backuppool:
+        description: forge-station · backups of forge-ops, ERP, Google Drive
+        icon: mdi-backup-restore-#1D4ED8
+        widget:
+          # Free space, from node-exporter through Prometheus (#2081).
+          type: prometheusmetric
+          url: http://prometheus:9090
+          refreshInterval: 300000
+          metrics:
+            - label: Free
+              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/backuppool"}
+              format:
+                type: bytes
 
 - External:
     - GitHub:
