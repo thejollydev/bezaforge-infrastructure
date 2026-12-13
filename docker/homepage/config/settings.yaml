@@ -65,6 +65,11 @@ layout:
     style: row
     columns: 3
     icon: mdi-server-#1D4ED8
+  Storage:
+    tab: Hosts
+    style: row
+    columns: 3
+    icon: mdi-harddisk-#1D4ED8
   External:
     tab: Hosts
     style: row
