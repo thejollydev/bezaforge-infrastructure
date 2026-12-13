@@ -205,6 +205,11 @@ comfyui_listen: 127.0.0.1
 gaming_sunshine_csrf_allowed_origins:
   - https://10.10.10.10:47990
 
+# The desktop is locked once after each boot and then stays unlocked: it is
+# the session Sunshine streams, and a lock that returned by itself would
+# reach the TV as a lock screen (roles/remote-desktop).
+remote_desktop_lock_when_idle: false
+
 # ------------------------------------------------------------
 # Storage (#1967): the storage play in site.yml
 # ------------------------------------------------------------
