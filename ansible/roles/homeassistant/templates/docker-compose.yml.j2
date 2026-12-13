@@ -23,6 +23,22 @@ services:
     restart: unless-stopped
     environment:
       - TZ={{ homeassistant_timezone }}
+    # Healthy once Home Assistant answers on its own port. Before that it is
+    # still starting, and a stop then ends it before it can close its
+    # database: the role's start tasks wait for healthy, so the stops that
+    # write .storage/http and .storage/core.network never land mid-start.
+    # The first start after an upgrade can install packages, hence the
+    # long start period.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8123/manifest.json"]
+      start_period: 5m
+      start_interval: 5s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    # Docker's default 10 seconds can cut Home Assistant's own shutdown short,
+    # which leaves the recorder's database unclosed.
+    stop_grace_period: 2m
     volumes:
       - {{ homeassistant_dir }}/config:/config
       - /etc/localtime:/etc/localtime:ro
