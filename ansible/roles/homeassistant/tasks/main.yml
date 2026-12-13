@@ -110,6 +110,37 @@
   loop_control:
     label: "{{ item.name }}"
 
+# HACS, unpacked into a directory named for its version (defaults/main.yml).
+- name: Create HACS's directory
+  ansible.builtin.file:
+    path: "{{ homeassistant_hacs_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download HACS
+  ansible.builtin.get_url:
+    url: "https://github.com/hacs/integration/releases/download/{{ homeassistant_hacs_version }}/hacs.zip"
+    dest: "{{ homeassistant_hacs_dir }}/hacs.zip"
+    checksum: "sha256:{{ homeassistant_hacs_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  # A check-mode run before the first deploy has no directory to put it in.
+  when: not ansible_check_mode
+
+# The zip holds the integration's files at its top level, which is what
+# custom_components/hacs must contain. The zip itself sits beside them;
+# Home Assistant ignores it.
+- name: Unpack HACS
+  ansible.builtin.unarchive:
+    src: "{{ homeassistant_hacs_dir }}/hacs.zip"
+    dest: "{{ homeassistant_hacs_dir }}"
+    remote_src: true
+    creates: "{{ homeassistant_hacs_dir }}/manifest.json"
+  when: not ansible_check_mode
+
 - name: Write the compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2

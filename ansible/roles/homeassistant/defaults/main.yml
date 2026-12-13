@@ -55,6 +55,20 @@ homeassistant_http_store: "{{ homeassistant_dir }}/config/.storage/http"
 
 homeassistant_timezone: America/Detroit
 
+# HACS, the community integration store (#2060): the Govee lights with no
+# LAN control (GoveeLife) and the Sensi thermostat have only community
+# integrations. Installed here rather than by HACS's own download script,
+# pinned and checked like VueTorrent in roles/seedbox: unpacked into a
+# directory named for its version and mounted read-only at
+# /config/custom_components/hacs, so a new version is a new mount and compose
+# recreates Home Assistant for it. HACS offers to update itself in the UI;
+# that fails on the read-only mount, and Renovate's PR is the way instead.
+# What HACS installs (GoveeLife and the rest) goes into config/custom_components/
+# beside it, is Home Assistant's own state, and is backed up with config/.
+homeassistant_hacs_version: 2.0.5
+homeassistant_hacs_sha256: 97be6b824a4f38e683728cc6dd72367f6b8bad0a43428b1b3b987a3087adf413
+homeassistant_hacs_dir: "{{ homeassistant_dir }}/hacs-{{ homeassistant_hacs_version }}"
+
 # The port on forge-ops that is cabled to The Bunker. It carries no address
 # of its own; roles/network brings it up (network_link_only_interfaces).
 homeassistant_bunker_parent: ""

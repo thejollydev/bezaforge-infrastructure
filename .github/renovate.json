@@ -42,6 +42,20 @@
     },
     {
       "customType": "regex",
+      "description": "HACS, the community integration store roles/homeassistant downloads from its GitHub release and mounts read-only. A bare version string, so no built-in manager sees it. The role checks the zip against homeassistant_hacs_sha256, which must be updated in the same PR (sha256sum of the release's hacs.zip): a bump without it fails the deploy rather than running an unchecked integration.",
+      "managerFilePatterns": [
+        "/^ansible/roles/homeassistant/defaults/main\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "homeassistant_hacs_version:\\s+(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "autoReplaceStringTemplate": "homeassistant_hacs_version: {{{newValue}}}",
+      "depNameTemplate": "hacs/integration",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
       "description": "The PyTorch wheels the comfyui role installs. Bare version strings in an Ansible list, so no built-in manager sees them. The pin IS the install: roles/comfyui passes these as constraints, so a stale pin is a stale venv that nothing reports. Local versions (+rocm7.2) are part of the wheel filename, which is why this uses the custom HTML datasource rather than pypi: PyPI carries the CUDA build of the same package names, and pointing at it would propose a torch that cannot see this GPU.",
       "managerFilePatterns": ["/^ansible/roles/comfyui/defaults/main\\.ya?ml$/"],
       "matchStrings": [
