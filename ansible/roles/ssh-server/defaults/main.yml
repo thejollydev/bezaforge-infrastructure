@@ -21,6 +21,12 @@ ssh_server_macs: "{{ ssh_macs }}"
 # a key (#2033).
 ssh_server_password_authentication: false
 
+# Public keys let in for the host's Ansible user, one authorized_keys line
+# each, added alongside whatever else is there (control-node adds each
+# workstation's own key). For devices that sign in from outside the
+# fleet, such as the phone over WireGuard (#2033).
+ssh_server_authorized_keys: []
+
 # 'no' everywhere but where a root key is in use: forge-station takes the
 # ERP backup from forge-ops as root, with a key limited to forge-ops'
 # address (roles/forge-erp), so it sets 'prohibit-password'.

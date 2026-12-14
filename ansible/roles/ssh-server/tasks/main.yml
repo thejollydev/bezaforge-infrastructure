@@ -1,4 +1,13 @@
 ---
+- name: Let each listed device's key in for the Ansible user
+  ansible.posix.authorized_key:
+    user: "{{ ansible_user }}"
+    key: "{{ item }}"
+    state: present
+  loop: "{{ ssh_server_authorized_keys }}"
+  loop_control:
+    label: "{{ item.split(' ') | last }}"
+
 - name: Write the SSH server baseline
   ansible.builtin.template:
     src: 10-bezaforge.conf.j2

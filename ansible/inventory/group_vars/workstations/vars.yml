@@ -26,3 +26,9 @@ ansible_ssh_use_tty: false
 # device that reaches them over WireGuard, the phone first, signs in with
 # a key (#2033). roles/ssh-server turns it off everywhere else.
 ssh_server_password_authentication: true
+
+# Devices that sign in to the workstations from outside the fleet, over
+# WireGuard (#2033). The workstations' own keys come from control-node.
+ssh_server_authorized_keys:
+  # The phone, Termux, made 2026-12-13.
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID4zc/MWoloaZtGE9anzpR0OWM69CATW2OZ19xXVyaT2 pixel-termux
