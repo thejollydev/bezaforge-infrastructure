@@ -89,7 +89,8 @@ The table above lists `host_vars/forge-ops`, `host_vars/forge-station` (forge-hy
 | External webhooks | `grafana_discord_webhook_url`, `host_watch_discord_webhook_url`, `pve_notifications_discord_webhook_url` | Grafana and `cloudflare-ddns`, `roles/host-watch`, `roles/pve-notifications` |
 | External push URLs | `vault_gdrive_replica_heartbeat_url`, `vault_syncthing_conflicts_push_url`, `vault_syncthing_insync_push_url` | Uptime Kuma heartbeats |
 | Internal DB | `vault_erp_db_password`, `langfuse_clickhouse_password`, `langfuse_minio_root_password` | ERPNext MariaDB, Langfuse |
-| App framework | `openproject_secret_key_base`, `open_webui_secret_key` | OpenProject, Open WebUI |
+| App framework | `openproject_secret_key_base` | OpenProject |
+| Unused | `open_webui_secret_key` | Nothing: Open WebUI was retired 2026-12-13 (#2007). Delete it from the vault; no rotation needed |
 | Admin UI | `openproject_admin_password`, `traefik_basicauth_hash` | OpenProject first-boot seed, Traefik dashboard |
 | Internal credential | `vault_fileshare_smb_password` | `roles/fileshare`, `roles/fileshare-client` |
 

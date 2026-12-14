@@ -21,7 +21,7 @@ container on forge-ops. Its compose file + env template live in
   though `homepage-env.j2` no longer carries any secrets (the Jellyfin/Kavita/
   qBittorrent widget vars were removed when the media stack was retired, #485).
 - Widget-backed tiles should be reachable from the homepage container on
-  `bezaforge-net` (e.g. `langfuse`, `open-webui`).
+  `bezaforge-net` (e.g. `langfuse`, `calibre-web`).
 
 ## Deploy
 

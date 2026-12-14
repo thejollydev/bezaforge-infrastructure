@@ -68,9 +68,8 @@ backup_services:
   # is rendered on the laptop and rsynced here, so the laptop is the copy.
   - name: loki
   - name: netbox
-  - name: open-webui
-    # Open WebUI sqlite DB (users/chats/settings/connections) + uploads +
-    # RAG vector store live under data/. FORGE-53.
+  # open-webui removed 2026-12-13 (#2007, retired); its last copy stays in
+  # the backup pool as open-webui/data/.
   - name: openproject
     # pgdata + assets bind-mounted under /opt/bezaforge/openproject (#471).
     # The db-dumps logical pg_dump is the authoritative DB restore path;
