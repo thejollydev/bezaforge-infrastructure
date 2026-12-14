@@ -46,11 +46,22 @@ lemonade_settings:
   # the card back without a request to free it. Lemonade documents the
   # setting but not its exact idle criteria: watch it when this first runs.
   auto_evict: true
+  # A 32k-token context. Left automatic (-1), Lemonade sized it to the VRAM
+  # left over after Gemma 4 26B, which was 4,096 tokens: too few for its own
+  # chat page, whose first request was 5,310 (2026-12-13, #2007).
+  ctx_size: 32768
   llamacpp:
     # "auto" lets Lemonade choose between its Vulkan and ROCm builds for
     # this card. #1970 benchmarks the two on the real models and pins the
     # faster here.
     backend: auto
+    # Keep the expert weights of 8 layers in system RAM rather than on the
+    # card. Fully on the card, Gemma 4 26B filled it to 93-95%, above
+    # auto_evict's 90% line, so Lemonade unloaded it straight after each
+    # request. With these 8 layers in RAM and the 32k context, the card sits
+    # at 17 GB of 21.5 (79%). Measured 2026-12-13 on the Vulkan build: 41-46
+    # tokens/s generated, a 14,611-token prompt read at 1,112 tokens/s.
+    args: "--n-cpu-moe 8"
 
 # Groups that give the service user the card.
 lemonade_gpu_groups:
