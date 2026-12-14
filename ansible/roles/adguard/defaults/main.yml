@@ -162,3 +162,27 @@ adguard_ratelimit_manage: true
 adguard_ratelimit: 100
 adguard_ratelimit_subnet_len_ipv4: 32
 adguard_ratelimit_subnet_len_ipv6: 128
+
+# ------------------------------------------------------------
+# Allow rules for forge-ops (#2098)
+# ------------------------------------------------------------
+# Names a blocklist stops that a service on forge-ops needs to resolve.
+# Each becomes one custom rule, `@@||<name>^$client=<adguard_allow_client>`,
+# so the name resolves for that one client and stays blocked for every
+# other device on the network. See tasks/main.yml for why it is scoped
+# that way and for what "forge-ops" covers.
+#
+# The list itself is NOT here. The repository is public and the names say
+# what forge-ops talks to on the internet, so they are set in forge-ops's
+# encrypted vars, like the addresses Prometheus probes. Change the list
+# with scripts/adguard-allow-vault-setup.py and deploy with --tags adguard.
+#
+# Before adding a name, find out which list blocks it and why (the query
+# log names the list). A name on a threat feed is there for a reason; this
+# is for the case where that reason does not apply to forge-ops.
+adguard_allow_manage: true
+adguard_allow_hosts: []
+
+# The one client the names are allowed for: forge-ops' own address, which
+# is how AdGuard sees the host and every container on it.
+adguard_allow_client: "{{ production_ip }}"
