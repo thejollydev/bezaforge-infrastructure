@@ -16,9 +16,8 @@ ssh_server_kex_algorithms: "{{ ssh_kex_algorithms }}"
 ssh_server_ciphers: "{{ ssh_ciphers }}"
 ssh_server_macs: "{{ ssh_macs }}"
 
-# Sign-in. Password sign-in is off unless a host turns it on; the
-# workstations do until every device that reaches them over WireGuard has
-# a key (#2033).
+# Sign-in. Password sign-in is off unless a host turns it on, and none
+# does: the workstations were the last, until the phone had a key (#2033).
 ssh_server_password_authentication: false
 
 # Public keys let in for the host's Ansible user, one authorized_keys line
