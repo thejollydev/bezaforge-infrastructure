@@ -25,6 +25,10 @@
 #             a botnet's 51k queries, and nothing in code said what
 #             should have been enabled.
 #   MANAGED   Rate limit — per device, through the control API (#663).
+#   MANAGED   Allow rules for forge-ops — custom rules that let forge-ops
+#             alone resolve names a blocklist stops, reconciled from
+#             `adguard_allow_hosts` through the control API (#2098).
+#             Every other custom rule is still made in the UI.
 #   UNMANAGED Upstream servers, admin credentials, client settings.
 #             AdGuard-only, no mirror, no parity risk — a DR-rebuild
 #             concern rather than a drift concern. Excluded from #649
@@ -147,7 +151,7 @@
   # without this a dry run skips it and every later fact is undefined.
   check_mode: false
   no_log: true          # the request carries the admin password
-  when: adguard_rewrites_manage | bool or adguard_blocklists_manage | bool or adguard_ratelimit_manage | bool
+  when: adguard_rewrites_manage | bool or adguard_blocklists_manage | bool or adguard_ratelimit_manage | bool or adguard_allow_manage | bool
 
 - name: Confirm AdGuard's filtering API answered
   ansible.builtin.assert:
@@ -158,7 +162,7 @@
       404 means AdGuard has not registered its filtering routes yet;
       401 means vault_adguard_admin_user/password do not match AdGuard's.
     quiet: true
-  when: adguard_rewrites_manage | bool or adguard_blocklists_manage | bool or adguard_ratelimit_manage | bool
+  when: adguard_rewrites_manage | bool or adguard_blocklists_manage | bool or adguard_ratelimit_manage | bool or adguard_allow_manage | bool
 
 # ------------------------------------------------------------
 # Rate limit: per device, not per subnet (#663)
@@ -500,3 +504,98 @@
     - adguard_blocklists_manage | bool
     - adguard_blocklist_urls_to_prune | default([]) | length > 0
     - not (adguard_blocklists_prune | bool)
+
+# ------------------------------------------------------------
+# Allow rules for forge-ops (#2098)
+# ------------------------------------------------------------
+# A blocklist is right about the network and can still be wrong about one
+# machine. The threat feeds (#964) stop some names that a service on
+# forge-ops reads on purpose, and the answer to that is not to take the
+# name off the list for everybody: a compromised device asking for it is
+# exactly what the feed is there to stop and to log. So each name in
+# `adguard_allow_hosts` becomes one custom rule that allows it for a single
+# client, `adguard_allow_client`, and stays blocked for every other device.
+#
+# AdGuard sees forge-ops and all of its containers as one client, the
+# host's own VLAN-20 address: a container's lookup leaves through the host
+# and arrives at the published port from there (read off the query log,
+# 2026-12-14). So "forge-ops" here means everything running on it.
+#
+# set_rules REPLACES the whole custom rule list, so the request carries
+# every rule AdGuard already holds plus the missing ones. Rules made in
+# the UI are kept, and nothing is ever removed here: a name taken out of
+# the list leaves its rule behind, to be deleted in the UI (Filters ->
+# Custom filtering rules). Only counts are printed, because the names live
+# in the encrypted vars (see defaults).
+- name: Check the allow list is a list of host names
+  ansible.builtin.assert:
+    that:
+      - adguard_allow_hosts is not string
+      - adguard_allow_hosts is iterable
+      - adguard_allow_hosts | reject('match', '^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$') | list | length == 0
+    fail_msg: >-
+      adguard_allow_hosts must be a list of plain lower-case host names
+      (no scheme, no path, no wildcard). Write it with
+      scripts/adguard-allow-vault-setup.py.
+    quiet: true
+  when: adguard_allow_manage | bool
+
+- name: Read AdGuard's live custom rules
+  ansible.builtin.uri:
+    url: "{{ adguard_api_url }}/control/filtering/status"
+    method: GET
+    user: "{{ vault_adguard_admin_user }}"
+    password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    return_content: true
+  register: adguard_live_rules_status
+  changed_when: false
+  # Same reasoning as the other reads: uri has no check-mode support, and
+  # a dry run that cannot show the plan is useless. Reading changes nothing.
+  check_mode: false
+  no_log: true          # the request carries the admin password
+  when: adguard_allow_manage | bool
+
+- name: Build the allow rules the list asks for
+  ansible.builtin.set_fact:
+    adguard_live_user_rules: >-
+      {{ adguard_live_rules_status.json.user_rules | default([], true) }}
+    adguard_desired_allow_rules: >-
+      {{ adguard_allow_hosts
+         | map('regex_replace', '^', '@@||')
+         | map('regex_replace', '$', '^$client=' ~ adguard_allow_client)
+         | list }}
+  when: adguard_allow_manage | bool
+
+- name: Determine the allow rules AdGuard is missing
+  ansible.builtin.set_fact:
+    adguard_allow_rules_to_add: >-
+      {{ adguard_desired_allow_rules | difference(adguard_live_user_rules) }}
+  when: adguard_allow_manage | bool
+
+- name: Report the allow rule reconciliation plan
+  ansible.builtin.debug:
+    msg:
+      - "codified names    : {{ adguard_allow_hosts | length }}"
+      - "allowed for       : {{ adguard_allow_client }}"
+      - "custom rules live : {{ adguard_live_user_rules | length }}"
+      - "to add            : {{ adguard_allow_rules_to_add | length }}"
+      - "not from the list : {{ adguard_live_user_rules | difference(adguard_desired_allow_rules) | length }} (left in place)"
+  when: adguard_allow_manage | bool
+
+- name: Add the allow rules AdGuard is missing
+  ansible.builtin.uri:
+    url: "{{ adguard_api_url }}/control/filtering/set_rules"
+    method: POST
+    user: "{{ vault_adguard_admin_user }}"
+    password: "{{ vault_adguard_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      rules: "{{ adguard_live_user_rules + adguard_allow_rules_to_add }}"
+    status_code: [200]
+  changed_when: true
+  no_log: true          # the request carries the admin password
+  when:
+    - adguard_allow_manage | bool
+    - adguard_allow_rules_to_add | length > 0
