@@ -51,16 +51,20 @@ lemonade_settings:
   # chat page, whose first request was 5,310 (2026-12-13, #2007).
   ctx_size: 32768
   llamacpp:
-    # "auto" lets Lemonade choose between its Vulkan and ROCm builds for
-    # this card. #1970 benchmarks the two on the real models and pins the
-    # faster here.
-    backend: auto
+    # ROCm, measured against Vulkan with `lemonade bench` on Gemma 4 26B at
+    # a 32k context, 2026-12-13 (#1970), same llama.cpp build (b12973) and
+    # the --n-cpu-moe 8 below. Both generate at 43-48 tokens/s. ROCm reads
+    # long prompts about twice as fast: a 4k prompt answers in 1.9 s against
+    # 3.4 s, a 32k prompt in 12.9 s against 24.9 s. Vulkan is 0.2 s quicker on
+    # prompts of a few hundred tokens, and uses 0.5 GB less of the card.
+    # ROCm needs rocblas and hipblas from roles/gpu-amd.
+    backend: rocm
     # Keep the expert weights of 8 layers in system RAM rather than on the
     # card. Fully on the card, Gemma 4 26B filled it to 93-95%, above
     # auto_evict's 90% line, so Lemonade unloaded it straight after each
     # request. With these 8 layers in RAM and the 32k context, the card sits
-    # at 17 GB of 21.5 (79%). Measured 2026-12-13 on the Vulkan build: 41-46
-    # tokens/s generated, a 14,611-token prompt read at 1,112 tokens/s.
+    # at 17 GB of 21.5 (79%) on Vulkan, about 0.5 GB more on ROCm: still
+    # under the line.
     args: "--n-cpu-moe 8"
 
 # Groups that give the service user the card.
