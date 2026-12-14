@@ -188,8 +188,8 @@ vault_committer: true
 # every interface on port 13305, one model at a time, unloaded by idle time
 # and GPU memory pressure so games get the card (auto_evict), and the
 # llama.cpp backend left to Lemonade until #1970 benchmarks Vulkan against
-# ROCm. The host firewall (roles/workstation-firewall) lets forge-ops and the
-# laptop reach the port. Which models to keep is chosen when it runs.
+# ROCm. The host firewall (roles/workstation-firewall) lets every WireGuard
+# device reach the port. Which models to keep is chosen when it runs.
 # ComfyUI has no authentication and runs custom nodes, so it listens on this
 # machine only. To use it from the laptop, tunnel it over SSH. On 0.0.0.0
 # the host firewall would let the laptop and the whole management VLAN reach

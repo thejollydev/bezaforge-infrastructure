@@ -64,13 +64,23 @@
 # ------------------------------------------------------------
 # Services, each on the hosts that run it
 # ------------------------------------------------------------
-- name: Allow the Lemonade API from forge-ops
+- name: Allow the Lemonade API from WireGuard
   community.general.ufw:
     rule: allow
     src: "{{ item }}"
     port: "{{ workstation_firewall_lemonade_port | string }}"
     proto: tcp
   loop: "{{ workstation_firewall_lemonade_sources }}"
+  when: "'inference' in group_names"
+
+- name: Remove the Lemonade API rules for retired sources
+  community.general.ufw:
+    rule: allow
+    src: "{{ item }}"
+    port: "{{ workstation_firewall_lemonade_port | string }}"
+    proto: tcp
+    delete: true
+  loop: "{{ workstation_firewall_lemonade_retired_sources }}"
   when: "'inference' in group_names"
 
 - name: Allow NFS from forge-ops
