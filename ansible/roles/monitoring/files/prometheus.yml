@@ -141,7 +141,6 @@ scrape_configs:
           - https://radarr.bezaforge.dev       # Radarr
           - https://requests.bezaforge.dev     # Seerr
           - https://books.bezaforge.dev        # Calibre-Web
-          - https://chat.bezaforge.dev         # Open WebUI
           - https://langfuse.bezaforge.dev     # LangFuse
           # learncast: the root is a 403 by design (listing off), and so is an
           # empty site directory, so probe the feed itself. 200 means podcast

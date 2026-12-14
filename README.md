@@ -95,7 +95,6 @@ Secrets live in ansible-vault files and are injected three ways depending on the
 | OpenProject | Project and work tracking |
 | NetBox | Source of truth for devices, cabling, IPAM, VMs and services |
 | LangFuse | LLM observability (ClickHouse, Redis, MinIO) |
-| Open WebUI | Shared chat UI for local models |
 | Lemonade and ComfyUI | Local LLM and image-generation inference on the GPU |
 | File Browser | The file share and the Drive copy from any browser, the phone included |
 | Home Assistant | The house's lights, thermostat and TVs, and the wall-tablet dashboard |

@@ -234,10 +234,9 @@ compose_services:
   - netbox
   - langfuse
   - homepage
-  # Open WebUI — shared chat UI. It fronted Ollama on forge-ai, gone since
-  # 2026-12-05; whether it moves to Lemonade or goes is #2007. Env-var service: secret in .env (open_webui_secret_key,
-  # vault), non-secrets inline in the compose. FORGE-53.
-  - open-webui
+  # open-webui removed 2026-12-13 (#2007): unused since September, and its
+  # Ollama on forge-ai was gone. Lemonade on forge-station has its own chat
+  # page. Its last data is on the backup pool under open-webui/.
   # Calibre-Web-Automated — ebook library + reader. Simple service (no
   # secrets; admin is set in the UI, not env). Re-introduces ebooks to
   # BezaForge after the Kavita retirement (FORGE-16); web-upload workflow.

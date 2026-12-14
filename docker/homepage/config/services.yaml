@@ -16,11 +16,6 @@
         description: LLM observability + tracing
         icon: langfuse.png
         siteMonitor: https://langfuse.bezaforge.dev
-    - Open WebUI:
-        href: https://chat.bezaforge.dev
-        description: Unified chat UI
-        icon: open-webui.png
-        siteMonitor: https://chat.bezaforge.dev
 
 - Observability:
     - Grafana:

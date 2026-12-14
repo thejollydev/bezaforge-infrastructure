@@ -56,8 +56,9 @@ workstation_firewall_ssh_sources:
 # Inference API (Lemonade): hosts in the `inference` group
 # ------------------------------------------------------------
 # Lemonade replaces Ollama as the inference engine. The port is Lemonade's
-# documented default; it is confirmed when Lemonade is built (#1970). Open
-# WebUI on forge-ops calls it, from either of forge-ops' addresses.
+# documented default; it is confirmed when Lemonade is built (#1970).
+# forge-ops was let in for Open WebUI, retired 2026-12-13 (#2007); nothing
+# on forge-ops calls it now.
 # Ollama's port (11434) is not opened: Lemonade replaced Ollama here.
 workstation_firewall_lemonade_port: "{{ lemonade_port | default(13305) }}"
 workstation_firewall_lemonade_sources:

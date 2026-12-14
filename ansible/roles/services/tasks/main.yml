@@ -107,7 +107,7 @@
     owner: "{{ bezaforge_admin_user }}"
     group: "{{ bezaforge_admin_user }}"
     mode: "0644"
-  loop: "{{ compose_services | intersect(['langfuse', 'homepage', 'open-webui', 'cloudflare-ddns', 'umami']) }}"
+  loop: "{{ compose_services | intersect(['langfuse', 'homepage', 'cloudflare-ddns', 'umami']) }}"
 
 # LangFuse's ClickHouse reads this from config.d (bind-mounted by the compose
 # file). It turns off the system log tables that grow without a TTL (#1334).
@@ -156,7 +156,7 @@
     owner: "{{ bezaforge_admin_user }}"
     group: "{{ bezaforge_admin_user }}"
     mode: "0600"
-  loop: "{{ compose_services | intersect(['netbox', 'langfuse', 'homepage', 'open-webui', 'cloudflare-ddns', 'umami']) }}"
+  loop: "{{ compose_services | intersect(['netbox', 'langfuse', 'homepage', 'cloudflare-ddns', 'umami']) }}"
 
 # --- Umami and its Cloudflare Tunnel ---
 # Umami's tracker is the one thing on this fleet the internet can reach,
