@@ -38,11 +38,18 @@ gpu_amd_multilib_packages:
 # install under /opt/rocm; rocm-core adds /opt/rocm/bin to PATH through
 # /etc/profile.d. Lemonade downloads its own llama.cpp build (roles/lemonade).
 # No HSA_OVERRIDE_GFX_VERSION: gfx1100 is a supported target.
+#
+# rocblas and hipblas are for Lemonade's llama.cpp ROCm build, which links
+# librocblas.so.5 and libhipblas.so.3 from the system's ROCm (Lemonade's
+# llamacpp.prefer_system) and is built for ROCm 10.2, Arch's version.
+# Without them it lists no devices and runs on the CPU (2026-12-13, #1970).
 gpu_amd_compute_packages:
   - rocm-hip-runtime
   - rocm-opencl-runtime
   - rocminfo
   - rocm-smi-lib
+  - rocblas
+  - hipblas
 
 # Tools to check the stack by hand: vulkaninfo, vainfo, glxinfo, a GPU monitor.
 gpu_amd_tools_packages:
