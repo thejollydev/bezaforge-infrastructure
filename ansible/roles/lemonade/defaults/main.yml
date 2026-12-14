@@ -37,7 +37,7 @@ lemonade_port: 13305
 # Settings this role owns, merged into config.json. Keys not listed are
 # left as Lemonade or `lemonade config set` put them.
 lemonade_settings:
-  # Every interface, so the laptop can reach it as well as this machine. The
+  # Every interface, so the laptop and the phone reach it over WireGuard. The
   # host firewall (roles/workstation-firewall) limits who may.
   host: "0.0.0.0"
   # One model on the card at a time: 20 GB shared with games and ComfyUI.
