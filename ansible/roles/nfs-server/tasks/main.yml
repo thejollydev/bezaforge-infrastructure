@@ -37,13 +37,14 @@
 
 # A bind mount in fstab, so it is back after a reboot before nfs-server
 # starts: systemd orders the mount after the filesystem its source is on.
-- name: Create the bind mounts' mount points
+# No owner or mode: once the bind is mounted, the mount point is the
+# source directory itself, and setting either would rewrite the source.
+# That made forge-station's ~/Projects root's (2026-12-08), so Syncthing
+# could no longer change anything at the top of the folder.
+- name: Create the bind mounts' mount points  # noqa: risky-file-permissions
   ansible.builtin.file:
     path: "{{ item.path }}"
     state: directory
-    owner: root
-    group: root
-    mode: "0755"
   loop: "{{ nfs_server_bind_mounts }}"
   loop_control:
     label: "{{ item.path }}"
