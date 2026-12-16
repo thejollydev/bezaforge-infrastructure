@@ -76,3 +76,24 @@ homeassistant_bunker_gateway: 10.10.40.1
 homeassistant_bunker_address: ""
 # Locally administered (the 02 prefix), so it can collide with no vendor's.
 homeassistant_bunker_mac: ""
+
+# A second leg on IoT (VLAN 30, ADR-0022), for the lights and other devices
+# moved off The Bunker. It rides the same port, tagged: the parent is the
+# VLAN subinterface <homeassistant_bunker_parent>.<vlan>, which Docker's
+# macvlan driver creates when the network is created and removes with it, so
+# roles/network needs nothing for it. The gateway port must carry the VLAN
+# tagged (Omada: the IoT network's port selection includes it). Everything
+# said above about the Bunker address holds for this one too: the host
+# cannot reach it, and 8123 on it bypasses the host's firewall, which here
+# lets every IoT device reach Home Assistant's login page. IoT can reach
+# nothing else of ours (gateway rule "IoT Isolation"), and devices that push
+# to Home Assistant need exactly this.
+#
+# Leave homeassistant_iot_vlan empty for no IoT leg. The address goes outside
+# IoT's DHCP pool (10.10.30.100-200).
+homeassistant_iot_ifname: iot
+homeassistant_iot_vlan: ""
+homeassistant_iot_subnet: 10.10.30.0/24
+homeassistant_iot_gateway: 10.10.30.1
+homeassistant_iot_address: ""
+homeassistant_iot_mac: ""

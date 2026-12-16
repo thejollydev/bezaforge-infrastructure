@@ -189,6 +189,10 @@ homeassistant_manage: true
 homeassistant_bunker_parent: enp43s0
 homeassistant_bunker_address: 10.10.40.20
 homeassistant_bunker_mac: "02:42:0a:0a:28:14"
+# And one on IoT, tagged on the same port (ADR-0022).
+homeassistant_iot_vlan: 30
+homeassistant_iot_address: 10.10.30.20
+homeassistant_iot_mac: "02:42:0a:0a:1e:14"
 
 # ------------------------------------------------------------
 # Jellyfin (roles/jellyfin) and the seedbox (roles/seedbox), #2061

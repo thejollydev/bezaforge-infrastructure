@@ -17,6 +17,22 @@
       host_vars/{{ inventory_hostname }}.
     quiet: true
 
+- name: Require Home Assistant's place on IoT
+  ansible.builtin.assert:
+    that:
+      - homeassistant_iot_vlan | string is match('^[0-9]{1,4}$')
+      - homeassistant_iot_subnet is match('^([0-9]+\\.){3}0/24$')
+      - homeassistant_iot_address is match('^' ~ (homeassistant_iot_subnet | regex_replace('0/24$', '') | regex_escape) ~ '[0-9]{1,3}$')
+      - homeassistant_iot_mac is match('^02(:[0-9a-f]{2}){5}$')
+      - homeassistant_iot_mac != homeassistant_bunker_mac
+    fail_msg: >-
+      With homeassistant_iot_vlan set, set homeassistant_iot_address (inside
+      {{ homeassistant_iot_subnet }}, a /24) and homeassistant_iot_mac (a
+      lowercase, locally administered 02:xx:xx:xx:xx:xx, not the Bunker one)
+      in host_vars/{{ inventory_hostname }}.
+    quiet: true
+  when: homeassistant_iot_vlan | string | length > 0
+
 # ------------------------------------------------------------
 # The port to The Bunker
 # ------------------------------------------------------------
@@ -254,7 +270,8 @@
 # Home Assistant keeps the network adapters it uses in .storage/core.network,
 # which it writes only when they are changed in the UI; with no file it picks
 # the adapter holding the default route, bezaforge-net (defaults/main.yml).
-# The role makes the Bunker interface, by its fixed name, the only one. Like
+# The role makes the Bunker interface, and the IoT one when there is an IoT
+# leg, by their fixed names, the only ones. Like
 # the HTTP settings above, the file is Home Assistant's own: an existing one
 # must have the layout this role knows, and Home Assistant is stopped while
 # it is written, since it saves its settings back from memory.
@@ -267,6 +284,18 @@
     homeassistant_bunker_if.rc != 0
     or (homeassistant_bunker_address ~ '/') not in homeassistant_bunker_if.stdout
   when: not ansible_check_mode or homeassistant_compose_file.stat.exists
+
+- name: Require the IoT interface by its name
+  ansible.builtin.command:
+    argv: [docker, exec, homeassistant, ip, -o, -4, addr, show, dev, "{{ homeassistant_iot_ifname }}"]
+  register: homeassistant_iot_if
+  changed_when: false
+  failed_when: >-
+    homeassistant_iot_if.rc != 0
+    or (homeassistant_iot_address ~ '/') not in homeassistant_iot_if.stdout
+  when:
+    - homeassistant_iot_vlan | string | length > 0
+    - not ansible_check_mode or homeassistant_compose_file.stat.exists
 
 - name: Look for Home Assistant's adapter settings
   ansible.builtin.stat:
@@ -285,10 +314,11 @@
       {{ (homeassistant_network_raw.content | b64decode | from_json)
          if homeassistant_network_store_file.stat.exists
          else {'version': 1, 'minor_version': 1, 'key': 'core.network', 'data': {}} }}
+    adapters: "{{ [homeassistant_bunker_ifname] + ([homeassistant_iot_ifname] if homeassistant_iot_vlan | string | length > 0 else []) }}"
   ansible.builtin.set_fact:
     homeassistant_network_current: "{{ current }}"
     homeassistant_network_wanted: >-
-      {{ current | combine({'data': {'configured_adapters': [homeassistant_bunker_ifname]}}, recursive=true) }}
+      {{ current | combine({'data': {'configured_adapters': adapters}}, recursive=true) }}
 
 - name: Require the layout this role knows
   ansible.builtin.assert:
@@ -301,7 +331,7 @@
       has changed it: check the file and update this role before deploying.
     quiet: true
 
-- name: Make The Bunker Home Assistant's adapter
+- name: Make The Bunker (and IoT) Home Assistant's adapters
   when: homeassistant_network_wanted != homeassistant_network_current
   block:
     - name: Stop Home Assistant to change it

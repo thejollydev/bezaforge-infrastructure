@@ -15,6 +15,18 @@ networks:
         - subnet: {{ homeassistant_bunker_subnet }}
           gateway: {{ homeassistant_bunker_gateway }}
           ip_range: {{ homeassistant_bunker_address }}/32
+{% if homeassistant_iot_vlan | string | length > 0 %}
+  # IoT, tagged on the same port. Docker creates the VLAN subinterface.
+  iot:
+    driver: macvlan
+    driver_opts:
+      parent: {{ homeassistant_bunker_parent }}.{{ homeassistant_iot_vlan }}
+    ipam:
+      config:
+        - subnet: {{ homeassistant_iot_subnet }}
+          gateway: {{ homeassistant_iot_gateway }}
+          ip_range: {{ homeassistant_iot_address }}/32
+{% endif %}
 
 services:
   homeassistant:
@@ -52,6 +64,12 @@ services:
         interface_name: {{ homeassistant_bunker_ifname }}
         ipv4_address: {{ homeassistant_bunker_address }}
         mac_address: "{{ homeassistant_bunker_mac }}"
+{% if homeassistant_iot_vlan | string | length > 0 %}
+      iot:
+        interface_name: {{ homeassistant_iot_ifname }}
+        ipv4_address: {{ homeassistant_iot_address }}
+        mac_address: "{{ homeassistant_iot_mac }}"
+{% endif %}
     # No ports: Traefik reaches it over bezaforge-net. The Bunker address
     # also answers on 8123 (defaults/main.yml says why).
     labels:
