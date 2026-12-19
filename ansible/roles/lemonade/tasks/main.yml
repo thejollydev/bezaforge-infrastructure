@@ -157,7 +157,8 @@
   check_mode: false
 
 # The first column of each line is the model's name. A catalogue model is
-# pulled by its name; one from a checkpoint registers under its user.* name.
+# pulled by its name; one from a checkpoint is pulled as user.<name> and
+# listed without the user. prefix, so the prefix is dropped to compare.
 - name: Download the models this host serves
   ansible.builtin.command:
     argv: >-
@@ -170,7 +171,7 @@
   loop: "{{ lemonade_models }}"
   loop_control:
     label: "{{ _name }}"
-  when: _name not in (lemonade_downloaded.stdout_lines | map('regex_replace', '\\s.*$', '') | list)
+  when: (_name | regex_replace('^user\\.', '')) not in (lemonade_downloaded.stdout_lines | map('regex_replace', '\\s.*$', '') | list)
   async: "{{ lemonade_pull_timeout }}"
   poll: 30
   changed_when: true
