@@ -8,6 +8,10 @@
 #           owner: a failure, a held kernel, a skipped night, a reboot
 #   notify  report what is waiting, and change nothing
 #
+# Global npm packages in auto_update_npm_packages, such as Codex, are
+# updated (apply) or reported (notify) as well: pacman and apt never see
+# them.
+#
 # Never reboots. Reports go to Discord; a run with nothing to say posts
 # nothing. The log is in the journal:
 #   journalctl -u bezaforge-auto-update.service
@@ -25,6 +29,7 @@ NEWS_ACK="${STATE_DIR}/news-acknowledged"
 ENV_FILE=/etc/bezaforge/auto-update.env
 WAIT_UNITS=({% for u in auto_update_wait_units %}"{{ u }}" {% endfor %})
 DEADLINE="{{ auto_update_deadline }}"
+NPM_PACKAGES=({% for p in auto_update_npm_packages %}"{{ p }}" {% endfor %})
 {% if ansible_facts['os_family'] == 'Archlinux' %}
 AUR_USER="{{ workstation_user }}"
 AUR="{{ auto_update_aur | bool | lower }}"
@@ -85,6 +90,26 @@ reboot_reason() {
 }
 
 # ------------------------------------------------------------
+# Global npm packages that are behind: one "name current latest" line each.
+# npm outdated exits 1 when anything is behind, so its status means nothing.
+# ------------------------------------------------------------
+npm_outdated() {
+    (( ${#NPM_PACKAGES[@]} == 0 )) && return 0
+    command -v npm > /dev/null || return 0
+    npm outdated -g --json "${NPM_PACKAGES[@]}" 2> /dev/null | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+for name, v in data.items():
+    if v.get("current") and v.get("latest") and v["current"] != v["latest"]:
+        print(name, v["current"], v["latest"])
+'
+    return 0
+}
+
+# ------------------------------------------------------------
 # notify: say what is waiting, change nothing
 # ------------------------------------------------------------
 if [[ "${MODE}" == "notify" ]]; then
@@ -101,15 +126,20 @@ if [[ "${MODE}" == "notify" ]]; then
         how='`sudo apt update && sudo apt upgrade`'
     fi
     reason="$(reboot_reason)"
+    npm_waiting="$(npm_outdated)"
     msg=""
     if (( repo + aur > 0 )); then
         msg="**${HOST}**: ${repo} package update(s)"
         (( aur > 0 )) && msg+=" and ${aur} AUR update(s)"
         msg+=" waiting. ${how}"
     fi
+    while read -r name current latest; do
+        [[ -n "${name}" ]] || continue
+        msg+="${msg:+$'\n'}**${HOST}**: ${name} ${current} → ${latest} waiting. \`sudo npm install -g ${name}@latest\`"
+    done <<< "${npm_waiting}"
     [[ -n "${reason}" ]] && msg+="${msg:+$'\n'}**${HOST}** needs a reboot: ${reason}."
     [[ -n "${msg}" ]] && notify "${msg}"
-    log "notify: ${repo} repository, ${aur} AUR, reboot: ${reason:-no}"
+    log "notify: ${repo} repository, ${aur} AUR, npm: ${npm_waiting:-none}, reboot: ${reason:-no}"
     exit 0
 fi
 
@@ -203,11 +233,24 @@ else
     summary+=("${pending} package(s) updated")
 fi
 
+# After the system packages, so npm runs on the node they just installed.
+# A failure is reported and the run goes on: it holds back only that package.
+while read -r name current latest; do
+    [[ -n "${name}" ]] || continue
+    log "npm install -g ${name}@latest"
+    if npm install -g "${name}@latest" < /dev/null > "${OUT}" 2>&1; then
+        summary+=("npm: ${name} ${current} → ${latest}")
+    else
+        cat "${OUT}"
+        summary+=("npm: ${name} failed to update and stays at ${current}: $(tail -n 1 "${OUT}")")
+    fi
+done < <(npm_outdated)
+
 reason="$(reboot_reason)"
 log "done: ${summary[*]}; reboot: ${reason:-no}"
 msg=""
 for s in "${summary[@]}"; do
-    [[ "${s}" == held* ]] && msg+="**${HOST}**: ${s}."$'\n'
+    [[ "${s}" == held* || "${s}" == npm:* ]] && msg+="**${HOST}**: ${s#npm: }."$'\n'
 done
 [[ -n "${reason}" ]] && msg+="**${HOST}** needs a reboot: ${reason}. It will not reboot by itself."
 [[ -n "${msg}" ]] && notify "${msg}"

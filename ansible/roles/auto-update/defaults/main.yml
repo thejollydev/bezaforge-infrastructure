@@ -35,5 +35,11 @@ auto_update_aur: true
 # (roles/os-update). Empty on a machine without ZFS.
 auto_update_zfs_kernels: []
 
+# Global npm packages to keep current, by name as npm installs them. pacman
+# and apt never see these, so without this they stay at the version first
+# installed. apply updates each one to npm's latest and says so in Discord;
+# notify says when one is waiting. Empty on a machine without npm.
+auto_update_npm_packages: []
+
 # Where reports go: the Discord webhook Grafana alerts through.
 auto_update_discord_webhook_url: "{{ hostvars['forge-ops'].grafana_discord_webhook_url }}"

@@ -29,3 +29,10 @@ ansible_ssh_use_tty: false
 ssh_server_authorized_keys:
   # The phone, Termux, made 2026-12-13.
   - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID4zc/MWoloaZtGE9anzpR0OWM69CATW2OZ19xXVyaT2 pixel-termux
+
+# The global npm packages roles/ai-tools installs, kept current by the
+# nightly update (roles/auto-update), which pacman and the AUR cannot do for
+# them: Codex sat at the version first installed (#2005). forge-station
+# updates them; the laptop, in notify mode, reports when one is waiting.
+auto_update_npm_packages:
+  - "@openai/codex"
