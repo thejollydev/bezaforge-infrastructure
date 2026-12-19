@@ -66,10 +66,18 @@ remote_desktop_open_keyring: "{{ remote_desktop_autologin }}"
 # default is 3389. SystemUserEnabled lets the account log in over RDP with
 # its own system password through PAM, so no separate RDP user or KWallet
 # password has to be created by hand.
+#
+# ExclusiveMode (KRdp 6.8): while a client is connected, the host's own
+# monitors are taken out of the desktop and KRdp gives the session virtual
+# screens sized to the client's display, so the laptop sees one screen at its
+# native resolution instead of the ultrawide and the 4K scaled down. On
+# disconnect the monitors come back and windows return to where they were.
+# KRdp reads it when it starts, so a change takes effect at the next login.
 remote_desktop_krdp_port: 3389
 remote_desktop_krdp_settings:
   Autostart: "true"
   SystemUserEnabled: "true"
+  ExclusiveMode: "true"
   ListenPort: "{{ remote_desktop_krdp_port }}"
   Certificate: "{{ remote_desktop_krdp_certificate }}"
   CertificateKey: "{{ remote_desktop_krdp_certificate_key }}"
