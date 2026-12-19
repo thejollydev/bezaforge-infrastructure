@@ -1,0 +1,82 @@
+# Local AI models to Blu-ray
+
+The models Lemonade keeps on forge-station are copied to Blu-ray, as a hard
+copy for use without the internet (#2104). A set is replaced when better
+models come out, so the discs are ordinary BD-R, not archival M-DISC.
+
+- **The drive**: a USB Blu-ray writer, a Panasonic UJ-272 in a generic case
+  (CB31005), plugged into forge-station when a set is burned. It writes BD-R,
+  dual-layer included. `roles/disc-burning` installs xorriso and puts the
+  workstation user in the `optical` group, which takes effect at the next
+  login.
+- **The discs**: BD-R DL, 50 GB (46.6 GB usable), by default. `--disc bd25`
+  or `--disc bd100` plan for the others.
+- **The models**: every GGUF file in Lemonade's store, `/srv/models/lemonade`,
+  the ones `lemonade_models` downloads (`roles/lemonade`). A file over
+  4000 MiB is cut into numbered pieces, and a model larger than a disc spans
+  two.
+
+## Burn a set
+
+From the repository root on forge-station:
+
+```bash
+scripts/models-to-disc.py plan
+```
+
+It prints which model goes on which disc and saves the layout. Label each disc
+with the set's id and its number as it is burned. Then, one blank disc at a
+time:
+
+```bash
+scripts/models-to-disc.py burn 1
+```
+
+The first run hashes every model file, a few minutes for the whole store, and
+caches the result. Writing runs at about 6x, roughly 25 MB/s, so a full
+dual-layer disc takes around half an hour; the drive is on USB 2, which is
+about as fast. After writing, the disc is read back against the MD5 sums
+xorriso recorded on it, and ejected. A disc that does not check out says so:
+burn that number again on a new disc.
+
+A disc already in the drive can be checked at any time:
+
+```bash
+scripts/models-to-disc.py verify
+```
+
+## The software disc
+
+One disc holds what runs the models on another computer: llama.cpp's newest
+stable release, its x64 builds for Linux and Windows (CPU, Vulkan, ROCm and
+both CUDA lines with their runtimes), the Apple Silicon build and the source,
+and LM Studio's installers for Linux, Windows and Apple Silicon. About 6.5 GB.
+They are kept in `/srv/models/software`, one folder per version
+(`roles/disc-burning`, `disc_burning_software_dir`).
+
+```bash
+scripts/models-to-disc.py software fetch
+```
+
+```bash
+scripts/models-to-disc.py software burn
+```
+
+`fetch` downloads the newest of each that is not already there, checking
+llama.cpp's files against the SHA-256 GitHub publishes for them. `burn` writes
+the newest folder of each, with a README saying which build is for which
+computer, and checks the disc as a model disc is checked. Older versions can be
+deleted from the folder once a newer disc is burned.
+
+LM Studio's documentation says it runs offline once it has models, but not
+whether its first launch downloads its engine. llama.cpp on the same disc
+needs nothing.
+
+## Restore
+
+Each disc's `README.txt` says what is in the set, which discs hold each model,
+and how to restore it, on Linux, macOS or Windows: copy the `models/` folder of
+every disc that holds the model into one folder, run `restore.sh` (or
+`restore.ps1`) on that folder to join the pieces, and it checks each file
+against `MODELS.sha256`. The software to run them is on the separate software
+disc.

@@ -58,13 +58,15 @@
 - name: Keep Lemonade's models in {{ lemonade_hub_cache }}
   when: lemonade_hub_cache | length > 0
   block:
+    # Readable by every user, so the workstation user can copy the models to
+    # disc (scripts/models-to-disc.py, #2104). They are public downloads.
     - name: Create Lemonade's model store
       ansible.builtin.file:
         path: "{{ lemonade_hub_cache }}"
         state: directory
         owner: lemonade
         group: lemonade
-        mode: "0750"
+        mode: "0755"
 
     - name: Create lemond's drop-in directory
       ansible.builtin.file:
@@ -154,11 +156,21 @@
   changed_when: false
   check_mode: false
 
-# The first column of each line is the model's name.
+# The first column of each line is the model's name. A catalogue model is
+# pulled by its name; one from a checkpoint registers under its user.* name.
 - name: Download the models this host serves
-  ansible.builtin.command: lemonade pull {{ item }}
+  ansible.builtin.command:
+    argv: >-
+      {{ ['lemonade', 'pull', _name]
+         + (['--checkpoint', 'main', item.checkpoint,
+             '--recipe', item.recipe | default('llamacpp')]
+            if item is mapping else []) }}
+  vars:
+    _name: "{{ item.name if item is mapping else item }}"
   loop: "{{ lemonade_models }}"
-  when: item not in (lemonade_downloaded.stdout_lines | map('regex_replace', '\\s.*$', '') | list)
+  loop_control:
+    label: "{{ _name }}"
+  when: _name not in (lemonade_downloaded.stdout_lines | map('regex_replace', '\\s.*$', '') | list)
   async: "{{ lemonade_pull_timeout }}"
   poll: 30
   changed_when: true
