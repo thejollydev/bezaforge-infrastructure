@@ -7,7 +7,8 @@
 #
 # ⚠️ INSTALL-IF-ABSENT, NEVER CONVERGE-TO-VERSION.
 # What comes from pacman or the AUR updates with the system, Antigravity 2.0
-# and agy update themselves, and the npm tools are upgraded by hand. If these
+# and agy update themselves, and the nightly update (roles/auto-update) keeps
+# the npm tools current through auto_update_npm_packages. If these
 # tasks asserted a version they would DOWNGRADE an updated install on every
 # playbook run, so every guard keys on "is it installed", never on "is it
 # version X". The uv tools are the one exception, and only in the upgrade
