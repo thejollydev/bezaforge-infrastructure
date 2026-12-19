@@ -1,0 +1,21 @@
+---
+# See defaults/main.yml.
+
+- name: Install the disc-writing tools
+  community.general.pacman:
+    name: "{{ disc_burning_packages }}"
+    state: present
+
+- name: Give the workstation user the optical drive
+  ansible.builtin.user:
+    name: "{{ workstation_user }}"
+    groups: "{{ disc_burning_group }}"
+    append: true
+
+- name: Create the folder for the software disc
+  ansible.builtin.file:
+    path: "{{ disc_burning_software_dir }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"

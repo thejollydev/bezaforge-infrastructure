@@ -478,6 +478,19 @@
     - role: comfyui
       tags: comfyui
 
+# Blu-ray writing for the hard copy of the local AI models (#2104).
+- name: Workstations, disc burning
+  hosts: disc_burning
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
+  roles:
+    - role: disc-burning
+      tags: disc-burning
+
 # Games and game streaming (forge-station), after gpu-amd for the 32-bit
 # Vulkan drivers Steam needs and after the desktop for its user session.
 - name: Workstations, gaming

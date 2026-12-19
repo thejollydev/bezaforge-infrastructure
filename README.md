@@ -69,7 +69,7 @@ About seventy roles take a fresh Debian or Arch install to a working machine. On
 | DNS | `adguard`, `dnsmasq`, `dns-client` |
 | Observability | `monitoring` (Prometheus, Grafana with dashboards and alert rules in version control, Loki, Promtail, cAdvisor, blackbox exporter), `node-exporter`, `host-watch`, `pagecache-watch`, `mail-relay`, `deploy-stamp`, `health-check` |
 | Storage and backups | `zfs`, `sanoid`, `nfs-server`, `fileshare`, `restic-gcs`, `gdrive-replica`, `db-dumps`, `minio-exports`, `postgres-major`, `syncthing`, `git-mirror-sync`, `sata-lpm`, `no-sleep` |
-| Inference and gaming | `gpu-amd`, `lemonade`, `comfyui`, `gaming` (Steam and Sunshine game streaming) |
+| Inference and gaming | `gpu-amd`, `lemonade`, `comfyui`, `disc-burning` (Blu-ray copies of the models), `gaming` (Steam and Sunshine game streaming) |
 | Workstations | `base`, `networking`, `workstation-firewall`, `aur-audit`, `desktop-kde`, `apps`, `apps-aur`, `audio`, `bluetooth`, `printing`, `shell`, `terminal`, `editor`, `dev-tools`, `ai-tools`, `dotfiles`, `insync`, `drive-rclone`, `control-node`, `remote-desktop`, `gpu-nvidia`, `hardware` |
 
 Secrets live in ansible-vault files and are injected three ways depending on the service: Jinja2-templated compose files, templated `.env` files, or no secrets at all. Personal values such as account names are variables whose values are encrypted, so the public tree carries only their names.
@@ -124,6 +124,7 @@ The Radeon RX 7900 XT (Navi 31, gfx1100) sits in the workstation and is used dir
 
 - **Lemonade**, AMD's open-source inference server, runs language models on the card with llama.cpp and speaks the OpenAI-style, Anthropic-style and Ollama-style APIs on one port.
 - **ComfyUI** generates images on the same card.
+- **The models are also kept on Blu-ray**, with the software to run them, so they stay usable without the internet (`scripts/models-to-disc.py`).
 - **Sunshine** streams games from it to a television.
 
 No inference leaves the building.

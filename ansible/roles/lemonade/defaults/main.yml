@@ -72,14 +72,43 @@ lemonade_gpu_groups:
   - render
   - video
 
-# Models Lemonade keeps downloaded, by the names `lemonade list` shows.
-# The role pulls any that are missing and never removes one. Gemma 4 26B
-# (the A4B mixture of experts, 18.1 GB) is the model writing-check's
-# proofreading was tuned on under Ollama (gemma4:26b), chosen for it and as
-# the general model on 2026-12-08 (#1970). It nearly fills the 20 GB card,
-# which max_loaded_models and auto_evict above account for.
+# Models Lemonade keeps downloaded. The role pulls any that are missing and
+# never removes one. An entry is either a name from Lemonade's catalogue, as
+# `lemonade list` shows it, or, for a model the catalogue lacks, a mapping:
+#   name:       the name it registers under, user.<something>
+#   checkpoint: owner/repo:<quant or file.gguf> on Hugging Face
+#   recipe:     the backend, llamacpp for a GGUF (the default)
+#
+# Gemma 4 26B (the A4B mixture of experts, 18.1 GB) is the model
+# writing-check's proofreading was tuned on under Ollama (gemma4:26b), chosen
+# for it and as the general model on 2026-12-08 (#1970). It nearly fills the
+# 20 GB card, which max_loaded_models and auto_evict above account for.
+#
+# The rest are kept so capable models are on hand without the internet
+# (#2104): the strongest open-weight models of December 2026 that run on this
+# card, or on the card and system RAM, and one small enough for anything.
+# Sizes are the downloads. They are the working copies; the hard copy kept
+# away from the machine is #2104's.
 lemonade_models:
   - Gemma-4-26B-A4B-it-GGUF
+  # Qwen 4, 35B mixture of experts (3B active), Apache 2.0, 2026-12-03: 37 GB,
+  # so part of it runs from system RAM.
+  - Qwen4-35B-A3B-GGUF
+  # Qwen 3.8 27B, dense, Apache 2.0, 2026-08: 19 GB, fits the card.
+  - Qwen3.8-27B-GGUF
+  # Gemma 4 31B, Google's largest dense Gemma 4, Apache 2.0: 20 GB.
+  - Gemma-4-31B-it-GGUF
+  # OpenAI's gpt-oss 20B in its native MXFP4, Apache 2.0: 12 GB, small
+  # enough for the laptop's 8 GB card with system RAM.
+  - gpt-oss-20b-mxfp4-GGUF
+  # Gemma 4 E4B, Apache 2.0: 6 GB, runs on nearly anything, CPU included.
+  - Gemma-4-E4B-it-GGUF
+  # OpenAI's gpt-oss 120B, native MXFP4, Apache 2.0: 63 GB in one file, from
+  # llama.cpp's own repository. It needs the card and most of system RAM, so
+  # it is kept more than used here.
+  - name: user.gpt-oss-120b-GGUF
+    checkpoint: ggml-org/gpt-oss-120b-GGUF:gpt-oss-120b-MXFP4.gguf
+    recipe: llamacpp
 
 # How long a model download may take, in seconds, before the run gives up.
 lemonade_pull_timeout: 7200

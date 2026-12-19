@@ -1,0 +1,26 @@
+---
+# ============================================================
+# disc-burning role: write data to Blu-ray from a workstation (#2104)
+#
+# forge-station keeps the local AI models on disc as a hard copy, kept for
+# use without the internet (scripts/models-to-disc.py,
+# docs/runbooks/models-to-disc.md). The drive is a USB Blu-ray writer, a
+# Panasonic UJ-272 inside a generic CB31005 case, plugged in when a set is
+# burned.
+#
+# xorriso (libisoburn) writes the discs and checks them afterwards against
+# the MD5 sums it records on each one; it needs nothing else. Access to the
+# drive is by the optical group rather than logind's seat access, which
+# follows whoever is at the screen and so leaves out a remote session. Joining
+# the group takes effect at the user's next login.
+# ============================================================
+
+disc_burning_packages:
+  - libisoburn
+
+disc_burning_group: optical
+
+# Where scripts/models-to-disc.py keeps the software for the software disc
+# (llama.cpp and LM Studio), owned by the workstation user. On forge-station
+# it is on the models drive, out of the snapshots of / and /home.
+disc_burning_software_dir: /srv/models/software
