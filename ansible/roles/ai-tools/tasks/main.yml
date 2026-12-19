@@ -438,6 +438,16 @@
     state: present
   loop: "{{ ai_tools_npm_packages }}"
 
+# ~/.local/bin comes before /usr/bin on the PATH, so any codex left there
+# hides the one installed above, which the nightly update keeps current. On
+# 2026-12-06 a stray standalone 0.149 there kept the laptop on an old Codex
+# (#2005). Whatever is at that path is removed (the owner's choice, 2026-12-19).
+- name: Remove a stray Codex that would hide the managed one
+  become: false
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.local/bin/codex"
+    state: absent
+
 # ------------------------------------------------------------
 # uv tools: Never4gA and brand-kit
 # ------------------------------------------------------------
