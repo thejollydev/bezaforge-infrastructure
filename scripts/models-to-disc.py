@@ -558,7 +558,7 @@ def cmd_verify(args):
         out.append(line)
         if m := re.search(r"Media summary: .*?(\d+) data blocks", line):
             total = int(m.group(1))
-        elif m := re.search(r"(\d+) blocks read in (\d+) seconds = ([\d.]+)x", line):
+        elif m := re.search(r"(\d+) blocks read in (\d+) seconds [=,] ([\d.]+)x", line):
             done, secs = int(m.group(1)), int(m.group(2))
             pct = 100 * done / total if total else 0
             if int(pct) != last or done >= total:
