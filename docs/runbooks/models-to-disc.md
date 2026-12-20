@@ -40,8 +40,8 @@ and 0.0x meanwhile: that is normal. For 6x BD-R DL discs the UJ-272 offers
 the fastest. Disc 1 of the first set, burned before it asked and without the
 power cable, wrote at 2.1x, about 9.5 MB/s, and took about 80 minutes. After writing, the whole disc is read back against the
 MD5 xorriso recorded for the session as it burned, with a progress line, and
-ejected. The read-back of disc 1 took about 57 minutes, so a full disc takes
-about two hours and twenty minutes in all. A disc that does not check out says
+ejected. The drive reads these discs back at about 3x, so the check of a full
+disc takes about an hour, and a disc about two and a half hours in all. A disc that does not check out says
 so: burn that number again on a new disc.
 
 The drive came with a separate USB-C to USB-A power cable, and the maker
