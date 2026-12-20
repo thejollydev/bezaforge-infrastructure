@@ -27,7 +27,7 @@ whose files have changed since is refused: plan a new one.
 Every disc carries README.txt (what the set is and how to restore it),
 SHA256SUMS (each file on that disc), MODELS.sha256 (each whole model file of
 the set, for after joining) and restore.sh / restore.ps1. xorriso records an
-MD5 of every file as it burns, and `verify` reads the disc back against those.
+MD5 of the session as it burns, and `verify` reads the disc back against it.
 
 Hashes take a few minutes for the whole store, so they are cached in
 ~/.cache/models-to-disc/, keyed by each file's path, size and time.
@@ -38,6 +38,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -205,22 +206,42 @@ if command -v sha256sum >/dev/null; then sha256sum -c --ignore-missing "$sums"
 else shasum -a 256 -c --ignore-missing "$sums"; fi
 """
 
-RESTORE_PS1 = r"""# Joins the pieces of every split model file, for Windows. Run it in the
-# folder the discs' models\ folders were copied into:
+RESTORE_PS1 = r"""# Joins the pieces of every split model file and checks each model against
+# MODELS.sha256, for Windows. Run it in the folder the discs' models\ folders
+# were copied into:
 #   powershell -ExecutionPolicy Bypass -File restore.ps1 C:\path\to\models
 param([string]$Dir = ".")
-Set-Location $Dir
+$ErrorActionPreference = "Stop"
+$sums = Join-Path $PSScriptRoot "MODELS.sha256"
+Set-Location -LiteralPath $Dir
+if (-not (Test-Path -LiteralPath $sums)) { $sums = "MODELS.sha256" }
 Get-ChildItem -Recurse -Filter *.part001 | ForEach-Object {
   $base = $_.FullName -replace '\.part001$', ''
   Write-Host "joining $base"
   $out = [IO.File]::Create($base)
-  Get-ChildItem "$base.part*" | Sort-Object Name | ForEach-Object {
-    $in = [IO.File]::OpenRead($_.FullName); $in.CopyTo($out); $in.Close()
-    Remove-Item $_.FullName
-  }
+  Get-ChildItem -LiteralPath $_.DirectoryName -Filter ((Split-Path $base -Leaf) + ".part*") |
+    Sort-Object Name | ForEach-Object {
+      $in = [IO.File]::OpenRead($_.FullName); $in.CopyTo($out); $in.Close()
+      Remove-Item -LiteralPath $_.FullName
+    }
   $out.Close()
 }
-Write-Host "Check each file against MODELS.sha256 with: Get-FileHash <file> -Algorithm SHA256"
+# Only the models copied here are checked.
+$checked = 0; $bad = 0
+Get-Content -LiteralPath $sums | ForEach-Object {
+  if ($_ -match '^([0-9a-fA-F]{64})  (.+)$') {
+    $want = $Matches[1]; $file = $Matches[2]
+    if (Test-Path -LiteralPath $file) {
+      Write-Host -NoNewline "checking ${file}: "
+      $got = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+      $checked++
+      if ($got -ieq $want) { Write-Host "OK" } else { Write-Host "FAILED"; $bad++ }
+    }
+  }
+}
+if ($checked -eq 0) { Write-Host "none of the models in MODELS.sha256 is in this folder"; exit 1 }
+if ($bad -gt 0) { Write-Host "$bad model file(s) did NOT match: copy them off the discs again"; exit 1 }
+Write-Host "every model here matches"
 """
 
 
@@ -255,7 +276,7 @@ def readme(sid, n, discs, models, hs):
         "       Linux or macOS:  sh restore.sh <that folder>",
         "       Windows:         powershell -ExecutionPolicy Bypass -File restore.ps1 <that folder>",
         "     or by hand:  cat <name>.part??? > <name>   (Windows: copy /b <name>.part001+<name>.part002 <name>)",
-        "  3. restore.sh checks every joined file against MODELS.sha256.",
+        "  3. Both scripts check every joined file against MODELS.sha256.",
         "  4. Run it: llama-server -m <file>.gguf, and open http://127.0.0.1:8080.",
         "     A model in several files (-00001-of-00002.gguf) is opened by its",
         "     first file. A vision model's image reader is mmproj-*.gguf:",
@@ -425,7 +446,7 @@ def software_burn(args):
             xorriso(), "-outdev", args.device,
             "-volid", f"AI_SOFTWARE_{datetime.date.today():%Y%m%d}",
             "-joliet", "on", "-compliance", "joliet_long_names",
-            "-md5", "on", "-close", "on",
+            "-md5", "on", "-close", "on", "-speed", "4x",
             "-map", str(tmp / "README.txt"), "/README.txt",
             "-map", str(tmp / "SHA256SUMS"), "/SHA256SUMS",
             "-map", str(llama_dir), f"/{llama_dir.name}",
@@ -509,7 +530,7 @@ def cmd_burn(args):
             xorriso(), "-outdev", args.device,
             "-volid", f"MODELS_{sid.replace('-', '_')}_{args.number}"[:32],
             "-joliet", "on", "-compliance", "joliet_long_names",
-            "-md5", "on", "-close", "on",
+            "-md5", "on", "-close", "on", "-speed", "4x",
         ]
         for name in ("README.txt", "SHA256SUMS", "MODELS.sha256", "restore.sh", "restore.ps1"):
             argv += ["-map", str(tmp / name), f"/{name}"]
@@ -521,18 +542,57 @@ def cmd_burn(args):
     cmd_verify(args)
 
 
+N = r"[\d.]+[kmgt]?"
+
+
+def count(text):
+    """A block count as xorriso prints it, "9876543" or shortened "10.2m"."""
+    scale = {"k": 1024, "m": 1024**2, "g": 1024**3, "t": 1024**4}.get(text[-1].lower(), 1)
+    return int(float(text.rstrip("kmgtKMGT")) * scale)
+
+
 def cmd_verify(args):
-    print(f"checking every file on the disc in {args.device} against its recorded MD5")
-    # -md5 on before -indev, or the recorded sums are not loaded and nothing
-    # is checked: that is reported, and counted as a failure.
-    r = subprocess.run(
-        [xorriso(), "-return_with", "FAILURE", "32", "-md5", "on", "-indev", args.device,
-         "-check_md5_r", "FAILURE", "/", "--"],
-        capture_output=True, text=True,
+    print(f"reading the whole disc in {args.device} back against the MD5 recorded when it was burned")
+    # -check_media reads every block and compares it with the session MD5 tag
+    # the burn wrote (-md5 on), and unlike -check_md5_r it reports progress.
+    # -md5 on goes before -indev, or the tags are not looked for. A missing
+    # session tag counts as a failure: then nothing was compared.
+    p = subprocess.Popen(
+        [xorriso(), "-return_with", "FAILURE", "32", "-md5", "on", "-read_speed", "max",
+         "-indev", args.device,
+         "-check_media", "event=FAILURE", "chunk_size=64s", "async_chunks=16", "--"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
-    out = r.stdout + r.stderr
-    print("\n".join(line for line in out.splitlines() if "MD5" in line or "mismatch" in line.lower()))
-    if r.returncode or "Not a single file with MD5" in out or "MD5 MISMATCH" in out.upper():
+    out, total, last = [], 0, -1
+    for line in p.stdout:
+        out.append(line)
+        if m := re.search(r"Media summary: .*?(\d+) data blocks", line):
+            total = int(m.group(1))
+        elif m := re.search(rf"({N})(?: of ({N}))? blocks read in ([\d.]+) *(\w*)", line):
+            # xorriso's wording varies: "N of M blocks read in S s , X.Xx" on a
+            # drive, "N blocks read in S seconds" on an image, and past ten
+            # million blocks N and M are shortened, as in "10.2m". Anything
+            # not understood is shown as xorriso wrote it.
+            done, secs = count(m.group(1)), float(m.group(3))
+            total = count(m.group(2)) if m.group(2) else total
+            unit = m.group(4).lower()
+            secs *= 3600 if unit.startswith("h") else 60 if unit.startswith("m") else 1
+            pct = 100 * done / total if total else 0
+            if int(pct) != last or done >= total:
+                last = int(pct)
+                left = max(0, (total - done) * secs / done / 60) if done and total else 0
+                print(f"  {pct:5.1f}%  {done * 2048 / 1e9:5.1f} GB read, "
+                      f"{done * 2048 / secs / 1e6 if secs else 0:4.1f} MB/s, about {left:.0f} min left")
+        elif "blocks read" in line:
+            print("  " + line.strip())
+        elif "MD5" in line or "md5_" in line or "FAILURE" in line:
+            print(line.rstrip())
+    p.wait()
+    out = "".join(out)
+    bad = (p.returncode or "md5_mismatch" in out or "NON-MATCHING" in out
+           or "Found matching MD5 session tag" not in out
+           or re.search(r"Media region :.*, [-] ", out))
+    if bad:
         sys.exit("the disc did NOT check out: burn this disc again")
     print("the disc checks out")
     if not args.no_eject:

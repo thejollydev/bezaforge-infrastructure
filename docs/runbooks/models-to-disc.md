@@ -33,11 +33,28 @@ scripts/models-to-disc.py burn 1
 ```
 
 The first run hashes every model file, a few minutes for the whole store, and
-caches the result. Writing runs at about 6x, roughly 25 MB/s, so a full
-dual-layer disc takes around half an hour; the drive is on USB 2, which is
-about as fast. After writing, the disc is read back against the MD5 sums
-xorriso recorded on it, and ejected. A disc that does not check out says so:
-burn that number again on a new disc.
+caches the result. On a blank disc the drive spends a minute or two preparing
+it before writing starts, and the progress line sits at a few hundred blocks
+and 0.0x meanwhile: that is normal. The 6x BD-R DL discs in use are Ritek DR3 underneath (`Media product:` in
+`xorriso -outdev /dev/sr0 -toc`), and for those the UJ-272 offers 2x and 4x
+(`-list_speeds`), not the 6x on its box. Discs 1 to 3 of the first set wrote
+at 2.1x, about 9.5 MB/s, about 80 minutes each, whether the script asked for
+nothing or for `max`; it now asks for 4x by name. The drive's USB bridge is
+USB 2.0 whatever port it is in, but that carries more than 4x needs. After
+writing, the whole disc is read back against the MD5 xorriso recorded for
+the session as it burned, with a progress line, and ejected. Disc 3's check
+took about 35 minutes, reading at up to 6x. A disc that does not check out says
+so: burn that number again on a new disc.
+
+A burn can fail at the very end, on "Closing track/session", with a SCSI
+drive error, after every block is written. The software disc of the first
+set did (sense 4/09/90) and was closed and whole all the same. Before
+burning again, look and check: `xorriso -indev /dev/sr0 -toc` shows whether
+the disc is closed, and `scripts/models-to-disc.py verify` checks it as the
+burn would have.
+
+The drive came with a separate USB-C to USB-A power cable, and the maker
+recommends using it alongside the data cable. Disc 1 was burned without it.
 
 A disc already in the drive can be checked at any time:
 
