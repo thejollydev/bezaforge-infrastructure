@@ -35,9 +35,10 @@ scripts/models-to-disc.py burn 1
 The first run hashes every model file, a few minutes for the whole store, and
 caches the result. On a blank disc the drive spends a minute or two preparing
 it before writing starts, and the progress line sits at a few hundred blocks
-and 0.0x meanwhile: that is normal. The UJ-272 then writes BD-R DL at 2.1x,
-about 9.5 MB/s (measured 2026-12-19), so a full dual-layer disc takes about
-80 minutes to write. After writing, the whole disc is read back against the
+and 0.0x meanwhile: that is normal. For 6x BD-R DL discs the UJ-272 offers
+2x and 4x (`xorriso -outdev /dev/sr0 -list_speeds`), and the script asks for
+the fastest. Disc 1 of the first set, burned before it asked and without the
+power cable, wrote at 2.1x, about 9.5 MB/s, and took about 80 minutes. After writing, the whole disc is read back against the
 MD5 xorriso recorded for the session as it burned, with a progress line, and
 ejected. The read-back of disc 1 took about 57 minutes, so a full disc takes
 about two hours and twenty minutes in all. A disc that does not check out says
