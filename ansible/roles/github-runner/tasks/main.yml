@@ -1,0 +1,133 @@
+---
+# ============================================================
+# github-runner role: see defaults/main.yml for what and why.
+#
+# Idempotency:
+#   - the runner is downloaded and unpacked only when it is not installed;
+#     it updates itself after that
+#   - it is registered only when it holds no registration (.runner); the
+#     registration token is asked of GitHub only then
+# ============================================================
+
+- name: Install the runner's and the checks' packages
+  community.general.pacman:
+    name: "{{ github_runner_packages }}"
+    state: present
+
+- name: Create the github-runner user
+  ansible.builtin.user:
+    name: "{{ github_runner_user }}"
+    system: true
+    home: "{{ github_runner_home }}"
+    create_home: true
+    shell: /usr/sbin/nologin
+
+- name: Keep the runner's home to itself
+  ansible.builtin.file:
+    path: "{{ github_runner_home }}"
+    state: directory
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_user }}"
+    mode: "0750"
+
+# Owned by the runner's user, which writes its self-updates here.
+- name: Create the runner's directory
+  ansible.builtin.file:
+    path: "{{ github_runner_dir }}"
+    state: directory
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_user }}"
+    mode: "0755"
+
+- name: Check whether the runner is installed
+  ansible.builtin.stat:
+    path: "{{ github_runner_dir }}/config.sh"
+  register: github_runner_installed
+
+- name: Download the runner
+  ansible.builtin.get_url:
+    url: "https://github.com/actions/runner/releases/download/v{{ github_runner_version }}/actions-runner-linux-x64-{{ github_runner_version }}.tar.gz"
+    dest: "/tmp/actions-runner-{{ github_runner_version }}.tar.gz"
+    checksum: "sha256:{{ github_runner_sha256 }}"
+    mode: "0644"
+  when: not github_runner_installed.stat.exists
+
+- name: Unpack the runner
+  ansible.builtin.unarchive:
+    src: "/tmp/actions-runner-{{ github_runner_version }}.tar.gz"
+    dest: "{{ github_runner_dir }}"
+    remote_src: true
+    owner: "{{ github_runner_user }}"
+    group: "{{ github_runner_user }}"
+    creates: "{{ github_runner_dir }}/config.sh"
+  when: not github_runner_installed.stat.exists
+
+- name: Remove the runner's download
+  ansible.builtin.file:
+    path: "/tmp/actions-runner-{{ github_runner_version }}.tar.gz"
+    state: absent
+
+- name: Check whether the runner is registered
+  ansible.builtin.stat:
+    path: "{{ github_runner_dir }}/.runner"
+  register: github_runner_registered
+
+# A registration token is good for an hour and for registering only. It is
+# asked for with the gh login of whoever runs the playbook, on the machine
+# it runs from, and never printed or kept.
+- name: Ask GitHub for a registration token
+  ansible.builtin.command:
+    argv:
+      - gh
+      - api
+      - --method
+      - POST
+      - "repos/{{ github_runner_repository }}/actions/runners/registration-token"
+      - --jq
+      - .token
+  delegate_to: localhost
+  become: false
+  register: github_runner_token
+  changed_when: false
+  no_log: true
+  when: not github_runner_registered.stat.exists
+
+- name: Register the runner
+  ansible.builtin.command:
+    argv:
+      - "{{ github_runner_dir }}/config.sh"
+      - --unattended
+      - --url
+      - "https://github.com/{{ github_runner_repository }}"
+      - --token
+      - "{{ github_runner_token.stdout }}"
+      - --name
+      - "{{ github_runner_name }}"
+      - --labels
+      - "{{ github_runner_labels | join(',') }}"
+      - --work
+      - "{{ github_runner_work }}"
+      - --replace
+    chdir: "{{ github_runner_dir }}"
+    creates: "{{ github_runner_dir }}/.runner"
+  become: true
+  become_user: "{{ github_runner_user }}"
+  no_log: true
+  when: not github_runner_registered.stat.exists
+  notify: restart github-runner
+
+- name: Install the runner's unit
+  ansible.builtin.template:
+    src: github-runner.service.j2
+    dest: /etc/systemd/system/github-runner.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart github-runner
+
+- name: Start the runner
+  ansible.builtin.systemd:
+    name: github-runner
+    enabled: true
+    state: started
+    daemon_reload: true
