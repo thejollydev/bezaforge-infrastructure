@@ -37,9 +37,14 @@ caches the result. On a blank disc the drive spends a minute or two preparing
 it before writing starts, and the progress line sits at a few hundred blocks
 and 0.0x meanwhile: that is normal. The UJ-272 then writes BD-R DL at 2.1x,
 about 9.5 MB/s (measured 2026-12-19), so a full dual-layer disc takes about
-80 minutes to write. After writing, the disc is read back against the MD5 sums
-xorriso recorded on it, and ejected. A disc that does not check out says so:
-burn that number again on a new disc.
+80 minutes to write. After writing, the whole disc is read back against the
+MD5 xorriso recorded for the session as it burned, with a progress line, and
+ejected. The read-back of disc 1 took about 57 minutes, so a full disc takes
+about two hours and twenty minutes in all. A disc that does not check out says
+so: burn that number again on a new disc.
+
+The drive came with a separate USB-C to USB-A power cable, and the maker
+recommends using it alongside the data cable. Disc 1 was burned without it.
 
 A disc already in the drive can be checked at any time:
 

@@ -27,7 +27,7 @@ whose files have changed since is refused: plan a new one.
 Every disc carries README.txt (what the set is and how to restore it),
 SHA256SUMS (each file on that disc), MODELS.sha256 (each whole model file of
 the set, for after joining) and restore.sh / restore.ps1. xorriso records an
-MD5 of every file as it burns, and `verify` reads the disc back against those.
+MD5 of the session as it burns, and `verify` reads the disc back against it.
 
 Hashes take a few minutes for the whole store, so they are cached in
 ~/.cache/models-to-disc/, keyed by each file's path, size and time.
@@ -38,6 +38,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -522,17 +523,37 @@ def cmd_burn(args):
 
 
 def cmd_verify(args):
-    print(f"checking every file on the disc in {args.device} against its recorded MD5")
-    # -md5 on before -indev, or the recorded sums are not loaded and nothing
-    # is checked: that is reported, and counted as a failure.
-    r = subprocess.run(
+    print(f"reading the whole disc in {args.device} back against the MD5 recorded when it was burned")
+    # -check_media reads every block and compares it with the session MD5 tag
+    # the burn wrote (-md5 on), and unlike -check_md5_r it reports progress.
+    # -md5 on goes before -indev, or the tags are not looked for. A missing
+    # session tag counts as a failure: then nothing was compared.
+    p = subprocess.Popen(
         [xorriso(), "-return_with", "FAILURE", "32", "-md5", "on", "-indev", args.device,
-         "-check_md5_r", "FAILURE", "/", "--"],
-        capture_output=True, text=True,
+         "-check_media", "event=FAILURE", "--"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
-    out = r.stdout + r.stderr
-    print("\n".join(line for line in out.splitlines() if "MD5" in line or "mismatch" in line.lower()))
-    if r.returncode or "Not a single file with MD5" in out or "MD5 MISMATCH" in out.upper():
+    out, total, last = [], 0, -1
+    for line in p.stdout:
+        out.append(line)
+        if m := re.search(r"Media summary: .*?(\d+) data blocks", line):
+            total = int(m.group(1))
+        elif m := re.search(r"(\d+) blocks read in (\d+) seconds = ([\d.]+)x", line):
+            done, secs = int(m.group(1)), int(m.group(2))
+            pct = 100 * done / total if total else 0
+            if int(pct) != last or done >= total:
+                last = int(pct)
+                left = max(0, (total - done) * secs / done / 60) if done and total else 0
+                print(f"  {pct:5.1f}%  {done * 2048 / 1e9:5.1f} GB read, "
+                      f"{done * 2048 / secs / 1e6 if secs else 0:4.1f} MB/s, about {left:.0f} min left")
+        elif "MD5" in line or "md5_" in line or "FAILURE" in line:
+            print(line.rstrip())
+    p.wait()
+    out = "".join(out)
+    bad = (p.returncode or "md5_mismatch" in out or "NON-MATCHING" in out
+           or "Found matching MD5 session tag" not in out
+           or re.search(r"Media region :.*, [-] ", out))
+    if bad:
         sys.exit("the disc did NOT check out: burn this disc again")
     print("the disc checks out")
     if not args.no_eject:
