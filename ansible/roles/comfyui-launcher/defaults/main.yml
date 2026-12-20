@@ -1,0 +1,17 @@
+---
+# ============================================================
+# comfyui-launcher — ComfyUI in each workstation's app menu (#2110)
+# ============================================================
+# ComfyUI is a service with a web interface, not a desktop app, so nothing
+# put it in the menu. This adds a ComfyUI entry and a `comfyui-open`
+# command that opens its interface in the browser.
+#
+# On the host that runs ComfyUI it opens the local address. Anywhere else
+# it first forwards the port over SSH, because ComfyUI listens on that host
+# only (comfyui_listen in forge-station's host_vars): it has no sign-in and
+# runs custom nodes' code.
+
+# The host that runs ComfyUI, by its SSH alias (roles/control-node writes
+# the aliases on both workstations).
+comfyui_launcher_host: forge-station
+comfyui_launcher_port: 8188

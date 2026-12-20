@@ -1,0 +1,24 @@
+---
+- name: Install comfyui-open
+  ansible.builtin.template:
+    src: comfyui-open.j2
+    dest: /usr/local/bin/comfyui-open
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create the local app-menu directory
+  ansible.builtin.file:
+    path: /usr/local/share/applications
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Put ComfyUI in the app menu
+  ansible.builtin.template:
+    src: comfyui.desktop.j2
+    dest: /usr/local/share/applications/comfyui.desktop
+    owner: root
+    group: root
+    mode: "0644"
