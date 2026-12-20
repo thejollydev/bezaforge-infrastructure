@@ -549,8 +549,9 @@ def cmd_verify(args):
     # -md5 on goes before -indev, or the tags are not looked for. A missing
     # session tag counts as a failure: then nothing was compared.
     p = subprocess.Popen(
-        [xorriso(), "-return_with", "FAILURE", "32", "-md5", "on", "-indev", args.device,
-         "-check_media", "event=FAILURE", "--"],
+        [xorriso(), "-return_with", "FAILURE", "32", "-md5", "on", "-read_speed", "max",
+         "-indev", args.device,
+         "-check_media", "event=FAILURE", "chunk_size=64s", "async_chunks=16", "--"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     out, total, last = [], 0, -1
