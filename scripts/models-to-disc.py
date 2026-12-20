@@ -206,22 +206,42 @@ if command -v sha256sum >/dev/null; then sha256sum -c --ignore-missing "$sums"
 else shasum -a 256 -c --ignore-missing "$sums"; fi
 """
 
-RESTORE_PS1 = r"""# Joins the pieces of every split model file, for Windows. Run it in the
-# folder the discs' models\ folders were copied into:
+RESTORE_PS1 = r"""# Joins the pieces of every split model file and checks each model against
+# MODELS.sha256, for Windows. Run it in the folder the discs' models\ folders
+# were copied into:
 #   powershell -ExecutionPolicy Bypass -File restore.ps1 C:\path\to\models
 param([string]$Dir = ".")
-Set-Location $Dir
+$ErrorActionPreference = "Stop"
+$sums = Join-Path $PSScriptRoot "MODELS.sha256"
+Set-Location -LiteralPath $Dir
+if (-not (Test-Path -LiteralPath $sums)) { $sums = "MODELS.sha256" }
 Get-ChildItem -Recurse -Filter *.part001 | ForEach-Object {
   $base = $_.FullName -replace '\.part001$', ''
   Write-Host "joining $base"
   $out = [IO.File]::Create($base)
-  Get-ChildItem "$base.part*" | Sort-Object Name | ForEach-Object {
-    $in = [IO.File]::OpenRead($_.FullName); $in.CopyTo($out); $in.Close()
-    Remove-Item $_.FullName
-  }
+  Get-ChildItem -LiteralPath $_.DirectoryName -Filter ((Split-Path $base -Leaf) + ".part*") |
+    Sort-Object Name | ForEach-Object {
+      $in = [IO.File]::OpenRead($_.FullName); $in.CopyTo($out); $in.Close()
+      Remove-Item -LiteralPath $_.FullName
+    }
   $out.Close()
 }
-Write-Host "Check each file against MODELS.sha256 with: Get-FileHash <file> -Algorithm SHA256"
+# Only the models copied here are checked.
+$checked = 0; $bad = 0
+Get-Content -LiteralPath $sums | ForEach-Object {
+  if ($_ -match '^([0-9a-fA-F]{64})  (.+)$') {
+    $want = $Matches[1]; $file = $Matches[2]
+    if (Test-Path -LiteralPath $file) {
+      Write-Host -NoNewline "checking ${file}: "
+      $got = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+      $checked++
+      if ($got -ieq $want) { Write-Host "OK" } else { Write-Host "FAILED"; $bad++ }
+    }
+  }
+}
+if ($checked -eq 0) { Write-Host "none of the models in MODELS.sha256 is in this folder"; exit 1 }
+if ($bad -gt 0) { Write-Host "$bad model file(s) did NOT match: copy them off the discs again"; exit 1 }
+Write-Host "every model here matches"
 """
 
 
@@ -256,7 +276,7 @@ def readme(sid, n, discs, models, hs):
         "       Linux or macOS:  sh restore.sh <that folder>",
         "       Windows:         powershell -ExecutionPolicy Bypass -File restore.ps1 <that folder>",
         "     or by hand:  cat <name>.part??? > <name>   (Windows: copy /b <name>.part001+<name>.part002 <name>)",
-        "  3. restore.sh checks every joined file against MODELS.sha256.",
+        "  3. Both scripts check every joined file against MODELS.sha256.",
         "  4. Run it: llama-server -m <file>.gguf, and open http://127.0.0.1:8080.",
         "     A model in several files (-00001-of-00002.gguf) is opened by its",
         "     first file. A vision model's image reader is mmproj-*.gguf:",
