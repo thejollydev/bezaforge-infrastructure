@@ -52,6 +52,14 @@
       - virtiofsd
     state: present
 
+# The corepack package ships no shims, so pnpm is not on the path until
+# corepack enable writes them (#2109). Only pnpm: /usr/bin/yarn belongs to
+# the yarn package. Each project's packageManager field picks the version.
+- name: Put corepack's pnpm and pnpx shims on the path
+  ansible.builtin.command:
+    cmd: corepack enable --install-directory /usr/bin pnpm
+    creates: /usr/bin/pnpm
+
 - name: Install prometheus-node-exporter
   community.general.pacman:
     name: prometheus-node-exporter
