@@ -14,3 +14,31 @@
   when:
     - insync | bool
     - insync_drive_dataset | length > 0
+
+# Insync decides it is online by reaching www.google-analytics.com while
+# analytics are on, and AdGuard blocks that host, so with analytics on it
+# shows offline whenever it is idle (#2121; ArchWiki "Insync",
+# forums.insynchq.com/t/16281). Off, it reports its status from Drive alone,
+# as the laptop does. The setting lives in Insync's own database and is set
+# through its CLI, which needs Insync running: when it is not, the read
+# fails and the next pass sets it. The running Insync keeps using analytics
+# until it restarts, so the change restarts it.
+- name: Read whether Insync sends analytics
+  become: false
+  ansible.builtin.command:
+    cmd: insync config allow_analytics
+  register: insync_analytics
+  changed_when: false
+  failed_when: false
+  when: insync | bool
+
+- name: Turn Insync's analytics off
+  become: false
+  ansible.builtin.command:
+    cmd: insync config allow_analytics false
+  changed_when: true
+  notify: restart insync
+  when:
+    - insync | bool
+    - insync_analytics.rc | default(1) == 0
+    - insync_analytics.stdout | trim | lower == 'true'

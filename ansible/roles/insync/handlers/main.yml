@@ -2,3 +2,10 @@
 - name: reload systemd (insync)
   ansible.builtin.systemd:
     daemon_reload: true
+
+- name: restart insync
+  become: false
+  ansible.builtin.systemd:
+    name: "{{ insync_autostart_unit }}"
+    scope: user
+    state: restarted
