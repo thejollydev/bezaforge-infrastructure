@@ -37,8 +37,12 @@ caches the result. On a blank disc the drive spends a minute or two preparing
 it before writing starts, and the progress line sits at a few hundred blocks
 and 0.0x meanwhile: that is normal. For 6x BD-R DL discs the UJ-272 offers
 2x and 4x (`xorriso -outdev /dev/sr0 -list_speeds`), and the script asks for
-the fastest. Disc 1 of the first set, burned before it asked and without the
-power cable, wrote at 2.1x, about 9.5 MB/s, and took about 80 minutes. After writing, the whole disc is read back against the
+the fastest. Discs 1 and 2 of the first set still wrote at 2.1x, about
+9.5 MB/s, about 80 minutes each: the drive's defect management, which xorriso
+documents as halving write speed on BD-R even on flawless media. The script
+now turns it off with `-stream_recording on`. That gives up the drive's
+remapping of bad spots during the burn; the read-back check after every burn
+is what catches a bad disc. After writing, the whole disc is read back against the
 MD5 xorriso recorded for the session as it burned, with a progress line, and
 ejected. The drive reads these discs back at about 3x, so the check of a full
 disc takes about an hour, and a disc about two and a half hours in all. A disc that does not check out says

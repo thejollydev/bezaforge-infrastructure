@@ -446,7 +446,7 @@ def software_burn(args):
             xorriso(), "-outdev", args.device,
             "-volid", f"AI_SOFTWARE_{datetime.date.today():%Y%m%d}",
             "-joliet", "on", "-compliance", "joliet_long_names",
-            "-md5", "on", "-close", "on", "-speed", "max",
+            "-md5", "on", "-close", "on", "-speed", "max", "-stream_recording", "on",
             "-map", str(tmp / "README.txt"), "/README.txt",
             "-map", str(tmp / "SHA256SUMS"), "/SHA256SUMS",
             "-map", str(llama_dir), f"/{llama_dir.name}",
@@ -530,7 +530,7 @@ def cmd_burn(args):
             xorriso(), "-outdev", args.device,
             "-volid", f"MODELS_{sid.replace('-', '_')}_{args.number}"[:32],
             "-joliet", "on", "-compliance", "joliet_long_names",
-            "-md5", "on", "-close", "on", "-speed", "max",
+            "-md5", "on", "-close", "on", "-speed", "max", "-stream_recording", "on",
         ]
         for name in ("README.txt", "SHA256SUMS", "MODELS.sha256", "restore.sh", "restore.ps1"):
             argv += ["-map", str(tmp / name), f"/{name}"]
