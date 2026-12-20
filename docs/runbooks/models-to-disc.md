@@ -35,13 +35,15 @@ scripts/models-to-disc.py burn 1
 The first run hashes every model file, a few minutes for the whole store, and
 caches the result. On a blank disc the drive spends a minute or two preparing
 it before writing starts, and the progress line sits at a few hundred blocks
-and 0.0x meanwhile: that is normal. For 6x BD-R DL discs the UJ-272 offers
-2x and 4x (`xorriso -outdev /dev/sr0 -list_speeds`), and the script asks for
-the fastest. Disc 1 of the first set, burned before it asked and without the
-power cable, wrote at 2.1x, about 9.5 MB/s, and took about 80 minutes. After writing, the whole disc is read back against the
-MD5 xorriso recorded for the session as it burned, with a progress line, and
-ejected. The drive reads these discs back at about 3x, so the check of a full
-disc takes about an hour, and a disc about two and a half hours in all. A disc that does not check out says
+and 0.0x meanwhile: that is normal. The 6x BD-R DL discs in use are Ritek DR3 underneath (`Media product:` in
+`xorriso -outdev /dev/sr0 -toc`), and for those the UJ-272 offers 2x and 4x
+(`-list_speeds`), not the 6x on its box. Discs 1 to 3 of the first set wrote
+at 2.1x, about 9.5 MB/s, about 80 minutes each, whether the script asked for
+nothing or for `max`; it now asks for 4x by name. The drive's USB bridge is
+USB 2.0 whatever port it is in, but that carries more than 4x needs. After
+writing, the whole disc is read back against the MD5 xorriso recorded for
+the session as it burned, with a progress line, and ejected. Disc 3's check
+took about 35 minutes, reading at up to 6x. A disc that does not check out says
 so: burn that number again on a new disc.
 
 The drive came with a separate USB-C to USB-A power cable, and the maker

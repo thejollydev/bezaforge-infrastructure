@@ -446,7 +446,7 @@ def software_burn(args):
             xorriso(), "-outdev", args.device,
             "-volid", f"AI_SOFTWARE_{datetime.date.today():%Y%m%d}",
             "-joliet", "on", "-compliance", "joliet_long_names",
-            "-md5", "on", "-close", "on", "-speed", "max",
+            "-md5", "on", "-close", "on", "-speed", "4x",
             "-map", str(tmp / "README.txt"), "/README.txt",
             "-map", str(tmp / "SHA256SUMS"), "/SHA256SUMS",
             "-map", str(llama_dir), f"/{llama_dir.name}",
@@ -530,7 +530,7 @@ def cmd_burn(args):
             xorriso(), "-outdev", args.device,
             "-volid", f"MODELS_{sid.replace('-', '_')}_{args.number}"[:32],
             "-joliet", "on", "-compliance", "joliet_long_names",
-            "-md5", "on", "-close", "on", "-speed", "max",
+            "-md5", "on", "-close", "on", "-speed", "4x",
         ]
         for name in ("README.txt", "SHA256SUMS", "MODELS.sha256", "restore.sh", "restore.ps1"):
             argv += ["-map", str(tmp / name), f"/{name}"]
@@ -540,6 +540,15 @@ def cmd_burn(args):
         print(f"burning disc {args.number} of {len(discs)}, set {sid}, {human(disc['used'])}")
         subprocess.run(argv, check=True)
     cmd_verify(args)
+
+
+N = r"[\d.]+[kmgt]?"
+
+
+def count(text):
+    """A block count as xorriso prints it, "9876543" or shortened "10.2m"."""
+    scale = {"k": 1024, "m": 1024**2, "g": 1024**3, "t": 1024**4}.get(text[-1].lower(), 1)
+    return int(float(text.rstrip("kmgtKMGT")) * scale)
 
 
 def cmd_verify(args):
@@ -559,14 +568,23 @@ def cmd_verify(args):
         out.append(line)
         if m := re.search(r"Media summary: .*?(\d+) data blocks", line):
             total = int(m.group(1))
-        elif m := re.search(r"(\d+)(?: of \d+)? blocks read in (\d+) s(?:econds)? [=,] ([\d.]+)x", line):
-            done, secs = int(m.group(1)), int(m.group(2))
+        elif m := re.search(rf"({N})(?: of ({N}))? blocks read in ([\d.]+) *(\w*)", line):
+            # xorriso's wording varies: "N of M blocks read in S s , X.Xx" on a
+            # drive, "N blocks read in S seconds" on an image, and past ten
+            # million blocks N and M are shortened, as in "10.2m". Anything
+            # not understood is shown as xorriso wrote it.
+            done, secs = count(m.group(1)), float(m.group(3))
+            total = count(m.group(2)) if m.group(2) else total
+            unit = m.group(4).lower()
+            secs *= 3600 if unit.startswith("h") else 60 if unit.startswith("m") else 1
             pct = 100 * done / total if total else 0
             if int(pct) != last or done >= total:
                 last = int(pct)
                 left = max(0, (total - done) * secs / done / 60) if done and total else 0
                 print(f"  {pct:5.1f}%  {done * 2048 / 1e9:5.1f} GB read, "
                       f"{done * 2048 / secs / 1e6 if secs else 0:4.1f} MB/s, about {left:.0f} min left")
+        elif "blocks read" in line or "read in" in line:
+            print("  " + line.strip())
         elif "MD5" in line or "md5_" in line or "FAILURE" in line:
             print(line.rstrip())
     p.wait()
