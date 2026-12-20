@@ -1,0 +1,55 @@
+---
+# ============================================================
+# github-runner role: a GitHub Actions runner on forge-station
+#
+# Intelligrace's pull-request checks ran on Cloud Build's default machine,
+# two CPUs, and took 7 to 13 minutes. The same checks run here on 16 cores,
+# with the package caches kept from one run to the next.
+#
+# The runner is GitHub's own, run as an unprivileged system user with no
+# Docker access, under a systemd unit that hides /home and /root and gives
+# way to the desktop, games and local AI whenever they want the CPU
+# (CPUWeight). It reaches GitHub outbound over HTTPS and opens no port.
+# Jobs run directly on the host, one at a time, as that user. It is
+# registered to one private repository, so only pushes to that repository
+# reach it; never register it to a public one, where any fork's pull
+# request could run code here.
+# ============================================================
+
+github_runner_user: github-runner
+github_runner_home: /var/lib/github-runner
+github_runner_dir: /opt/actions-runner
+github_runner_work: "{{ github_runner_home }}/work"
+
+# The repository it takes jobs for, the name it shows in the repository's
+# settings, and the labels a workflow's runs-on picks it by. GitHub adds
+# self-hosted, Linux and X64 itself.
+github_runner_repository: BezaCore-Labs/intelligrace
+github_runner_name: forge-station
+github_runner_labels:
+  - forge-station
+
+# The version installed the first time. The runner then updates itself, as
+# GitHub requires (a runner more than 30 days behind stops getting jobs), so
+# this is never used to move an installed runner. Checked against the
+# release's notes on 2026-12-20.
+github_runner_version: "2.339.1"
+github_runner_sha256: 54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
+
+# icu for the runner itself (.NET); the rest is what the checks run with that
+# the workflow does not install: git, ShellCheck, PostgreSQL's binaries (the
+# checks start a throwaway server of their own; postgresql.service stays
+# disabled), and unzip for setup-terraform.
+github_runner_packages:
+  - icu
+  - git
+  - shellcheck
+  - postgresql
+  - unzip
+
+# Below the desktop's default weight of 100, so a build slows down rather
+# than a game. With nothing else wanting the CPU a build takes all 16 cores.
+github_runner_cpu_weight: 20
+github_runner_io_weight: 20
+github_runner_memory_high: 16G
+github_runner_memory_max: 20G

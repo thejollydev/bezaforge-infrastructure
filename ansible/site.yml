@@ -491,6 +491,19 @@
     - role: disc-burning
       tags: disc-burning
 
+# A GitHub Actions runner for Intelligrace's pull-request checks.
+- name: Workstations, GitHub Actions runner
+  hosts: github_runners
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - *workstation_fleet_update_guard
+    - *workstation_reach
+    - *workstation_skip_unreachable
+  roles:
+    - role: github-runner
+      tags: github-runner
+
 # Games and game streaming (forge-station), after gpu-amd for the 32-bit
 # Vulkan drivers Steam needs and after the desktop for its user session.
 - name: Workstations, gaming

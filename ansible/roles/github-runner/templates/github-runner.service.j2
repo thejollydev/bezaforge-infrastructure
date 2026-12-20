@@ -1,0 +1,46 @@
+{{ ansible_managed | comment }}
+# A GitHub Actions runner for {{ github_runner_repository }}; see
+# ansible/roles/github-runner/defaults/main.yml.
+
+[Unit]
+Description=GitHub Actions runner ({{ github_runner_repository }})
+Documentation=https://docs.github.com/actions/hosting-your-own-runners
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ github_runner_user }}
+Group={{ github_runner_user }}
+WorkingDirectory={{ github_runner_dir }}
+Environment=HOME={{ github_runner_home }}
+# run.sh, not GitHub's runsvc.sh: it restarts the runner after a self-update.
+ExecStart={{ github_runner_dir }}/run.sh
+Restart=always
+RestartSec=10
+# Lets a job finish its cleanup when the runner is stopped.
+KillSignal=SIGINT
+TimeoutStopSec=5min
+
+# Gives way to everything else on the machine.
+CPUWeight={{ github_runner_cpu_weight }}
+IOWeight={{ github_runner_io_weight }}
+MemoryHigh={{ github_runner_memory_high }}
+MemoryMax={{ github_runner_memory_max }}
+
+# A job reads and writes only its own directories: no /home, no /root, the
+# rest of the system read-only, its own /tmp.
+ProtectSystem=strict
+ReadWritePaths={{ github_runner_dir }} {{ github_runner_home }}
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target
