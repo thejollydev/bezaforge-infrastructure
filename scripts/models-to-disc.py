@@ -583,7 +583,7 @@ def cmd_verify(args):
                 left = max(0, (total - done) * secs / done / 60) if done and total else 0
                 print(f"  {pct:5.1f}%  {done * 2048 / 1e9:5.1f} GB read, "
                       f"{done * 2048 / secs / 1e6 if secs else 0:4.1f} MB/s, about {left:.0f} min left")
-        elif "blocks read" in line or "read in" in line:
+        elif "blocks read" in line:
             print("  " + line.strip())
         elif "MD5" in line or "md5_" in line or "FAILURE" in line:
             print(line.rstrip())

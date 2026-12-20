@@ -46,6 +46,13 @@ the session as it burned, with a progress line, and ejected. Disc 3's check
 took about 35 minutes, reading at up to 6x. A disc that does not check out says
 so: burn that number again on a new disc.
 
+A burn can fail at the very end, on "Closing track/session", with a SCSI
+drive error, after every block is written. The software disc of the first
+set did (sense 4/09/90) and was closed and whole all the same. Before
+burning again, look and check: `xorriso -indev /dev/sr0 -toc` shows whether
+the disc is closed, and `scripts/models-to-disc.py verify` checks it as the
+burn would have.
+
 The drive came with a separate USB-C to USB-A power cable, and the maker
 recommends using it alongside the data cable. Disc 1 was burned without it.
 
