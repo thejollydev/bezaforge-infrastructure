@@ -112,16 +112,33 @@
   become_user: "{{ comfyui_user }}"
   notify: restart comfyui
 
+# A node that is a subfolder of its repository (item.subdir) is checked out
+# under comfyui_root/src and its folder linked into custom_nodes.
 - name: Check out custom nodes
   ansible.builtin.git:
     repo: "{{ item.repo }}"
-    dest: "{{ comfyui_app_dir }}/custom_nodes/{{ item.name }}"
+    dest: >-
+      {{ (comfyui_root ~ '/src/' ~ item.name) if item.subdir is defined
+         else (comfyui_app_dir ~ '/custom_nodes/' ~ item.name) }}
     version: "{{ item.version }}"
   loop: "{{ comfyui_custom_nodes }}"
   loop_control:
     label: "{{ item.name }}"
   become: true
   become_user: "{{ comfyui_user }}"
+  notify: restart comfyui
+
+- name: Link custom nodes that live in a subfolder
+  ansible.builtin.file:
+    src: "{{ comfyui_root }}/src/{{ item.name }}/{{ item.subdir }}"
+    dest: "{{ comfyui_app_dir }}/custom_nodes/{{ item.name }}"
+    state: link
+    follow: false
+    owner: "{{ comfyui_user }}"
+    group: "{{ comfyui_user }}"
+  loop: "{{ comfyui_custom_nodes | selectattr('subdir', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
   notify: restart comfyui
 
 # ------------------------------------------------------------
@@ -209,6 +226,14 @@
         file_type: directory
       register: comfyui_model_folders
 
+    # ComfyUI's own folders and the folders the model list uses.
+    - name: Work out the model store's folders
+      ansible.builtin.set_fact:
+        comfyui_store_folders: >-
+          {{ ((comfyui_model_folders.files | map(attribute='path') | map('basename') | list)
+              + (comfyui_models | map(attribute='folder') | list))
+             | unique | sort }}
+
     - name: Create the model folders in the model store
       ansible.builtin.file:
         path: "{{ comfyui_models_dir }}/{{ item }}"
@@ -216,7 +241,17 @@
         owner: "{{ comfyui_user }}"
         group: "{{ comfyui_user }}"
         mode: "0755"
-      loop: "{{ [''] + (comfyui_model_folders.files | map(attribute='path') | map('basename') | sort) }}"
+      loop: "{{ [''] + comfyui_store_folders }}"
+
+    - name: Link model folders that custom nodes open by path
+      ansible.builtin.file:
+        src: "{{ comfyui_models_dir }}/{{ item }}"
+        dest: "{{ comfyui_app_dir }}/models/{{ item }}"
+        state: link
+        follow: false
+        owner: "{{ comfyui_user }}"
+        group: "{{ comfyui_user }}"
+      loop: "{{ comfyui_linked_model_folders }}"
 
     - name: Point ComfyUI at the model store
       ansible.builtin.copy:
@@ -229,10 +264,90 @@
           model-store:
             base_path: {{ comfyui_models_dir }}
             is_default: true
-          {% for f in comfyui_model_folders.files | map(attribute='path') | map('basename') | sort %}
+          {% for f in comfyui_store_folders %}
             {{ f }}: {{ f }}/
           {% endfor %}
+          {% for store in comfyui_models | selectattr('store', 'defined') | map(attribute='store') | unique | sort %}
+          model-store-{{ loop.index }}:
+            base_path: {{ store }}
+          {%   for f in comfyui_models | selectattr('store', 'defined') | selectattr('store', 'equalto', store)
+                        | map(attribute='folder') | unique | sort %}
+            {{ f }}: {{ f }}/
+          {%   endfor %}
+          {% endfor %}
       notify: restart comfyui
+
+# ------------------------------------------------------------
+# Models
+# ------------------------------------------------------------
+
+- name: Create the model stores
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ comfyui_user }}"
+    group: "{{ comfyui_user }}"
+    mode: "0755"
+  loop: "{{ comfyui_models | selectattr('store', 'defined') | map(attribute='store') | unique | sort }}"
+
+- name: Create the folders the models go in
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ comfyui_user }}"
+    group: "{{ comfyui_user }}"
+    mode: "0755"
+  # Every level of each model's path, and each store's download folder, so
+  # none is left to root.
+  loop: >-
+    {%- set dirs = [] -%}
+    {%- for m in comfyui_models -%}
+    {%-   set store = m.store | default(comfyui_models_dir or (comfyui_app_dir ~ '/models')) -%}
+    {%-   set _ = dirs.append(store ~ '/.downloads') -%}
+    {%-   set parts = (m.folder ~ '/' ~ m.name).split('/')[:-1] -%}
+    {%-   for i in range(1, parts | length + 1) -%}
+    {%-     set _ = dirs.append(store ~ '/' ~ (parts[:i] | join('/'))) -%}
+    {%-   endfor -%}
+    {%- endfor -%}
+    {{ dirs | unique | sort }}
+
+# Fetched only when missing (see comfyui_models in the defaults). get_url's
+# force: false is not enough on its own: without a checksum it still sends
+# the request with If-Modified-Since, and Hugging Face answers with the
+# whole file, so every run downloaded every model again and threw it away
+# (2026-12-20). So the role looks first, and asks only for what is absent.
+- name: Look for the models this host keeps
+  ansible.builtin.stat:
+    path: "{{ item.store | default(comfyui_models_dir or (comfyui_app_dir ~ '/models')) }}/{{ item.folder }}/{{ item.name }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ comfyui_models }}"
+  loop_control:
+    label: "{{ item.folder }}/{{ item.name }}"
+  register: comfyui_model_files
+  tags: comfyui-models
+
+# Async, so a large file does not hold one connection open for its whole
+# download. get_url downloads into a temporary file and moves it into place;
+# left to itself that is /tmp, on forge-station a tmpfs of 23.5 GB taken from
+# RAM, which one 14 GB model all but fills. So each download lands in
+# .downloads in its own store.
+- name: Download the models that are missing
+  ansible.builtin.get_url:
+    url: "{{ item.item.url }}"
+    dest: "{{ item.item.store | default(comfyui_models_dir or (comfyui_app_dir ~ '/models')) }}/{{ item.item.folder }}/{{ item.item.name }}"
+    owner: "{{ comfyui_user }}"
+    group: "{{ comfyui_user }}"
+    mode: "0644"
+    timeout: 60
+    tmp_dest: "{{ item.item.store | default(comfyui_models_dir or (comfyui_app_dir ~ '/models')) }}/.downloads"
+  loop: "{{ comfyui_model_files.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item.folder }}/{{ item.item.name }}"
+  async: "{{ comfyui_model_download_timeout }}"
+  poll: 15
+  tags: comfyui-models
 
 - name: Flush handlers before starting ComfyUI
   ansible.builtin.meta: flush_handlers

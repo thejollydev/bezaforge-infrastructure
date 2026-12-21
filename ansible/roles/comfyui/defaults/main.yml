@@ -68,6 +68,18 @@ comfyui_custom_nodes:
   - name: ComfyUI-ToSVG
     repo: https://github.com/Yanick112/ComfyUI-ToSVG.git
     version: 1022ba05318dccb4fe586ce5bbd09f1f0b3c7909  # main, 2025-06-20
+  # Kandinsky 6 video with audio, and its super-resolution pass (#2110).
+  # Each node is the comfyui/ folder of its repository, so the repository
+  # is checked out under comfyui_root/src and the node folder linked in.
+  # Registry: kandinsky6 and kandinsky6-sr, publisher kandinskylab.
+  - name: kandinsky6
+    repo: https://github.com/kandinskylab/kandinsky-6.git
+    version: 251bc991ed81a29be3f9c0e6ec4127eedaf8b8cc  # main, 2026-12-17
+    subdir: comfyui
+  - name: kandinsky6-sr
+    repo: https://github.com/kandinskylab/kandinsky-6-sr.git
+    version: 45594943c2929538392ca3bf6272621b6dc7740c  # main, 2026-12-04
+    subdir: comfyui
 
 # --listen on all interfaces so the laptop can reach it; UFW below is the only
 # gate, because ComfyUI has no authentication.
@@ -113,8 +125,33 @@ comfyui_ufw_allow_from:
 # 7.0.0-31. The suspected cause is reclaim taking registered pages while the
 # card still copies from them. Without registration those copies go through
 # ordinary memory, a little slower.
+#
+# --reserve-vram 4 keeps 4 GB of the card free, so ComfyUI moves a finished
+# diffusion model off the card before a VAE decode. On 2026-12-20 a Wan 2.2
+# 5B decode on forge-station's RX 7900 XT ran out of memory with the 9.5 GB
+# model still on the card (17.4 GB held, 1.7 GB wanted for a 256 tile), and
+# finished once the models were unloaded first. ComfyUI leaves MIOpen off on
+# RDNA3, and PyTorch's own 3-D convolution needs large scratch buffers: one
+# decoder-sized convolution asked for 23.2 GB with it off and took 229 s, then
+# 25 s, with it on. A 7900 XTX owner's measurements of the same template,
+# with this flag: https://github.com/Comfy-Org/comfy-aimdo/issues/149 (#2110).
 comfyui_extra_args:
   - --disable-pinned-memory
+  - --reserve-vram
+  - "4"
+  # --cache-none: ComfyUI keeps no node outputs between runs, so a model a
+  # job has finished with can be released. Without it, a job that loads one
+  # large model after another holds both in RAM: on 2026-12-20, with the 40G
+  # cap, LTX-2.5 (15 GB text encoder, then a 21.5 GB transformer), Hunyuan
+  # 1.5 with its 1080p upscaler, and Ming with its 27B prompt enhancer were
+  # each OOM-killed. With it, from a fresh start: LTX-2.5 peaked at 25.7 GB,
+  # Hunyuan with the upscaler at 26.9 GB, Ming with the enhancer at 39.1 GB.
+  # ComfyUI's own RAM-pressure eviction did not help (--cache-ram 20 was
+  # killed the same way), nor does Unload: it moves models off the card into
+  # RAM. Leftovers can still survive a job (one Hunyuan run started at
+  # 21.7 GB after LTX-2.5 and was killed); restarting ComfyUI clears them.
+  # The cost is that every run reloads its models from disk.
+  - --cache-none
 # HSA_TOOLS_DISABLE_REGISTER stops the ROCm runtime registering with the
 # profiler libraries the PyTorch wheel bundles (librocprofiler-sdk,
 # libroctracer64, libhsa-amd-aqlprofile64). With that registration in place
@@ -168,10 +205,26 @@ comfyui_extra_env:
 comfyui_memory_max: 27G
 comfyui_memory_swap_max: "0"
 
-# Models are not this role's (decided 2026-12-05): they change too often to
-# pin, and they are downloaded by hand into <folder> under
-# comfyui_models_dir, or models/<folder> under comfyui_app_dir when that is
-# empty.
+# The models a host keeps, each downloaded once into <folder>/<name> under
+# comfyui_models_dir (or models/ under comfyui_app_dir when that is empty)
+# and left alone after that. Not pinned by checksum: on 2026-12-05 a pinned
+# checksum broke the first run on forge-station when unsloth replaced a
+# file upstream, so the role stopped downloading models at all and none were
+# ever fetched (#2110). A file is fetched only when it is missing, as
+# roles/lemonade pulls its models; to take a newer upload, delete the file.
+# Each item: folder, name (may hold subfolders), url, and optionally store:
+# another model folder to keep it in, for when one disk is not enough.
+# ComfyUI reads every store. Set per host.
+comfyui_models: []
+comfyui_model_download_timeout: 7200
+
+# Folders under comfyui_app_dir/models made links to the same folder in
+# comfyui_models_dir, for custom nodes that open files there by path instead
+# of asking ComfyUI where its models are. kandinsky6 reads its BigVGAN
+# vocoder from models/audio_vae/<dir> (its README's advice for another drive
+# is exactly this link).
+comfyui_linked_model_folders: []
+
 #
 # Set, ComfyUI reads its models from comfyui_models_dir as well as its own
 # models/, through extra_model_paths.yaml (which ComfyUI's git checkout
