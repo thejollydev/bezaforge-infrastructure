@@ -207,8 +207,8 @@ comfyui_listen: 127.0.0.1
 # The owner's call (#2110). Peaks per model are measured in the ticket.
 comfyui_memory_max: 40G
 
-# The models ComfyUI keeps here (roles/comfyui, comfyui_models), chosen by
-# Chosen on 2026-12-20 (#2110); the comparison is the vault's research note
+# The models ComfyUI keeps here (roles/comfyui, comfyui_models), chosen
+# on 2026-12-20 (#2110); the comparison is the vault's research note
 # *Local video models for ComfyUI on forge-station*. Names are the ones
 # ComfyUI's bundled templates load, so each template runs as it opens.
 comfyui_models:
