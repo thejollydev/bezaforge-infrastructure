@@ -101,6 +101,6 @@ seedbox_byparr_pids: 2048
 # VueTorrent, qBittorrent's alternative web UI (#2062). Renovate moves the
 # version (.github/renovate.json); the checksum is the release asset's
 # sha256, which GitHub's release API lists, and moves with it.
-seedbox_vuetorrent_version: v2.38.0
+seedbox_vuetorrent_version: v2.40.0
 seedbox_vuetorrent_sha256: 1582c4e671775dc1a99c14d84b83d04792f10a06a79708df588cdf736bcc9729
 seedbox_vuetorrent_dir: "{{ seedbox_dir }}/vuetorrent-{{ seedbox_vuetorrent_version }}"
