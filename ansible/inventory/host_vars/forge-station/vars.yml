@@ -123,6 +123,11 @@ disks_btrfs_subvolumes:
     opts: rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2
     owner: "{{ workstation_user }}"
     group: "{{ workstation_user }}"
+  # ComfyUI models that do not fit on the model drive (#2110): on the system
+  # disk, out of snapper's snapshots of /, so deleting one frees its space.
+  - name: "@models-fast"
+    path: /srv/models-fast
+    opts: rw,relatime,compress=zstd:3,ssd,discard=async,space_cache=v2
 lemonade_hub_cache: /srv/models/lemonade
 comfyui_models_dir: /srv/models/comfyui
 
@@ -195,6 +200,197 @@ vault_committer: true
 # the host firewall would let the laptop and the whole management VLAN reach
 # it (both are allowed everything), and nothing else.
 comfyui_listen: 127.0.0.1
+# Raised from the role's 27G, which was sized for forge-ai's 32 GB: on
+# 2026-12-20 a Ming-Image run was OOM-killed at 27G holding its 19.5 GB text
+# encoder and 6.2 GB diffusion model, and LTX-2.5 is larger. 40G leaves about
+# 6 GB of the 46 GB, plus zram swap, for the desktop while a render runs;
+# The owner's call (#2110). Peaks per model are measured in the ticket.
+comfyui_memory_max: 40G
+
+# The models ComfyUI keeps here (roles/comfyui, comfyui_models), chosen
+# on 2026-12-20 (#2110); the comparison is the vault's research note
+# *Local video models for ComfyUI on forge-station*. Names are the ones
+# ComfyUI's bundled templates load, so each template runs as it opens.
+comfyui_models:
+  # Wan 2.2: 14B text-to-video and image-to-video (two experts each), their 4-step LightX2V LoRAs, and the 5B for both. Apache 2.0.
+  - folder: diffusion_models
+    name: wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors
+  - folder: diffusion_models
+    name: wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors
+  - folder: diffusion_models
+    name: wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors
+  - folder: diffusion_models
+    name: wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors
+  - folder: diffusion_models
+    name: wan2.2_ti2v_5B_fp16.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors
+  - folder: loras
+    name: wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_high_noise.safetensors
+  - folder: loras
+    name: wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_t2v_lightx2v_4steps_lora_v1.1_low_noise.safetensors
+  - folder: loras
+    name: wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors
+  - folder: loras
+    name: wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors
+  - folder: text_encoders
+    name: umt5_xxl_fp8_e4m3fn_scaled.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
+  - folder: vae
+    name: wan_2.1_vae.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors
+  - folder: vae
+    name: wan2.2_vae.safetensors
+    url: https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors
+  # HunyuanVideo 1.5 at 720p, text-to-video and image-to-video. Tencent Hunyuan Community licence (not the EU, UK or South Korea).
+  - folder: diffusion_models
+    name: hunyuanvideo1.5_720p_t2v_fp16.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/diffusion_models/hunyuanvideo1.5_720p_t2v_fp16.safetensors
+  - folder: diffusion_models
+    name: hunyuanvideo1.5_720p_i2v_fp16.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/diffusion_models/hunyuanvideo1.5_720p_i2v_fp16.safetensors
+  - folder: text_encoders
+    name: qwen_2.5_vl_7b_fp8_scaled.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors
+  - folder: text_encoders
+    name: byt5_small_glyphxl_fp16.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/byt5_small_glyphxl_fp16.safetensors
+  - folder: vae
+    name: hunyuanvideo15_vae_fp16.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/vae/hunyuanvideo15_vae_fp16.safetensors
+  - folder: clip_vision
+    name: sigclip_vision_patch14_384.safetensors
+    url: https://huggingface.co/Comfy-Org/sigclip_vision_384/resolve/main/sigclip_vision_patch14_384.safetensors
+  # Ming-Image 0.2 Design, text-to-image: first on the Artificial Analysis open-weights board, 2026-12. MIT.
+  - folder: diffusion_models
+    name: ming_image_0.2_design_int8_convrot.safetensors
+    url: https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/diffusion_models/ming_image_0.2_design_int8_convrot.safetensors
+  - folder: text_encoders
+    name: ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors
+    url: https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/text_encoders/ming_image_0.2_ling_mini_2.0_int8_convrot.safetensors
+  - folder: vae
+    name: ming_image_vae_bf16.safetensors
+    url: https://huggingface.co/Comfy-Org/Ming-Image/resolve/main/vae/ming_image_vae_bf16.safetensors
+  # Kandinsky 6.0 Video Lite (distilled, 5 s): video with matching audio,
+  # through the kandinsky6 node. MIT; its audio VAE (MMAudio) and vocoder
+  # (NVIDIA BigVGAN) are separate downloads.
+  - folder: diffusion_models
+    name: Kandinsky-6.0-Lite-distill-5s-Diffusers/transformer/diffusion_pytorch_model.safetensors
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers/resolve/main/transformer/diffusion_pytorch_model.safetensors
+  - folder: text_encoders
+    name: qwen_2.5_vl_7b.safetensors
+    url: https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b.safetensors
+  - folder: text_encoders
+    name: clip_l.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_repackaged/resolve/main/split_files/text_encoders/clip_l.safetensors
+  - folder: vae
+    name: hunyuan_video_vae_bf16.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_repackaged/resolve/main/split_files/vae/hunyuan_video_vae_bf16.safetensors
+  - folder: audio_vae
+    name: v1-44.pth
+    url: https://huggingface.co/hkchengrex/MMAudio/resolve/main/ext_weights/v1-44.pth
+  - folder: audio_vae
+    name: bigvgan_vocoder/bigvgan_generator.pt
+    url: https://huggingface.co/nvidia/bigvgan_v2_44khz_128band_512x/resolve/main/bigvgan_generator.pt
+  - folder: audio_vae
+    name: bigvgan_vocoder/config.json
+    url: https://huggingface.co/nvidia/bigvgan_v2_44khz_128band_512x/resolve/main/config.json
+  # From here on, kept on the system disk: /srv/models is too small for all
+  # of them (294 GB against 285 GB free), the owner's call on 2026-12-20.
+  # HunyuanVideo 1.5's 1080p super-resolution pass, which its templates run
+  # after the 720p video.
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: hunyuanvideo1.5_1080p_sr_distilled_fp16.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/diffusion_models/hunyuanvideo1.5_1080p_sr_distilled_fp16.safetensors  # yamllint disable-line rule:line-length
+  - store: /srv/models-fast/comfyui
+    folder: latent_upscale_models
+    name: hunyuanvideo15_latent_upsampler_1080p.safetensors
+    url: https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/latent_upscale_models/hunyuanvideo15_latent_upsampler_1080p.safetensors  # yamllint disable-line rule:line-length
+  # Qwen3.8 27B, the optional prompt enhancer in HunyuanVideo 1.5's image-to-
+  # video template.
+  - store: /srv/models-fast/comfyui
+    folder: text_encoders
+    name: qwen3.8_27b_w4a8.safetensors
+    url: https://huggingface.co/Comfy-Org/Qwen3.8-27B/resolve/main/text_encoders/qwen3.8_27b_w4a8.safetensors
+  # Qwen3.5 9B, the prompt beautifier in Kandinsky 6's bundled workflows.
+  - store: /srv/models-fast/comfyui
+    folder: text_encoders
+    name: qwen3.5_9b_bf16.safetensors
+    url: https://huggingface.co/Comfy-Org/Qwen3.5/resolve/main/text_encoders/qwen3.5_9b_bf16.safetensors
+  # Kandinsky 6's super-resolution model (VSR 2.0), through the kandinsky6-sr
+  # node.
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/transformer/diffusion_pytorch_model.safetensors
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/transformer/diffusion_pytorch_model.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/transformer/config.json
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/transformer/config.json
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/model_index.json
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/model_index.json
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/scheduler/scheduler_config.json
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/scheduler/scheduler_config.json
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/vae/diffusion_pytorch_model.safetensors
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/vae/diffusion_pytorch_model.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/vae/config.json
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/vae/config.json
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/latent_upscaler/diffusion_pytorch_model.safetensors
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/latent_upscaler/diffusion_pytorch_model.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/latent_upscaler/config.json
+    url: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers/resolve/main/latent_upscaler/config.json
+  # LTX-2.5 (22B distilled), video with matching audio: the strongest open-
+  # weights video model licensed in the US, 2026-12. From comfyicu's ungated
+  # mirror, the owner's call on 2026-12-20: Lightricks' own repository needs a
+  # licence-accepted sign-in, and its checksums are hidden behind it, so the
+  # mirror cannot be compared with them. LTX-2 Community licence.
+  - store: /srv/models-fast/comfyui
+    folder: diffusion_models
+    name: ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors
+    url: https://huggingface.co/comfyicu/LTX-2.5/resolve/main/diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: text_encoders
+    name: gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors
+    url: https://huggingface.co/comfyicu/LTX-2.5/resolve/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: text_encoders
+    name: gemma4_e2b_it_int8_convrot.safetensors
+    url: https://huggingface.co/Comfy-Org/gemma-4/resolve/main/text_encoders/gemma4_e2b_it_int8_convrot.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: vae
+    name: ltx-2.5-video-vae-bf16.safetensors
+    url: https://huggingface.co/comfyicu/LTX-2.5/resolve/main/vae/ltx-2.5-video-vae-bf16.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: vae
+    name: ltx-2.5-audio-vae-bf16.safetensors
+    url: https://huggingface.co/comfyicu/LTX-2.5/resolve/main/vae/ltx-2.5-audio-vae-bf16.safetensors
+  - store: /srv/models-fast/comfyui
+    folder: latent_upscale_models
+    name: ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors
+    url: https://huggingface.co/comfyicu/LTX-2.5/resolve/main/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors
+# kandinsky6 opens its audio VAE and vocoder in models/audio_vae by path.
+comfyui_linked_model_folders:
+  - audio_vae
 
 # ------------------------------------------------------------
 # Game streaming (roles/gaming, #1970)
