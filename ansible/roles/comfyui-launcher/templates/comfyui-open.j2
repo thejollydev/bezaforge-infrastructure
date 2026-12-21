@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Opens ComfyUI's interface in the browser (roles/comfyui-launcher, #2110).
+set -euo pipefail
+
+port={{ comfyui_launcher_port }}
+url="http://localhost:${port}"
+
+fail() {
+  notify-send --app-name=ComfyUI --icon=dialog-error "ComfyUI" "$1" 2>/dev/null || true
+  echo "comfyui-open: $1" >&2
+  exit 1
+}
+
+listening() {
+  ss -Hltn "sport = :${port}" | grep -q .
+}
+
+{% if inventory_hostname == comfyui_launcher_host %}
+listening || fail "ComfyUI is not running: systemctl status comfyui"
+{% else %}
+# ComfyUI listens on {{ comfyui_launcher_host }} only, so reach it through an
+# SSH tunnel. The tunnel stays up in the background after the browser
+# closes, and the next launch reuses it.
+if ! listening; then
+  ssh -f -N \
+    -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=30 \
+    -o ServerAliveCountMax=3 \
+    -L "${port}:127.0.0.1:${port}" \
+    {{ comfyui_launcher_host }} \
+    || fail "Could not reach {{ comfyui_launcher_host }} over SSH. Is it on?"
+fi
+{% endif %}
+
+for _ in $(seq 1 20); do
+  curl -fsS -o /dev/null --max-time 2 "${url}/system_stats" && break
+  sleep 0.5
+done
+curl -fsS -o /dev/null --max-time 2 "${url}/system_stats" \
+  || fail "ComfyUI is not answering at ${url}"
+
+exec xdg-open "${url}"
