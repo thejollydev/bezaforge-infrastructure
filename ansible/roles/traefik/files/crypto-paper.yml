@@ -1,0 +1,58 @@
+# Traefik dynamic (file-provider) config for the crypto paper-trading pages.
+#
+# The four containers run on forge-station (the `crypto` repository's
+# freqtrade/compose.yaml), and Traefik's Docker provider only sees forge-ops,
+# so they are declared here. crypto.bezaforge.dev is the scoreboard, which
+# links to the other three: each is one Freqtrade bot's own dashboard and asks
+# for its login. The names resolve at home and over WireGuard only, through
+# the *.bezaforge.dev AdGuard wildcard.
+#
+# The ports are published on forge-station's address by that compose file; a
+# port changed there is changed here too.
+http:
+  routers:
+    crypto-scoreboard:
+      rule: "Host(`crypto.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-scoreboard
+      tls:
+        certresolver: letsencrypt
+    crypto-momentum:
+      rule: "Host(`momentum.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-momentum
+      tls:
+        certresolver: letsencrypt
+    crypto-new-listings:
+      rule: "Host(`new-listings.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-new-listings
+      tls:
+        certresolver: letsencrypt
+    crypto-rotation:
+      rule: "Host(`rotation.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-rotation
+      tls:
+        certresolver: letsencrypt
+  services:
+    crypto-scoreboard:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8180"
+    crypto-momentum:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8181"
+    crypto-new-listings:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8182"
+    crypto-rotation:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8183"
