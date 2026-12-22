@@ -1,0 +1,113 @@
+# Traefik dynamic (file-provider) config for the crypto paper-trading pages.
+#
+# The nine containers run on forge-station (the `crypto` repository's
+# freqtrade/compose.yaml), and Traefik's Docker provider only sees forge-ops,
+# so they are declared here. crypto.bezaforge.dev is the scoreboard, which
+# links to the other eight: each is one Freqtrade bot's own dashboard and asks
+# for its login. The names resolve at home and over WireGuard only, through
+# the *.bezaforge.dev AdGuard wildcard.
+#
+# The ports are published on forge-station's address by that compose file; a
+# port changed there is changed here too.
+http:
+  routers:
+    crypto-scoreboard:
+      rule: "Host(`crypto.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-scoreboard
+      tls:
+        certresolver: letsencrypt
+    crypto-momentum:
+      rule: "Host(`momentum.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-momentum
+      tls:
+        certresolver: letsencrypt
+    crypto-new-listings:
+      rule: "Host(`new-listings.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-new-listings
+      tls:
+        certresolver: letsencrypt
+    crypto-rotation:
+      rule: "Host(`rotation.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-rotation
+      tls:
+        certresolver: letsencrypt
+    crypto-trend:
+      rule: "Host(`trend.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-trend
+      tls:
+        certresolver: letsencrypt
+    crypto-long-short:
+      rule: "Host(`long-short.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-long-short
+      tls:
+        certresolver: letsencrypt
+    crypto-steady:
+      rule: "Host(`steady.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-steady
+      tls:
+        certresolver: letsencrypt
+    crypto-ether:
+      rule: "Host(`ether.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-ether
+      tls:
+        certresolver: letsencrypt
+    crypto-trend-plus:
+      rule: "Host(`trend-plus.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-trend-plus
+      tls:
+        certresolver: letsencrypt
+  services:
+    crypto-scoreboard:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8180"
+    crypto-momentum:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8181"
+    crypto-new-listings:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8182"
+    crypto-rotation:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8183"
+    crypto-trend:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8184"
+    crypto-long-short:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8185"
+    crypto-steady:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8186"
+    crypto-ether:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8187"
+    crypto-trend-plus:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8189"

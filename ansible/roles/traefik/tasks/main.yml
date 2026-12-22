@@ -69,6 +69,7 @@
     mode: '0644'
   loop:
     - bezacore-office.yml
+    - crypto-paper.yml
 
 # The ERP route is a template: its backend moved from forge-erp to a
 # container on this host (#1965), and the variable says which.
