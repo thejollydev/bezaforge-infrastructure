@@ -51,7 +51,7 @@ syncthing_device_id: ""
 #                     omit to share with every peer
 #   marker_name       the folder marker Syncthing requires before it
 #                     syncs; .stfolder unless set
-# The sync check watches the vault only.
+# The sync check watches these as well as the vault.
 syncthing_extra_folders: []
 
 # Where Syncthing's API listens. Generated configs bind 127.0.0.1:8384;
@@ -89,7 +89,8 @@ syncthing_check_enabled: false
 syncthing_check_insync_push_url: ""
 syncthing_check_conflicts_push_url: ""
 syncthing_check_interval: 5min
-# How long a connected device may stay behind before "in sync" goes down.
-# A large write (an agent filing many documents) takes a while to settle;
-# a device stuck behind for this long is not settling.
+# How long one version of a file may wait to reach this host or a connected
+# device before "in sync" goes down. A large write (an agent filing many
+# documents) takes a while to settle; a file stuck for this long is not
+# settling.
 syncthing_check_grace_minutes: 15

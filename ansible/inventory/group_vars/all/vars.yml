@@ -294,10 +294,18 @@ syncthing_home_folders:
   - id: codex-sessions
     label: Codex sessions
     home_path: .codex/sessions
-  # The Antigravity CLI's conversations (ADR 0016).
+  # The Antigravity CLI's conversations (ADR 0016), one SQLite database each.
+  # The -wal and -shm files beside an open one belong to the process that has
+  # it open. Synced, they landed beside the other machine's copy, which its
+  # Antigravity had open too: on 2026-12-17 and 2026-12-19 that left 54
+  # conflict copies and 11 corrupt conversations. A conversation reaches the
+  # other machine whole once its database is checkpointed or closed.
   - id: antigravity-conversations
     label: Antigravity conversations
     home_path: .gemini/antigravity-cli/conversations
+    ignore_patterns:
+      - "*.db-wal"
+      - "*.db-shm"
 
 # `addresses` are where the others dial a device, and for a managed host
 # also what it listens on. `required: false` for the laptop, which is off or
