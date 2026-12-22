@@ -464,7 +464,7 @@
 # Sync check (forge-station)
 # ------------------------------------------------------------
 
-- name: Deploy the vault sync check
+- name: Deploy the sync check
   when: syncthing_check_enabled | bool
   block:
     # Group-readable by the Syncthing user, which runs it; not world-readable,

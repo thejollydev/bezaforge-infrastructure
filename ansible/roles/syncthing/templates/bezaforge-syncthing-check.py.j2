@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 # {{ ansible_managed }}
-"""Vault sync check (#1216; BezaForge ADR 0012).
+"""Sync check for every folder this host shares (#1216; ADR 0012, ADR 0015).
 
 Runs every {{ syncthing_check_interval }} and pushes two Uptime Kuma monitors:
 
-  in sync    Syncthing answers, the folder reports no errors, every required
-             device is connected and sharing the folder, and no connected
-             device has stayed behind for longer than
-             {{ syncthing_check_grace_minutes }} minutes.
-  conflicts  no *.sync-conflict-* copy exists anywhere in the folder.
+  in sync    Syncthing answers, no folder reports an error, every required
+             device is connected and sharing the folders, and no file has
+             waited longer than {{ syncthing_check_grace_minutes }} minutes to
+             reach this host or a connected device.
+  conflicts  no *.sync-conflict-* copy exists in any shared folder.
+
+A file counts as stuck when the same version of it is still waiting after the
+grace period. A file rewritten all the time (a live session's transcript, a
+database's log) is a new version at every run, so it never counts.
 
 It pushes on every run, up or down, so a check that stops running goes quiet
 and Kuma marks both monitors down by itself. That is the failure the retired
 vault clone had (#791): a sync that does nothing looked like one that worked.
+Until 2026-12-21 this watched the vault alone, and 956 files of ~/Projects sat
+stuck on the laptop for days while it reported "in sync".
 
-One host sees the whole set: its own folder, and the completion Syncthing
-tracks for each peer. The laptop is optional. Being off or away is its normal
+One host sees the whole set: its own folders, and what Syncthing knows each
+peer still needs. The laptop is optional. Being off or away is its normal
 state, so it only counts while it is connected.
 
 Exits 0 whatever it finds; the monitors carry the findings. A non-zero exit
@@ -32,19 +38,24 @@ import urllib.request
 
 CONFIG_XML = {{ (syncthing_home ~ '/config.xml') | to_json }}
 API = {{ ('http://' ~ syncthing_gui_address) | to_json }}
-FOLDER_ID = {{ syncthing_folder_id | to_json }}
-FOLDER_PATH = {{ syncthing_folder_path | to_json }}
+VAULT_ID = {{ syncthing_folder_id | to_json }}
+# Folders the role configures. One missing from Syncthing is a problem too.
+FOLDER_IDS = json.loads({{ ([syncthing_folder_id] + (syncthing_extra_folders | map(attribute='id') | list)) | to_json | to_json }})
 GRACE_S = {{ (syncthing_check_grace_minutes | int) * 60 }}
 PEERS = json.loads({{ syncthing_peers | to_json | to_json }})
 INSYNC_URL = {{ syncthing_check_insync_push_url | to_json }}
 CONFLICTS_URL = {{ syncthing_check_conflicts_push_url | to_json }}
 STATE_FILE = os.path.join(
     os.environ.get("STATE_DIRECTORY", "/var/lib/bezaforge-syncthing-check"),
-    "behind.json",
+    "waiting.json",
 )
-# Matches .stignore: `.git` anywhere, `.trash` at the root. `.obsidian`
-# syncs, so a conflict copy of a plugin's settings is reported like any other.
-SKIP_AT_ROOT = {".git", ".trash", ".stfolder"}
+# How many waiting files to remember per folder and device.
+NEED_LIMIT = 500
+# Not synced, so a conflict copy cannot appear there. The vault leaves its
+# .git out; everywhere else .git syncs, and a conflict copy inside one means
+# Git ran on both machines at once.
+SKIP_IN_VAULT = {".git", ".trash"}
+SKIP_ELSEWHERE = set(json.loads({{ syncthing_build_ignore_patterns | map('regex_replace', '^\\(\\?d\\)', '') | list | to_json | to_json }}))
 
 
 def api_key():
@@ -64,7 +75,7 @@ def get(key, path, **params):
         return json.load(response)
 
 
-def load_behind():
+def load_waiting():
     try:
         with open(STATE_FILE, encoding="utf-8") as f:
             return json.load(f)
@@ -72,79 +83,126 @@ def load_behind():
         return {}
 
 
-def save_behind(behind):
+def save_waiting(waiting):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump(behind, f)
+        json.dump(waiting, f)
+
+
+def shared_folders(key):
+    """The role's folders as Syncthing has them, and the ids it lacks."""
+    live = {f["id"]: f for f in get(key, "/rest/config/folders")}
+    return (
+        [live[i] for i in FOLDER_IDS if i in live],
+        [i for i in FOLDER_IDS if i not in live],
+    )
 
 
 def check_sync():
     try:
         key = api_key()
-        status = get(key, "/rest/db/status", folder=FOLDER_ID)
+        folders, missing = shared_folders(key)
         connections = get(key, "/rest/system/connections")["connections"]
     except (OSError, ValueError, KeyError) as exc:
         return False, f"Syncthing API unreachable: {exc}"
 
-    problems = []
-    if status.get("error"):
-        problems.append(f"folder error: {status['error']}")
-    if status.get("pullErrors"):
-        problems.append(f"{status['pullErrors']} pull errors on this host")
-
+    problems = [f"{ident}: not configured" for ident in missing]
     now = time.time()
-    previous = load_behind()
-    behind = {}
+    previous = load_waiting()
+    waiting = {}
 
-    # A device is "behind" from the first run that saw it behind; it only
-    # becomes a problem once that has lasted longer than the grace period.
-    def note_behind(ident, label, items):
-        since = previous.get(ident, now)
-        behind[ident] = since
-        if now - since >= GRACE_S:
-            minutes = int((now - since) / 60)
-            problems.append(f"{label} behind by {items} items for {minutes} min")
-
-    if status.get("needTotalItems"):
-        note_behind("local", "this host", status["needTotalItems"])
+    def note_stuck(folder, label, files, total):
+        stuck = []
+        for entry in files:
+            ident = "|".join(
+                (folder, label, entry["name"], str(entry.get("modified")))
+            )
+            waiting[ident] = previous.get(ident, now)
+            if now - waiting[ident] >= GRACE_S:
+                stuck.append(waiting[ident])
+        if stuck:
+            minutes = int((now - min(stuck)) / 60)
+            problems.append(
+                f"{folder}: {label} stuck for {minutes} min, {total} files waiting"
+            )
 
     for peer in PEERS:
-        if not connections.get(peer["id"], {}).get("connected"):
-            if peer.get("required"):
-                problems.append(f"{peer['name']} not connected")
+        if peer.get("required") and not connections.get(peer["id"], {}).get("connected"):
+            problems.append(f"{peer['name']} not connected")
+
+    for folder in folders:
+        ident = folder["id"]
+        if folder.get("paused"):
+            problems.append(f"{ident}: paused on this host")
             continue
         try:
-            completion = get(
-                key, "/rest/db/completion", folder=FOLDER_ID, device=peer["id"]
-            )
+            status = get(key, "/rest/db/status", folder=ident)
+            if status.get("error"):
+                problems.append(f"{ident}: {status['error']}")
+            if status.get("needTotalItems"):
+                need = get(key, "/rest/db/need", folder=ident, perpage=NEED_LIMIT)
+                files = [
+                    entry
+                    for part in ("progress", "queued", "rest")
+                    for entry in need.get(part) or []
+                ]
+                note_stuck(ident, "this host", files, status["needTotalItems"])
         except (OSError, ValueError) as exc:
-            problems.append(f"no completion for {peer['name']}: {exc}")
+            problems.append(f"{ident}: no status: {exc}")
             continue
-        if completion.get("remoteState") in ("notSharing", "paused"):
-            problems.append(f"{peer['name']} is {completion['remoteState']} for the folder")
-            continue
-        pending = completion.get("needItems", 0) + completion.get("needDeletes", 0)
-        if pending:
-            note_behind(peer["id"], peer["name"], pending)
 
-    save_behind(behind)
+        shared_with = {device["deviceID"] for device in folder["devices"]}
+        for peer in PEERS:
+            if not connections.get(peer["id"], {}).get("connected"):
+                continue
+            if peer["id"] not in shared_with:
+                problems.append(f"{ident}: not shared with {peer['name']}")
+                continue
+            try:
+                completion = get(
+                    key, "/rest/db/completion", folder=ident, device=peer["id"]
+                )
+                if completion.get("remoteState") in ("notSharing", "paused"):
+                    problems.append(f"{ident}: {completion['remoteState']} on {peer['name']}")
+                    continue
+                total = completion.get("needItems", 0) + completion.get("needDeletes", 0)
+                if total:
+                    need = get(
+                        key,
+                        "/rest/db/remoteneed",
+                        folder=ident,
+                        device=peer["id"],
+                        perpage=NEED_LIMIT,
+                    )
+                    note_stuck(ident, peer["name"], need.get("files") or [], total)
+            except (OSError, ValueError) as exc:
+                problems.append(f"{ident}: no completion for {peer['name']}: {exc}")
+
+    save_waiting(waiting)
     if problems:
         return False, "; ".join(problems)
-    return True, "in sync"
+    return True, f"in sync, {len(folders)} folders"
 
 
 def check_conflicts():
-    # Without the marker the dataset is probably not mounted, and an empty
-    # directory would otherwise report "no conflicts".
-    if not os.path.isdir(os.path.join(FOLDER_PATH, ".stfolder")):
-        return False, f"folder marker missing under {FOLDER_PATH}; is it mounted?"
+    try:
+        folders, _ = shared_folders(api_key())
+    except (OSError, ValueError, KeyError) as exc:
+        return False, f"Syncthing API unreachable: {exc}"
     found = []
-    for root, dirs, files in os.walk(FOLDER_PATH):
-        if root == FOLDER_PATH:
-            dirs[:] = [d for d in dirs if d not in SKIP_AT_ROOT]
-        dirs[:] = [d for d in dirs if d != ".git"]
-        for name in files:
-            if ".sync-conflict-" in name:
-                found.append(os.path.relpath(os.path.join(root, name), FOLDER_PATH))
+    for folder in folders:
+        top = os.path.expanduser(folder["path"])
+        # Without the marker the folder is probably not mounted, and an empty
+        # directory would otherwise report "no conflicts".
+        marker = folder.get("markerName") or ".stfolder"
+        if not os.path.exists(os.path.join(top, marker)):
+            return False, f"folder marker missing under {top}; is it mounted?"
+        skip = SKIP_IN_VAULT if folder["id"] == VAULT_ID else SKIP_ELSEWHERE
+        for root, dirs, files in os.walk(top):
+            dirs[:] = [d for d in dirs if d not in skip]
+            for name in files:
+                if ".sync-conflict-" in name:
+                    path = os.path.relpath(os.path.join(root, name), top)
+                    found.append(f"{folder['id']}/{path}")
     if found:
         found.sort()
         shown = ", ".join(found[:3])
