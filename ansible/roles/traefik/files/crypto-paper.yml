@@ -1,9 +1,9 @@
 # Traefik dynamic (file-provider) config for the crypto paper-trading pages.
 #
-# The seven containers run on forge-station (the `crypto` repository's
+# The nine containers run on forge-station (the `crypto` repository's
 # freqtrade/compose.yaml), and Traefik's Docker provider only sees forge-ops,
 # so they are declared here. crypto.bezaforge.dev is the scoreboard, which
-# links to the other six: each is one Freqtrade bot's own dashboard and asks
+# links to the other eight: each is one Freqtrade bot's own dashboard and asks
 # for its login. The names resolve at home and over WireGuard only, through
 # the *.bezaforge.dev AdGuard wildcard.
 #
@@ -60,6 +60,20 @@ http:
       service: crypto-steady
       tls:
         certresolver: letsencrypt
+    crypto-ether:
+      rule: "Host(`ether.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-ether
+      tls:
+        certresolver: letsencrypt
+    crypto-trend-plus:
+      rule: "Host(`trend-plus.bezaforge.dev`)"
+      entrypoints:
+        - websecure
+      service: crypto-trend-plus
+      tls:
+        certresolver: letsencrypt
   services:
     crypto-scoreboard:
       loadBalancer:
@@ -89,3 +103,11 @@ http:
       loadBalancer:
         servers:
           - url: "http://10.10.10.10:8186"
+    crypto-ether:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8187"
+    crypto-trend-plus:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.10:8189"
