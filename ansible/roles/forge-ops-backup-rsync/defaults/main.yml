@@ -67,6 +67,11 @@ backup_services:
   # learncast is deliberately absent: its only content, /opt/bezaforge/learncast/site,
   # is rendered on the laptop and rsynced here, so the laptop is the copy.
   - name: loki
+  - name: maintain
+    # Logical database dumps come from roles/db-dumps; rsync carries uploaded
+    # label photos and manuals under photos/ and manuals/ to backuppool.
+    excludes:
+      - "postgres18/"
   - name: netbox
   # open-webui removed 2026-12-13 (#2007, retired); its last copy stays in
   # the backup pool as open-webui/data/.

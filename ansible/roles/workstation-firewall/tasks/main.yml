@@ -64,7 +64,7 @@
 # ------------------------------------------------------------
 # Services, each on the hosts that run it
 # ------------------------------------------------------------
-- name: Allow the Lemonade API from WireGuard
+- name: Allow the Lemonade API from WireGuard and forge-ops
   community.general.ufw:
     rule: allow
     src: "{{ item }}"

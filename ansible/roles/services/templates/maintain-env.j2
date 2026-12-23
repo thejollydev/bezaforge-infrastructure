@@ -1,0 +1,6 @@
+# Maintain .env — rendered from roles/services/templates/maintain-env.j2
+# Secrets sourced from ansible-vault (host_vars/forge-ops/vault.yml).
+#
+# Generated once with `openssl rand -hex 32` and kept stable across redeploys.
+# Hex avoids URL-escaping inside MAINTAIN_DATABASE_URL.
+MAINTAIN_DB_PASSWORD={{ maintain_db_password }}

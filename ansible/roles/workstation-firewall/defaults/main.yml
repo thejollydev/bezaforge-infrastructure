@@ -66,12 +66,11 @@ workstation_firewall_ssh_sources:
 workstation_firewall_lemonade_port: "{{ lemonade_port | default(13305) }}"
 workstation_firewall_lemonade_sources:
   - 10.10.99.0/24   # WireGuard
-# Sources whose Lemonade rule is removed. forge-ops was let in for Open
-# WebUI, retired 2026-12-13 (#2007). Its management address stays covered
-# by the management VLAN's rule.
-workstation_firewall_lemonade_retired_sources:
-  - 10.10.20.20   # forge-ops, production VLAN
-  - 10.10.10.20   # forge-ops, management VLAN
+  - 10.10.20.20     # forge-ops, production VLAN (Maintain AI backend)
+  - 10.10.10.20     # forge-ops, management VLAN (Maintain AI backend)
+# Sources whose Lemonade rule is removed. Empty now that Maintain on forge-ops
+# calls Lemonade again.
+workstation_firewall_lemonade_retired_sources: []
 
 # ------------------------------------------------------------
 # NFS: hosts in the `storage` group

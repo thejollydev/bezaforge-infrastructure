@@ -49,6 +49,11 @@
         description: Website analytics · no cookies
         icon: umami-light.png
         siteMonitor: https://stats.bezaforge.dev/api/heartbeat
+    - Maintain:
+        href: https://maintain.bezaforge.dev
+        description: Units · appliances · maintenance log
+        icon: mdi-wrench
+        siteMonitor: https://maintain.bezaforge.dev/api/health
 
 - Code:
     - Gitea:
