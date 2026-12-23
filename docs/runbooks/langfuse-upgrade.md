@@ -72,6 +72,10 @@ docker exec langfuse-clickhouse clickhouse-client --multiquery -q "DROP TABLE IF
 docker exec langfuse-clickhouse rm -f /var/lib/clickhouse/core.1
 ```
 
+The `rm` above and the `du` below worked in the ClickHouse image of the time. From
+26.12 the image holds only the ClickHouse binary, with no shell and no such
+tools: use `clickhouse-client` inside it, or work on the volume from the host.
+
 Then check what is left:
 
 ```bash

@@ -182,7 +182,10 @@ services:
     networks:
       - bezaforge-net
     healthcheck:
-      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      # Since 26.12 the image holds only the ClickHouse binary: no shell, no
+      # wget. So ClickHouse itself asks the server's /ping, which needs no
+      # password; an unanswered ping is an error and a non-zero exit.
+      test: ["CMD", "clickhouse", "local", "--query", "SELECT * FROM url('http://localhost:8123/ping', LineAsString)"]
       interval: 5s
       timeout: 5s
       retries: 10
