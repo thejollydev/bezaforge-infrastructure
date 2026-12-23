@@ -56,7 +56,7 @@ ls /opt/bezaforge/homepage/images/
 
 In a browser, hard-reload `https://home.bezaforge.dev` (Cmd/Ctrl+Shift+R)
 to bypass the cached `custom.css`. Verify both **Dashboard** and **Hosts**
-tabs render, the logo appears top-left, and the cobalt focus ring shows on
+tabs render, the logo appears top-left, and the cyan focus ring shows on
 the search field.
 
 ## Roll back
@@ -97,19 +97,15 @@ docker restart homepage
 
 ## Brand assets
 
-The PNGs in `docker/homepage/images/` were copied from
-`~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/` (transparent +
-favicon + apple + pwa exports, locked 2026-05-09). To refresh them after a
-brand re-export, re-copy the same five files:
+The BezaForge logo's vector masters are in `brand/masters/`: the mark alone and
+the mark with the name, each for dark grounds, light grounds and one colour.
+The images in `docker/homepage/images/` are rendered from the mark:
 
-```bash
-cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure
-cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/transparent/bezaforge-256.png  docker/homepage/images/bezaforge-mark.png
-cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/transparent/bezaforge-512.png  docker/homepage/images/bezaforge-mark-512.png
-cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/favicon/bezaforge.ico          docker/homepage/images/favicon.ico
-cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/apple/bezaforge-apple-touch-icon.png  docker/homepage/images/apple-touch-icon.png
-cp ~/Projects/BezaCore-Labs/bezacore-labs/brand-assets/bezaforge/exports/pwa/bezaforge-maskable-512.png docker/homepage/images/bezaforge-pwa-512.png
-```
+| File | Master | Ground |
+| --- | --- | --- |
+| `bezaforge-mark.png` (256), `bezaforge-mark-512.png` | `bezaforge_mark_on-dark.svg` | transparent |
+| `favicon.ico` (16, 32, 48) | `bezaforge_mark_full-colour.svg` | transparent |
+| `apple-touch-icon.png` (180), `bezaforge-pwa-512.png` | `bezaforge_mark_on-dark.svg`, with padding | navy `#081221` |
 
 The `custom.css` token block at the top of the file holds the palette.
 It is the copy in this repository to update if the palette changes.

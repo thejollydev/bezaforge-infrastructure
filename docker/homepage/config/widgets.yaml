@@ -1,13 +1,12 @@
 ---
-# bezaforge homepage — info widgets (top bar)
-# These render in the header above the service grid.
+# BezaForge homepage: the header, left to right. Server figures live on the Hosts tab.
 
 - logo:
     icon: /images/bezaforge-mark.png
 
 - greeting:
     text_size: xl
-    text: bezaforge
+    text: BezaForge
 
 - search:
     provider: duckduckgo
@@ -18,16 +17,12 @@
 - datetime:
     text_size: l
     format:
-      timeStyle: short
-      dateStyle: long
+      weekday: long
+      month: long
+      day: numeric
+      hour: 2-digit
+      minute: 2-digit
       hourCycle: h23
-
-- resources:
-    label: forge-ops
-    cpu: true
-    memory: true
-    disk: /
-    units: metric
 
 - openmeteo:
     label: Petoskey
