@@ -1,0 +1,195 @@
+# The one-tap buttons on the tablet and phone dashboards (#2060): Bright,
+# Evening, Movie, Bedtime and Away. What each one sets is in
+# custom_templates/house.jinja.
+input_select:
+  house_button:
+    name: House button
+    icon: mdi:gesture-tap-button
+    options: ["None", Bright, Evening, Movie, Bedtime, Away]
+
+# Changed on the dashboards, and kept across restarts. Home Assistant starts a
+# new number at its minimum, so house_first_values sets both once.
+input_number:
+  house_bedtime_heat:
+    name: Bedtime heat
+    icon: mdi:weather-night
+    min: 55
+    max: 75
+    step: 1
+    mode: box
+    unit_of_measurement: "°F"
+  house_away_heat:
+    name: Away heat
+    icon: mdi:exit-run
+    min: 55
+    max: 75
+    step: 1
+    mode: box
+    unit_of_measurement: "°F"
+
+input_boolean:
+  house_values_set:
+    name: House button temperatures set
+
+script:
+  house_button:
+    alias: Press a house button
+    icon: mdi:gesture-tap-button
+    mode: restart
+    fields:
+      button:
+        name: Button
+        required: true
+        selector:
+          select:
+            options: [Bright, Evening, Movie, Bedtime, Away]
+    variables:
+      plan: "{% from 'house.jinja' import house_plan %}{{ house_plan(button) | from_json }}"
+      thermostat: climate.sensi_thermostat
+      heat: >-
+        {{ {'Bedtime': states('input_number.house_bedtime_heat'),
+            'Away': states('input_number.house_away_heat')}.get(button, 0) | float(0) }}
+    sequence:
+      - action: input_select.select_option
+        target: {entity_id: input_select.house_button}
+        data: {option: "{{ button }}"}
+      # Together, and each on its own: a light that is offline or slow must
+      # not leave the rest as they were. One call for every light that gets
+      # the same level, so Home Assistant sends to them all at once.
+      - parallel:
+          - repeat:
+              for_each: "{{ plan.lights.values() | select('gt', 0) | unique | list }}"
+              sequence:
+                - action: light.turn_on
+                  continue_on_error: true
+                  target: {entity_id: "{{ plan.lights | dictsort | selectattr(1, 'eq', repeat.item) | map('first') | list }}"}
+                  data: {brightness_pct: "{{ repeat.item }}"}
+          - repeat:
+              for_each: "{{ plan.lights.values() | select('eq', 0) | unique | list }}"
+              sequence:
+                - action: light.turn_off
+                  continue_on_error: true
+                  target: {entity_id: "{{ plan.lights | dictsort | selectattr(1, 'eq', 0) | map('first') | list }}"}
+          - repeat:
+              for_each: "{{ plan.tvs.values() | unique | list }}"
+              sequence:
+                - action: "media_player.turn_{{ repeat.item }}"
+                  continue_on_error: true
+                  target: {entity_id: "{{ plan.tvs | dictsort | selectattr(1, 'eq', repeat.item) | map('first') | list }}"}
+          # Only while the house is being heated, and only ever downwards: a
+          # thermostat already set lower than this stays where it is.
+          - if: >-
+              {{ heat > 0 and is_state(thermostat, 'heat')
+                 and state_attr(thermostat, 'temperature') | float(0) > heat }}
+            then:
+              - action: climate.set_temperature
+                continue_on_error: true
+                target: {entity_id: "{{ thermostat }}"}
+                data: {temperature: "{{ heat }}"}
+
+  house_lights_off:
+    alias: All lights off
+    icon: mdi:lightbulb-group-off
+    sequence:
+      - action: light.turn_off
+        target:
+          entity_id: "{% from 'house.jinja' import house_plan %}{{ (house_plan('Away') | from_json).lights | list }}"
+
+template:
+  - binary_sensor:
+      - name: House button holds
+        unique_id: house_button_holds
+        state: >-
+          {% from 'house.jinja' import house_holds %}{{ house_holds(states('input_select.house_button')) }}
+  # What each button says under its name.
+  - sensor:
+      - name: Bright
+        unique_id: house_button_bright
+        default_entity_id: sensor.house_button_bright
+        state: >-
+          {% if is_state('input_select.house_button', 'Bright') %}On now{% else %}Every light at 100%{% endif %}
+      - name: Evening
+        unique_id: house_button_evening
+        default_entity_id: sensor.house_button_evening
+        state: >-
+          {% if is_state('input_select.house_button', 'Evening') %}On now{% else %}Living room at 40%{% endif %}
+      - name: Movie
+        unique_id: house_button_movie
+        default_entity_id: sensor.house_button_movie
+        state: >-
+          {% if is_state('input_select.house_button', 'Movie') %}On now{% else %}Backlight and TV{% endif %}
+      - name: Bedtime
+        unique_id: house_button_bedtime
+        default_entity_id: sensor.house_button_bedtime
+        state: >-
+          {% if is_state('input_select.house_button', 'Bedtime') %}On now
+          {% else %}All off, {{ states('input_number.house_bedtime_heat') | int(0) }}° heat{% endif %}
+      - name: Away
+        unique_id: house_button_away
+        default_entity_id: sensor.house_button_away
+        state: >-
+          {% if is_state('input_select.house_button', 'Away') %}On now
+          {% else %}All off, {{ states('input_number.house_away_heat') | int(0) }}° heat{% endif %}
+      - name: Today
+        unique_id: house_today
+        default_entity_id: sensor.house_today
+        icon: mdi:calendar-blank-outline
+        state: "{{ now().strftime('%A, %B %-d') }}"
+      - name: Lights on
+        unique_id: house_lights_on
+        default_entity_id: sensor.house_lights_on
+        state: >-
+          {% from 'house.jinja' import house_plan %}
+          {% set n = (house_plan('Away') | from_json).lights | list | select('is_state', 'on') | list | count %}
+          {{ 'All off now' if n == 0 else n ~ ' on now' }}
+
+automation:
+  # The look of every page for anyone who has not picked a theme themselves,
+  # so the phone's top bar matches the dashboard under it.
+  - id: house_theme
+    alias: House theme
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: frontend.set_theme
+        data: {name: BezaForge, name_dark: BezaForge}
+
+  # A light or TV changed by hand ends the button. The lights answer through
+  # the cloud, so they get 30 seconds to arrive before it counts.
+  - id: house_button_clear
+    alias: House button cleared by a change
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.house_button_holds
+        to: "off"
+        for: "00:00:05"
+      - trigger: state
+        entity_id: input_select.house_button
+        not_to: "None"
+        for: "00:00:30"
+    conditions:
+      - "{{ is_state('binary_sensor.house_button_holds', 'off') }}"
+      - "{{ not is_state('input_select.house_button', 'None') }}"
+      - "{{ now() - states.input_select.house_button.last_changed >= timedelta(seconds=30) }}"
+    actions:
+      - action: input_select.select_option
+        target: {entity_id: input_select.house_button}
+        data: {option: "None"}
+
+  - id: house_first_values
+    alias: House button temperatures, set once
+    triggers:
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ is_state('input_boolean.house_values_set', 'off') }}"
+    actions:
+      - action: input_number.set_value
+        target: {entity_id: input_number.house_bedtime_heat}
+        data: {value: 66}
+      - action: input_number.set_value
+        target: {entity_id: input_number.house_away_heat}
+        data: {value: 62}
+      - action: input_boolean.turn_on
+        target: {entity_id: input_boolean.house_values_set}

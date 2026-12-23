@@ -1,0 +1,65 @@
+# The Homepage's look on Home Assistant. Colours are the dark set of the
+# BezaCore Labs palette, from bezacore-labs/brand/tokens: take a changed value
+# from there, never by eye. www/house.js loads the two fonts.
+BezaForge:
+  ha-font-family-body: '"IBM Plex Sans", system-ui, sans-serif'
+  ha-font-family-heading: 'Archivo, "IBM Plex Sans", system-ui, sans-serif'
+  ha-card-header-font-family: 'Archivo, "IBM Plex Sans", system-ui, sans-serif'
+  primary-font-family: '"IBM Plex Sans", system-ui, sans-serif'
+  paper-font-common-base_-_font-family: '"IBM Plex Sans", system-ui, sans-serif'
+  primary-background-color: "#081221"
+  secondary-background-color: "#16202e"
+  lovelace-background: "#081221"
+  view-background: "#081221"
+  app-header-background-color: "#081221"
+  app-header-text-color: "#eef2f7"
+  sidebar-background-color: "#081221"
+  card-background-color: "#16202e"
+  ha-card-background: "#16202e"
+  ha-card-border-color: "#293342"
+  ha-card-border-width: 1px
+  ha-card-border-radius: 14px
+  ha-card-box-shadow: none
+  ha-tile-icon-border-radius: 10px
+  primary-text-color: "#eef2f7"
+  secondary-text-color: "#979fab"
+  disabled-text-color: "#6a727e"
+  divider-color: "#293342"
+  outline-color: "#6a727e"
+  primary-color: "#b0b7ff"
+  accent-color: "#b0b7ff"
+  text-primary-color: "#081221"
+  state-icon-color: "#eef2f7"
+  state-active-color: "#b0b7ff"
+  state-inactive-color: "#979fab"
+  state-light-active-color: "#b0b7ff"
+  state-media_player-active-color: "#b0b7ff"
+  state-climate-heat-color: "#eb7007"
+  state-climate-cool-color: "#83dcfe"
+  state-climate-auto-color: "#b0b7ff"
+  feature-border-radius: 10px
+  control-select-border-radius: 10px
+  control-button-border-radius: 10px
+  error-color: "#ff726b"
+  warning-color: "#f7a224"
+  success-color: "#66da85"
+  info-color: "#83dcfe"
+  ha-color-form-background: "#1f2938"
+  input-fill-color: "#1f2938"
+  # Narrow enough for four columns on the tablet with its text enlarged.
+  ha-view-sections-column-min-width: 240px
+  # Only a dark set, so it is dark whatever the phone itself is set to.
+  modes:
+    dark: {}
+
+# The button that is on: an indigo card with an outline, saying "On now".
+# Only what differs: the rest comes from the page around it.
+BezaForge pressed:
+  ha-card-background: "#483bba"
+  card-background-color: "#483bba"
+  ha-card-border-color: "#b0b7ff"
+  secondary-text-color: "#ffffff"
+  primary-text-color: "#ffffff"
+  state-icon-color: "#ffffff"
+  modes:
+    dark: {}

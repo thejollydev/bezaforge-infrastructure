@@ -66,6 +66,9 @@ homeassistant_network_store: "{{ homeassistant_dir }}/config/.storage/core.netwo
 
 homeassistant_timezone: America/Detroit
 
+# The dashboards' fonts, IBM Plex Sans and Archivo: the Homepage's copies.
+homeassistant_fonts: "{{ role_path }}/../../../docker/homepage/images/fonts"
+
 # The port on forge-ops that is cabled to The Bunker. It carries no address
 # of its own; roles/network brings it up (network_link_only_interfaces).
 homeassistant_bunker_parent: ""

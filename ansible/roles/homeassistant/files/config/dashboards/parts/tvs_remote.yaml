@@ -1,0 +1,279 @@
+# Tap a TV to switch it on or off. A full remote shows while it is on.
+- type: vertical-stack
+  grid_options: {columns: full}
+  cards:
+    - type: tile
+      entity: media_player.living_room_living_room_tv_2
+      name: Living Room TV
+      icon: mdi:television
+      color: primary
+      tap_action: {action: toggle}
+      icon_tap_action: {action: toggle}
+      hold_action: {action: more-info}
+    - type: grid
+      columns: 3
+      square: false
+      visibility:
+        - condition: state
+          entity: media_player.living_room_living_room_tv_2
+          state_not: ["off", unavailable, unknown]
+      cards:
+        - type: button
+          name: Back
+          show_name: false
+          icon: mdi:arrow-left
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: BACK}
+        - type: button
+          name: Up
+          show_name: false
+          icon: mdi:chevron-up
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: DPAD_UP}
+        - type: button
+          name: Home
+          show_name: false
+          icon: mdi:home-outline
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: HOME}
+        - type: button
+          name: Left
+          show_name: false
+          icon: mdi:chevron-left
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: DPAD_LEFT}
+        - type: button
+          name: Select
+          show_name: false
+          icon: mdi:circle-outline
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: DPAD_CENTER}
+        - type: button
+          name: Right
+          show_name: false
+          icon: mdi:chevron-right
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: DPAD_RIGHT}
+        - type: button
+          name: Volume down
+          show_name: false
+          icon: mdi:volume-minus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: VOLUME_DOWN}
+        - type: button
+          name: Down
+          show_name: false
+          icon: mdi:chevron-down
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: DPAD_DOWN}
+        - type: button
+          name: Volume up
+          show_name: false
+          icon: mdi:volume-plus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: VOLUME_UP}
+        - type: button
+          name: Mute
+          show_name: false
+          icon: mdi:volume-mute
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: VOLUME_MUTE}
+        - type: button
+          name: Play or pause
+          show_name: false
+          icon: mdi:play-pause
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: MEDIA_PLAY_PAUSE}
+        - type: button
+          name: Stop
+          show_name: false
+          icon: mdi:stop
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: MEDIA_STOP}
+- type: vertical-stack
+  grid_options: {columns: full}
+  cards:
+    - type: tile
+      entity: media_player.bedroom_bedroom_tv
+      name: Bedroom TV
+      icon: mdi:television
+      color: primary
+      tap_action: {action: toggle}
+      icon_tap_action: {action: toggle}
+      hold_action: {action: more-info}
+    - type: grid
+      columns: 3
+      square: false
+      visibility:
+        - condition: state
+          entity: media_player.bedroom_bedroom_tv
+          state_not: ["off", unavailable, unknown]
+      cards:
+        - type: button
+          name: Back
+          show_name: false
+          icon: mdi:arrow-left
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: BACK}
+        - type: button
+          name: Up
+          show_name: false
+          icon: mdi:chevron-up
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: DPAD_UP}
+        - type: button
+          name: Home
+          show_name: false
+          icon: mdi:home-outline
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: HOME}
+        - type: button
+          name: Left
+          show_name: false
+          icon: mdi:chevron-left
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: DPAD_LEFT}
+        - type: button
+          name: Select
+          show_name: false
+          icon: mdi:circle-outline
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: DPAD_CENTER}
+        - type: button
+          name: Right
+          show_name: false
+          icon: mdi:chevron-right
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: DPAD_RIGHT}
+        - type: button
+          name: Volume down
+          show_name: false
+          icon: mdi:volume-minus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: VOLUME_DOWN}
+        - type: button
+          name: Down
+          show_name: false
+          icon: mdi:chevron-down
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: DPAD_DOWN}
+        - type: button
+          name: Volume up
+          show_name: false
+          icon: mdi:volume-plus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: VOLUME_UP}
+        - type: button
+          name: Mute
+          show_name: false
+          icon: mdi:volume-mute
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: VOLUME_MUTE}
+        - type: button
+          name: Play or pause
+          show_name: false
+          icon: mdi:play-pause
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: MEDIA_PLAY_PAUSE}
+        - type: button
+          name: Stop
+          show_name: false
+          icon: mdi:stop
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: MEDIA_STOP}

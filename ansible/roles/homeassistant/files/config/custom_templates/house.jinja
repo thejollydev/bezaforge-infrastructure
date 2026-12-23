@@ -1,0 +1,38 @@
+{#- The five one-tap buttons (#2060), in one place: the lights each one sets,
+    in percent (0 is off), and which TVs it expects on or off. The script that
+    presses a button and the sensor that says whether it still holds both read
+    this, so they cannot disagree. A light or TV left out is not touched. -#}
+{%- macro house_plan(name) -%}
+{%- set left = 'light.smart_led_bulb_left' -%}
+{%- set right = 'light.smart_led_bulb_right' -%}
+{%- set backlight = 'light.rgbic_tv_backlight' -%}
+{%- set ceiling = 'light.bedroom_square_ceiling_light' -%}
+{%- set office = 'light.office_office_lamp' -%}
+{%- set living_tv = 'media_player.living_room_living_room_tv_2' -%}
+{%- set bedroom_tv = 'media_player.bedroom_bedroom_tv' -%}
+{%- set all_off = {left: 0, right: 0, backlight: 0, ceiling: 0, office: 0} -%}
+{%- set plans = {
+  'Bright': {'lights': {left: 100, right: 100, backlight: 100, ceiling: 100, office: 100}, 'tvs': {}},
+  'Evening': {'lights': {left: 40, right: 40, backlight: 40, ceiling: 0, office: 0}, 'tvs': {}},
+  'Movie': {'lights': {left: 0, right: 0, backlight: 40, ceiling: 0, office: 0}, 'tvs': {living_tv: 'on'}},
+  'Bedtime': {'lights': all_off, 'tvs': {living_tv: 'off', bedroom_tv: 'off'}},
+  'Away': {'lights': all_off, 'tvs': {living_tv: 'off', bedroom_tv: 'off'}},
+} -%}
+{{ plans.get(name, {'lights': {}, 'tvs': {}}) | to_json }}
+{%- endmacro -%}
+
+{#- 'true' while every light and TV is still as the button left it. Brightness
+    comes back rounded from the lights, so 3 percent either way still counts. -#}
+{%- macro house_holds(name) -%}
+{%- set plan = house_plan(name) | from_json -%}
+{%- set ns = namespace(ok=plan.lights | length > 0) -%}
+{%- for light, pct in plan.lights.items() -%}
+{%- if pct == 0 and is_state(light, 'on') -%}{%- set ns.ok = false -%}{%- endif -%}
+{%- if pct > 0 and (not is_state(light, 'on') or ((state_attr(light, 'brightness') | int(0)) / 2.55 - pct) | abs > 3) -%}{%- set ns.ok = false -%}{%- endif -%}
+{%- endfor -%}
+{%- for tv, want in plan.tvs.items() -%}
+{%- if want == 'off' and not is_state(tv, ['off', 'standby', 'unavailable', 'unknown']) -%}{%- set ns.ok = false -%}{%- endif -%}
+{%- if want == 'on' and is_state(tv, ['off', 'standby', 'unavailable', 'unknown']) -%}{%- set ns.ok = false -%}{%- endif -%}
+{%- endfor -%}
+{{ ns.ok | lower }}
+{%- endmacro -%}
