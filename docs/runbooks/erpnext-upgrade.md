@@ -45,6 +45,7 @@ containers:
 6. Brings the stack up on the new image.
 7. Runs `bench --site erp.bezaforge.dev migrate`.
 8. Records the ledger totals again and fails if they differ.
+9. Checks that live updates (the websocket service) answer through the frontend, on every run, and fails if they do not. The usual cause is a setting that frappe_docker's `configurator` has started writing and ours does not, because Renovate moves only the image tag. Compare ours with [upstream's compose.yaml](https://github.com/frappe/frappe_docker/blob/main/compose.yaml).
 
 The run prints both versions, `bench version`, and both ledger lines.
 
