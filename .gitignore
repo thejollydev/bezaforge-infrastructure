@@ -51,3 +51,6 @@ GEMINI.md
 
 # OpenProject per-project config: private project list, read by scripts/openproject
 scripts/openproject/projects.local.json
+
+# Generated logo exploration: never a brand asset until rebuilt as vector
+/out/

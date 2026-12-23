@@ -1,9 +1,9 @@
 ---
-# bezaforge homepage — settings
-# Brand: BezaCore Labs "Ember & Cobalt" palette, dark-primary surface.
+# BezaForge homepage: settings
+# Colours: the BezaCore Labs palette, dark.
 # See docker/homepage/config/custom.css for the visual layer.
 
-title: bezaforge
+title: BezaForge
 favicon: /images/favicon.ico
 
 headerStyle: clean
@@ -28,50 +28,30 @@ quicklaunch:
   showSearchSuggestions: true
   hideVisitURL: false
 
-# Group → tab + display style. Sections render in this order within each tab.
+# Group → tab. Sections render in this order within each tab; custom.css flows
+# them into columns, so there is no style or column count here.
 layout:
-  AI & Memory:
+  Home:
     tab: Dashboard
-    style: row
-    columns: 4
-    icon: mdi-brain-#1D4ED8
-  Observability:
+    icon: mdi-home-variant
+  Business:
     tab: Dashboard
-    style: row
-    columns: 4
-    icon: mdi-chart-line-#1D4ED8
-  Knowledge:
+    icon: mdi-briefcase
+  Code:
     tab: Dashboard
-    style: row
-    columns: 4
-    icon: mdi-book-open-variant-#1D4ED8
+    icon: mdi-source-branch
   Media:
     tab: Dashboard
-    style: row
-    columns: 3
-    icon: mdi-play-circle-#1D4ED8
-  Edge & Network:
+    icon: mdi-play-circle
+  Monitoring:
     tab: Dashboard
-    style: row
-    columns: 4
-    icon: mdi-shield-outline-#1D4ED8
-  Dev & Ops:
+    icon: mdi-chart-line
+  Network:
     tab: Dashboard
-    style: row
-    columns: 4
-    icon: mdi-tools-#1D4ED8
+    icon: mdi-lan
   Hosts:
     tab: Hosts
-    style: row
-    columns: 3
-    icon: mdi-server-#1D4ED8
+    icon: mdi-server
   Storage:
     tab: Hosts
-    style: row
-    columns: 3
-    icon: mdi-harddisk-#1D4ED8
-  External:
-    tab: Hosts
-    style: row
-    columns: 5
-    icon: mdi-cloud-outline-#1D4ED8
+    icon: mdi-harddisk

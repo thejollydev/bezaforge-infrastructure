@@ -10,64 +10,13 @@
 
 # ─────────────────────────── Dashboard tab ───────────────────────────
 
-- AI & Memory:
-    - LangFuse:
-        href: https://langfuse.bezaforge.dev
-        description: LLM observability + tracing
-        icon: langfuse.png
-        siteMonitor: https://langfuse.bezaforge.dev
-
-- Observability:
-    - Grafana:
-        href: https://grafana.bezaforge.dev
-        description: Dashboards · metrics · logs
-        icon: grafana.png
-        siteMonitor: https://grafana.bezaforge.dev
-    - Prometheus:
-        href: https://prometheus.bezaforge.dev
-        description: Metrics scraper + TSDB
-        icon: prometheus.png
-        siteMonitor: https://prometheus.bezaforge.dev
-    - Loki:
-        href: https://grafana.bezaforge.dev/explore
-        description: Log aggregation
-        icon: loki.png
-    - Uptime Kuma:
-        href: https://uptime.bezaforge.dev
-        description: Service status monitoring
-        icon: uptime-kuma.png
-        siteMonitor: https://uptime.bezaforge.dev
-    - Umami:
-        href: https://stats.bezaforge.dev
-        description: Website analytics · no cookies
-        icon: umami.png
-        siteMonitor: https://stats.bezaforge.dev/api/heartbeat
-    - BezaCore back office:
-        href: https://office.bezaforge.dev
-        description: bezacore.com submissions and sign-ups · Google sign-in
-        icon: mdi-briefcase-outline
-
-- Knowledge:
-    - NetBox:
-        href: https://netbox.bezaforge.dev
-        description: Network + DCIM source of truth
-        icon: netbox.png
-        siteMonitor: https://netbox.bezaforge.dev
-    - OpenProject:
-        href: https://pm.bezaforge.dev
-        description: Project + work tracking · replaces Plane
-        icon: openproject.png
-        siteMonitor: https://pm.bezaforge.dev
-    # Taiga retired 2026-05-22 → Plane; Plane retired 2026-07-14 → OpenProject (above). FORGE #455.
-    - ERPNext:
-        # MDI fallback — ERPNext logo isn't in homarr-labs/dashboard-icons.
-        # If a custom PNG ever lands at docker/homepage/images/erpnext.png,
-        # swap this back to `icon: /icons/erpnext.png` (or `erpnext.png` if
-        # we add it to the dashboard-icons set as a custom mount).
-        href: https://erp.bezaforge.dev
-        description: Business ops · accounting · CRM
-        icon: mdi-finance-#1E40AF
-        siteMonitor: https://erp.bezaforge.dev
+- Home:
+    - Home Assistant:
+        # A container on forge-ops with a leg on The Bunker (#2060).
+        href: https://ha.bezaforge.dev
+        description: The house · lights, thermostat, TVs
+        icon: home-assistant.png
+        siteMonitor: https://ha.bezaforge.dev
     - File Browser:
         # View and download from the file share, from a browser or the phone.
         # A container on forge-ops since #1968, so it has no host tile.
@@ -75,24 +24,54 @@
         description: The file share · view and download
         icon: filebrowser.png
         siteMonitor: https://files.bezaforge.dev
-    - Home Assistant:
-        # A container on forge-ops with a leg on The Bunker (#2060).
-        href: https://ha.bezaforge.dev
-        description: The house · lights, thermostat, TVs
-        icon: home-assistant.png
-        siteMonitor: https://ha.bezaforge.dev
+
+- Business:
+    - OpenProject:
+        href: https://pm.bezaforge.dev
+        description: Projects · tickets
+        icon: openproject.png
+        siteMonitor: https://pm.bezaforge.dev
+    - ERPNext:
+        # MDI fallback — ERPNext logo isn't in homarr-labs/dashboard-icons.
+        # If a custom PNG ever lands at docker/homepage/images/erpnext.png,
+        # swap this back to `icon: /icons/erpnext.png` (or `erpnext.png` if
+        # we add it to the dashboard-icons set as a custom mount).
+        href: https://erp.bezaforge.dev
+        description: Business ops · accounting · CRM
+        icon: mdi-finance
+        siteMonitor: https://erp.bezaforge.dev
+    - BezaCore back office:
+        href: https://office.bezaforge.dev
+        description: bezacore.com submissions and sign-ups · Google sign-in
+        icon: mdi-briefcase-outline
+    - Umami:
+        href: https://stats.bezaforge.dev
+        description: Website analytics · no cookies
+        icon: umami-light.png
+        siteMonitor: https://stats.bezaforge.dev/api/heartbeat
+
+- Code:
+    - Gitea:
+        href: https://git.bezaforge.dev
+        description: Self-hosted git · primary push remote
+        icon: gitea.png
+        siteMonitor: https://git.bezaforge.dev
+    - GitHub:
+        href: https://github.com/thejollydev
+        description: Public mirror
+        icon: github-light.png
+    - GitLab:
+        href: https://gitlab.com/thejollydev
+        description: Mirror push remote
+        icon: gitlab.png
+
+- Media:
     - Jellyfin:
         # A container on forge-ops; the library is on forge-station (#2061).
         href: https://jellyfin.bezaforge.dev
         description: Films and shows · on the TVs and phones
         icon: jellyfin.png
         siteMonitor: https://jellyfin.bezaforge.dev
-    - Seedbox:
-        # qBittorrent inside Gluetun's ProtonVPN tunnel on forge-ops (#2061).
-        href: https://seedbox.bezaforge.dev
-        description: Downloads into the library · through ProtonVPN only
-        icon: qbittorrent.png
-        siteMonitor: https://seedbox.bezaforge.dev
     - Requests:
         # Seerr (#2062): ask for a film or show; it goes to Radarr or Sonarr.
         href: https://requests.bezaforge.dev
@@ -115,35 +94,61 @@
         description: Indexers for Sonarr and Radarr · through ProtonVPN
         icon: prowlarr.png
         siteMonitor: https://prowlarr.bezaforge.dev
+    - Seedbox:
+        # qBittorrent inside Gluetun's ProtonVPN tunnel on forge-ops (#2061).
+        href: https://seedbox.bezaforge.dev
+        description: Downloads into the library · through ProtonVPN only
+        icon: qbittorrent.png
+        siteMonitor: https://seedbox.bezaforge.dev
     - Simkl:
         # The permanent watched list (#2062): Jellyfin's Simkl plugin
         # records what is played, and it stays after a file is deleted.
         href: https://simkl.com
         description: What we have watched · kept after files are deleted
-        icon: mdi-playlist-check-#1E40AF
-    - Learning feed:
-        # Static nginx host; the laptop renders and rsyncs the episodes.
-        href: https://learn.bezaforge.dev/feed.xml
-        description: Learning podcast feed · lectures rendered on the laptop
-        icon: mdi-podcast-#1E40AF
-        siteMonitor: https://learn.bezaforge.dev/feed.xml
-
-# Jellyfin + Seedbox retired 2026-07-18 (#485) — media stack removed from
-# BezaForge entirely. Kavita retired 2026-06-20 (FORGE-16); ebooks returned
-# same day via Calibre-Web-Automated — Calibre-Web UI, no desktop Calibre.
-- Media:
+        icon: mdi-playlist-check
     - Calibre-Web:
         href: https://books.bezaforge.dev
         description: Ebook library + reader
         icon: calibre-web.png
         siteMonitor: https://books.bezaforge.dev
+    - Learning feed:
+        # Static nginx host; the laptop renders and rsyncs the episodes.
+        href: https://learn.bezaforge.dev/feed.xml
+        description: Learning podcast feed · lectures rendered on the laptop
+        icon: mdi-podcast
+        siteMonitor: https://learn.bezaforge.dev/feed.xml
 
-- Edge & Network:
-    - Traefik:
-        href: https://traefik.bezaforge.dev
-        description: Reverse proxy · TLS · routing
-        icon: traefik.png
-        siteMonitor: https://traefik.bezaforge.dev
+- Monitoring:
+    - Uptime Kuma:
+        href: https://uptime.bezaforge.dev
+        description: Service status monitoring
+        icon: uptime-kuma.png
+        siteMonitor: https://uptime.bezaforge.dev
+    - Grafana:
+        href: https://grafana.bezaforge.dev
+        description: Dashboards · metrics · logs
+        icon: grafana.png
+        siteMonitor: https://grafana.bezaforge.dev
+    - Prometheus:
+        href: https://prometheus.bezaforge.dev
+        description: Metrics scraper + TSDB
+        icon: prometheus.png
+        siteMonitor: https://prometheus.bezaforge.dev
+    - Loki:
+        href: https://grafana.bezaforge.dev/explore
+        description: Log aggregation
+        icon: loki.png
+    - LangFuse:
+        href: https://langfuse.bezaforge.dev
+        description: LLM observability + tracing
+        icon: sh-langfuse.svg
+        siteMonitor: https://langfuse.bezaforge.dev
+    - Discord (BezaForge):
+        href: https://discord.com/channels/1470608637905866819
+        description: Where the alerts arrive
+        icon: discord.png
+
+- Network:
     - AdGuard Home:
         href: http://10.10.20.20:3053
         description: DNS · ad-blocking · LAN names
@@ -154,17 +159,20 @@
         description: TP-Link switches + APs
         icon: tp-link.png
         ping: 10.10.10.5
-
-- Dev & Ops:
-    - Gitea:
-        href: https://git.bezaforge.dev
-        description: Self-hosted git · primary push remote
-        icon: gitea.png
-        siteMonitor: https://git.bezaforge.dev
-    - GitHub:
-        href: https://github.com/thejollydev
-        description: Public mirror
-        icon: github.png
+    - Traefik:
+        href: https://traefik.bezaforge.dev
+        description: Reverse proxy · TLS · routing
+        icon: traefik.png
+        siteMonitor: https://traefik.bezaforge.dev
+    - NetBox:
+        href: https://netbox.bezaforge.dev
+        description: Network + DCIM source of truth
+        icon: netbox.png
+        siteMonitor: https://netbox.bezaforge.dev
+    - Cloudflare:
+        href: https://dash.cloudflare.com
+        description: Public DNS for bezaforge.dev
+        icon: cloudflare.png
 
 # ─────────────────────────── Hosts tab ───────────────────────────
 
@@ -174,73 +182,112 @@
         description: 10.10.10.10 · Arch · RX 7900 XT · bezapool ZFS
         icon: mdi-arch
         ping: 10.10.10.10
-        widget:
+        widgets:
+          # Load and memory, from the same source; a tile shows four figures per widget.
+          - type: prometheusmetric
+            url: http://prometheus:9090
+            refreshInterval: 60000
+            metrics:
+              - label: Processor in use
+                query: 100 * (1 - avg(rate(node_cpu_seconds_total{instance="forge-station",mode="idle"}[5m])))
+                format:
+                  type: percent
+              - label: Memory free
+                query: node_memory_MemAvailable_bytes{instance="forge-station"}
+                format:
+                  type: bytes
           # Free space, from node-exporter through Prometheus (#2081).
-          type: prometheusmetric
-          url: http://prometheus:9090
-          refreshInterval: 300000
-          metrics:
-            - label: / free
-              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/"}
-              format:
-                type: bytes
-            - label: /srv/models free
-              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/srv/models"}
-              format:
-                type: bytes
-            - label: /srv/games-sata free
-              query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/srv/games-sata"}
-              format:
-                type: bytes
+          - type: prometheusmetric
+            url: http://prometheus:9090
+            refreshInterval: 300000
+            metrics:
+              - label: / free
+                query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/"}
+                format:
+                  type: bytes
+              - label: /srv/models free
+                query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/srv/models"}
+                format:
+                  type: bytes
+              - label: /srv/games-sata free
+                query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/srv/games-sata"}
+                format:
+                  type: bytes
     # No web interface, so no link: the tile is its ping.
     - forge-edge:
         description: 10.10.10.30 · M920Q · Debian · secondary DNS, host-watch, mail relay
-        icon: debian.png
+        icon: mdi-debian
         ping: 10.10.10.30
-        widget:
+        widgets:
+          # Load and memory, from the same source; a tile shows four figures per widget.
+          - type: prometheusmetric
+            url: http://prometheus:9090
+            refreshInterval: 60000
+            metrics:
+              - label: Processor in use
+                query: 100 * (1 - avg(rate(node_cpu_seconds_total{instance="forge-edge",mode="idle"}[5m])))
+                format:
+                  type: percent
+              - label: Memory free
+                query: node_memory_MemAvailable_bytes{instance="forge-edge"}
+                format:
+                  type: bytes
           # Free space, from node-exporter through Prometheus (#2081).
-          type: prometheusmetric
-          url: http://prometheus:9090
-          refreshInterval: 300000
-          metrics:
-            - label: / free
-              query: node_filesystem_avail_bytes{instance="forge-edge",mountpoint="/"}
-              format:
-                type: bytes
+          - type: prometheusmetric
+            url: http://prometheus:9090
+            refreshInterval: 300000
+            metrics:
+              - label: / free
+                query: node_filesystem_avail_bytes{instance="forge-edge",mountpoint="/"}
+                format:
+                  type: bytes
     - forge-ops:
         href: https://traefik.bezaforge.dev
         description: 10.10.20.20 · Debian · Docker services host
-        icon: docker.png
+        icon: mdi-docker
         ping: 10.10.20.20
-        widget:
+        widgets:
+          # Load and memory, from the same source; a tile shows four figures per widget.
+          - type: prometheusmetric
+            url: http://prometheus:9090
+            refreshInterval: 60000
+            metrics:
+              - label: Processor in use
+                query: 100 * (1 - avg(rate(node_cpu_seconds_total{instance="forge-ops",mode="idle"}[5m])))
+                format:
+                  type: percent
+              - label: Memory free
+                query: node_memory_MemAvailable_bytes{instance="forge-ops"}
+                format:
+                  type: bytes
           # Free space, from node-exporter through Prometheus (#2081).
-          type: prometheusmetric
-          url: http://prometheus:9090
-          refreshInterval: 300000
-          metrics:
-            - label: / free
-              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/"}
-              format:
-                type: bytes
-            - label: /opt/bezaforge free
-              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/opt/bezaforge"}
-              format:
-                type: bytes
-            - label: /var/lib/docker free
-              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/var/lib/docker"}
-              format:
-                type: bytes
-            - label: /boot free
-              query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/boot"}
-              format:
-                type: bytes
+          - type: prometheusmetric
+            url: http://prometheus:9090
+            refreshInterval: 300000
+            metrics:
+              - label: / free
+                query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/"}
+                format:
+                  type: bytes
+              - label: /opt/bezaforge free
+                query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/opt/bezaforge"}
+                format:
+                  type: bytes
+              - label: /var/lib/docker free
+                query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/var/lib/docker"}
+                format:
+                  type: bytes
+              - label: /boot free
+                query: node_filesystem_avail_bytes{instance="forge-ops",mountpoint="/boot"}
+                format:
+                  type: bytes
 
 # Free space on forge-station's ZFS pools (#2081). Every dataset in a pool
 # shares the pool's free space, so the pool's own mountpoint reports it.
 - Storage:
     - bezapool:
         description: forge-station · media, files, Google Drive
-        icon: mdi-harddisk-#1D4ED8
+        icon: mdi-harddisk
         widget:
           # Free space, from node-exporter through Prometheus (#2081).
           type: prometheusmetric
@@ -263,7 +310,7 @@
                   maximumFractionDigits: 1
     - backuppool:
         description: forge-station · backups of forge-ops, ERP, Google Drive
-        icon: mdi-backup-restore-#1D4ED8
+        icon: mdi-backup-restore
         widget:
           # Free space, from node-exporter through Prometheus (#2081).
           type: prometheusmetric
@@ -274,23 +321,3 @@
               query: node_filesystem_avail_bytes{instance="forge-station",mountpoint="/backuppool"}
               format:
                 type: bytes
-
-- External:
-    - GitHub:
-        href: https://github.com/thejollydev
-        description: Public mirror · CI · releases
-        icon: github.png
-    - GitLab:
-        href: https://gitlab.com/thejollydev
-        description: Mirror push remote
-        icon: gitlab.png
-    - Discord (BezaForge):
-        href: https://discord.com/channels/1470608637905866819
-        description: BezaForge server
-        icon: discord.png
-    - Cloudflare:
-        href: https://dash.cloudflare.com
-        description: DNS for bezaforge.dev
-        icon: cloudflare.png
-    # ProtonVPN tile removed 2026-07-18 (#485) — its only consumer was the
-    # Seedbox/Gluetun kill-switch, retired with the media stack.
