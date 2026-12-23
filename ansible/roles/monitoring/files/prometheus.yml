@@ -152,6 +152,7 @@ scrape_configs:
           # the website's own uptime checks, since a probe from here could
           # not tell a working tunnel from a broken one.
           - https://stats.bezaforge.dev/api/heartbeat  # Umami
+          - https://maintain.bezaforge.dev/api/health  # Maintain
     # The standard blackbox dance: the scrape goes to the exporter, but the
     # series must be labelled with the URL being probed, not with the
     # exporter's address. Without the last step every series would collapse

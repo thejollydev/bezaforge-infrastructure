@@ -262,6 +262,11 @@ compose_services:
   # stats.bezaforge.dev. Env-var service: its secrets, the tunnel's
   # credentials and the public hostname are in vault.yml.
   - umami
+  # maintain — maintenance technician app at maintain.bezaforge.dev.
+  # Internal only behind Traefik and WireGuard, authenticated with passkeys.
+  # Postgres 18 on an internal network, uploaded photos/manuals under
+  # /opt/bezaforge/maintain, and Lemonade AI on forge-station.
+  - maintain
 # taiga retired 2026-05-22 — see ROADMAP carryover #23 / guide 12.
 # jellyfin + seedbox retired 2026-07-18 (#485) — media stack removed from
 # BezaForge entirely; reverses FORGE-67/68. Compose files deleted, the

@@ -33,6 +33,8 @@ postgres_dumps:
     container: netbox-postgres
   - service: umami
     container: umami-db
+  - service: maintain
+    container: maintain-db
   - service: openproject
     container: openproject
     # OpenProject all-in-one bundles Postgres internally — no separate

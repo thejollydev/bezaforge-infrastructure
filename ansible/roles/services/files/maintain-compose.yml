@@ -1,0 +1,66 @@
+networks:
+  bezaforge-net:
+    external: true
+  # Maintain and its database only. `internal` means no route out, so the
+  # database can reach nothing and nothing but Maintain can reach it.
+  maintain-db-net:
+    internal: true
+
+services:
+  maintain-db:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    container_name: maintain-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: maintain
+      POSTGRES_USER: maintain
+      POSTGRES_PASSWORD: ${MAINTAIN_DB_PASSWORD}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      # Postgres 18 keeps its data in /var/lib/postgresql/18/docker, so the
+      # mount is the parent (#1396). Mounted at .../data it would write to
+      # an anonymous volume and lose the database on a recreate.
+      - /opt/bezaforge/maintain/postgres18:/var/lib/postgresql
+    networks:
+      - maintain-db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  maintain:
+    # Maintenance technician app (units, appliances, notes, AI copilot).
+    # Internal only behind Traefik and WireGuard, authenticated with passkeys.
+    image: git.bezaforge.dev/bezacore-labs/maintain:1fb8c5b557f8
+    container_name: maintain
+    restart: unless-stopped
+    init: true
+    depends_on:
+      maintain-db:
+        condition: service_healthy
+    environment:
+      # Password is generated as hex (see maintain-env.j2), so it needs no
+      # URL escaping.
+      MAINTAIN_DATABASE_URL: postgresql+psycopg://maintain:${MAINTAIN_DB_PASSWORD}@maintain-db:5432/maintain
+      MAINTAIN_ORIGINS: https://maintain.bezaforge.dev
+      MAINTAIN_AI_BASE_URL: http://10.10.10.10:13305/api/v1
+      MAINTAIN_AI_MODEL: Gemma-4-26B-A4B-it-GGUF
+      MAINTAIN_AI_TIMEOUT: "90"
+      MAINTAIN_WEB_LOOKUP_PROVIDER: auto
+    volumes:
+      # Container runs as uid 1000 (maintain); roles/services pre-creates
+      # both dirs with that ownership before starting the stack.
+      - /opt/bezaforge/maintain/photos:/data/photos
+      - /opt/bezaforge/maintain/manuals:/data/manuals
+    networks:
+      - bezaforge-net
+      - maintain-db-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=bezaforge-net"
+      - "traefik.http.routers.maintain.rule=Host(`maintain.bezaforge.dev`)"
+      - "traefik.http.routers.maintain.entrypoints=websecure"
+      - "traefik.http.routers.maintain.tls.certresolver=letsencrypt"
+      - "traefik.http.services.maintain.loadbalancer.server.port=8000"
