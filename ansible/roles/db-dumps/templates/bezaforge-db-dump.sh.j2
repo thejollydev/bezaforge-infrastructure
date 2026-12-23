@@ -8,8 +8,11 @@
 # Output is gzipped and written to
 # {{ backup_root }}/<service>/dumps/<UTC-iso8601>.sql.gz.
 #
+# Each configured ClickHouse database follows, as
+# <service>/dumps/<UTC-iso8601>.clickhouse.tar.
+#
 # Old dumps are pruned to keep the newest {{ dump_retention_count }}
-# files per service. Sanoid snapshots provide longer retention.
+# files per service (ClickHouse has its own count). Sanoid snapshots provide longer retention.
 #
 # Exit code is non-zero if ANY dump fails — systemd records
 # this as a unit failure, which Prometheus can alert on via
@@ -84,6 +87,37 @@ fi
         failed=1
     fi
 {% endif %}
+}
+{% endfor %}
+
+{% for entry in clickhouse_dumps %}
+# --- {{ entry.service }} ClickHouse ({{ entry.container }}) ---
+{
+    svc_dir="${BACKUP_ROOT}/{{ entry.service }}/dumps"
+    mkdir -p "${svc_dir}"
+    target="${svc_dir}/${TS}.clickhouse.tar"
+    # File() names are relative to backups/ in ClickHouse's data directory.
+    # The client takes its user and password from the container's own
+    # CLICKHOUSE_USER and CLICKHOUSE_PASSWORD.
+    made="nightly-${TS}.tar"
+    backups_dir="$(docker volume inspect --format '{% raw %}{{ .Mountpoint }}{% endraw %}' {{ entry.volume }})/backups"
+    if docker exec {{ entry.container }} clickhouse client \
+            --query "BACKUP DATABASE {{ entry.database }} TO File('${made}')" \
+        && cp "${backups_dir}/${made}" "${target}.partial" \
+        && cmp -s "${backups_dir}/${made}" "${target}.partial" \
+        && tar -tf "${target}.partial" .backup >/dev/null; then
+        mv "${target}.partial" "${target}"
+        echo "OK   {{ entry.service }} ClickHouse → ${target} ($(stat -c %s "${target}" | numfmt --to=iec))"
+        ls -1t "${svc_dir}"/*.clickhouse.tar 2>/dev/null \
+            | tail -n +{{ entry.keep + 1 }} \
+            | xargs --no-run-if-empty rm --
+    else
+        echo "FAIL {{ entry.service }} ClickHouse ({{ entry.container }})" >&2
+        rm -f "${target}.partial"
+        failed=1
+    fi
+    # Also clears what an interrupted run left behind.
+    rm -f "${backups_dir}"/nightly-*.tar
 }
 {% endfor %}
 

@@ -27,13 +27,13 @@ Per ADR 0001 as amended by ADR 0016, the pool reshape (#1972) and the cut-over (
 | # | Layer | Produces | Schedule | Off-site? | Restore proves |
 |---|-------|----------|----------|-----------|----------------|
 | 1 | **Snapshots.** sanoid on forge-station: `backuppool/forge-ops-backup` (daily 7, weekly 4, monthly 6), `backuppool/forge-erp-backup` (daily 14, weekly 8, monthly 12, yearly 3), `bezapool/files` (daily 14, weekly 8, monthly 6), `backuppool/gdrive` (monthly 12). snapper on both workstations: hourly timeline snapshots of `/` and `/home` (btrfs) | ZFS and btrfs snapshots | sanoid every 15 minutes, snapper hourly | No | File-level undo and point-in-time recovery |
-| 2 | **App-consistent dumps.** forge-ops Postgres (`roles/db-dumps`) and the forge-ops app data rsync (`roles/forge-ops-backup-rsync`) into `backuppool/forge-ops-backup`; ERPNext's `bench backup --with-files` (`roles/forge-erp`, run on forge-ops) into `backuppool/forge-erp-backup` | `.sql.gz` dumps, `data/` trees, bench `.sql.gz` and `.tar` sets | 02:30 dumps, 02:45 rsync, 03:30 ERPNext | Yes, through layer 4 | A database or site restores independent of its host |
+| 2 | **App-consistent dumps.** forge-ops Postgres and LangFuse's ClickHouse (`roles/db-dumps`) and the forge-ops app data rsync (`roles/forge-ops-backup-rsync`) into `backuppool/forge-ops-backup`; ERPNext's `bench backup --with-files` (`roles/forge-erp`, run on forge-ops) into `backuppool/forge-erp-backup` | `.sql.gz` and `.clickhouse.tar` dumps, `data/` trees, bench `.sql.gz` and `.tar` sets | 02:30 dumps, 02:45 rsync, 03:30 ERPNext | Yes, through layer 4 | A database or site restores independent of its host |
 | 3 | **Second copies.** The home folders mirrored between the two workstations by Syncthing; the monthly one-way rclone copy of Google Drive on `backuppool/gdrive` (1st of the month, 03:30, kept a year by sanoid), with Google's own files exported | a second working copy; monthly Drive exports | continuous; monthly | Drive is itself off-site; the home folders go through layer 4 | A deleted or broken folder or Drive file has a copy that is not the original |
 | 4 | **Off-site.** restic from forge-station to GCS: `/backuppool/forge-ops-backup`, `/backuppool/forge-erp-backup`, `/bezapool/files`, and the workstations' shared home folders (the vault, Syncthing's list, Syncthing's identity) read from a read-only btrfs snapshot of `/home` (ADR 0016) | encrypted restic repository in GCS | 04:00; `restic check` Sundays 05:00 | **Yes (this is the off-site copy)** | Data survives the loss of the house |
 
 **Rebuilding a host is not a layer.** Every host is rebuilt by Ansible from this repository (on GitHub, GitLab and Gitea), and nothing is restored as a machine image; Drill F covers it on paper. Google Drive also lives in Drive itself and on both workstations at `~/GoogleDrive` through Insync; forge-station's copy is on `bezapool/googledrive` and is not snapshotted. Insync keeps Google's own files as links and mirrors deletions within minutes, which is why the monthly copy stays (#2031, 2026-12-08).
 
-**Nightly chain:** 02:30 Postgres dumps → 02:45 forge-ops rsync → 03:30 ERPNext bench backup and push → 04:00 restic to GCS. The 04:00 off-site run therefore carries same-night dumps.
+**Nightly chain:** 02:30 Postgres and ClickHouse dumps → 02:45 forge-ops rsync → 03:30 ERPNext bench backup and push → 04:00 restic to GCS. The 04:00 off-site run therefore carries same-night dumps.
 
 ---
 
@@ -72,11 +72,11 @@ Restore a service's nightly dump into a scratch database inside its own containe
 
 ```bash
 # On forge-ops as <admin>. The dumps are on forge-station's backuppool, over NFS.
-ls -t /mnt/backuppool/forge-ops-backup/gitea/*.sql.gz | head -1
+ls -t /mnt/backuppool/forge-ops-backup/gitea/dumps/*.sql.gz | head -1
 # Create a scratch database and load into it (socket auth inside the container):
 docker exec gitea-db \
   psql -U <superuser> -c 'CREATE DATABASE dr_drill;'
-gunzip -c /mnt/backuppool/forge-ops-backup/gitea/<TS>.sql.gz | \
+gunzip -c /mnt/backuppool/forge-ops-backup/gitea/dumps/<TS>.sql.gz | \
   docker exec -i gitea-db \
   psql -U <superuser> -d dr_drill
 # Spot-check a couple of core tables, then drop:
@@ -87,6 +87,24 @@ docker exec gitea-db \
 ```
 
 > The superuser is whatever `POSTGRES_USER` each container sets: read it with `docker exec <container> printenv POSTGRES_USER`. Some services inject a `PGHOST` that forces TCP and password auth; if a dump or restore hits `fe_sendauth: no password supplied`, add `-e PGHOST=/var/run/postgresql` to force the local Unix socket, and check the `db-dumps` defaults for per-service `pghost` overrides.
+
+### Drill C2 — ClickHouse restore (layer 2, LangFuse)
+
+LangFuse keeps every trace in ClickHouse, and the Postgres dump holds only its users, projects and keys. Restore the nightly tar into a scratch database beside the live one. The ClickHouse image has no shell, so the file goes in through `docker cp`.
+
+```bash
+# On forge-ops as <admin>.
+f=$(ls -t /mnt/backuppool/forge-ops-backup/langfuse/dumps/*.clickhouse.tar | head -1)
+sudo tar -C / --transform 's|.*|drill.tar|' --owner=101 --group=101 --mode=0640 -cf - "${f#/}" | docker cp - langfuse-clickhouse:/var/lib/clickhouse/backups/
+docker exec langfuse-clickhouse clickhouse client --query "RESTORE DATABASE default AS dr_drill FROM File('drill.tar')"
+# Compare with the live tables. Live may hold a little more, written since 02:30:
+docker exec langfuse-clickhouse clickhouse client --query "SELECT database, table, sum(rows) FROM system.parts WHERE active AND database IN ('default', 'dr_drill') GROUP BY ALL ORDER BY table, database"
+docker exec langfuse-clickhouse clickhouse client --query "DROP DATABASE dr_drill SYNC"
+# The next nightly run clears only its own files, so remove this one:
+sudo rm "$(docker volume inspect --format '{{ .Mountpoint }}' langfuse_langfuse_clickhouse_data)/backups/drill.tar"
+```
+
+**After losing the volume,** start `langfuse-clickhouse` alone on an empty one, before `langfuse-web` creates its tables, create `/var/lib/clickhouse/backups` with one `BACKUP DATABASE default TO File('empty.tar')`, copy the tar in the same way, and run `RESTORE DATABASE default FROM File('drill.tar')`. Then restore the Postgres dump from the same night and start the rest.
 
 ### Drill D — ERPNext app-consistent restore (layer 2, financials)
 
