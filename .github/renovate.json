@@ -53,7 +53,7 @@
     },
     {
       "customType": "regex",
-      "description": "The ComfyUI release the role checks out. A bare version string, so no built-in manager sees it. ComfyUI ships often and a release can move the node API the pinned custom nodes call -- the role warns that ComfyUI-ToSVG imports SVG from comfy_extras.nodes_images, which upstream keeps only for backward compatibility -- so this is an update to READ before merging, not a routine bump.",
+      "description": "The ComfyUI release the role checks out. A bare version string, so no built-in manager sees it. ComfyUI ships often and a release can move the node API the pinned custom nodes call, so this is an update to READ before merging, not a routine bump.",
       "managerFilePatterns": ["/^ansible/roles/comfyui/defaults/main\\.ya?ml$/"],
       "matchStrings": [
         "comfyui_version:\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)"

@@ -141,6 +141,13 @@
     label: "{{ item.name }}"
   notify: restart comfyui
 
+- name: Delete the custom nodes no longer used
+  ansible.builtin.file:
+    path: "{{ comfyui_app_dir }}/custom_nodes/{{ item }}"
+    state: absent
+  loop: "{{ comfyui_removed_nodes }}"
+  notify: restart comfyui
+
 # ------------------------------------------------------------
 # Virtualenv
 # ------------------------------------------------------------
@@ -200,6 +207,20 @@
   become_user: "{{ comfyui_user }}"
   register: comfyui_requirements_install
   changed_when: "'Installed' in comfyui_requirements_install.stderr"
+  notify: restart comfyui
+
+# uv exits 0 and only warns about a package that is not installed.
+- name: Uninstall the packages only removed nodes needed
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/local/bin/uv', 'pip', 'uninstall',
+          '--python', comfyui_venv ~ '/bin/python']
+         + comfyui_removed_packages }}
+  become: true
+  become_user: "{{ comfyui_user }}"
+  register: comfyui_packages_uninstall
+  changed_when: "'Uninstalled' in comfyui_packages_uninstall.stderr"
+  when: comfyui_removed_packages | length > 0
   notify: restart comfyui
 
 # ------------------------------------------------------------
