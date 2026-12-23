@@ -1,6 +1,6 @@
 ---
 # ============================================================
-# db-dumps role — nightly Postgres dumps on forge-ops
+# db-dumps role — nightly database dumps on forge-ops
 #
 # Deploys: the dump script, a oneshot systemd service that
 # runs it, and a daily timer. Idempotent — re-running just

@@ -2,8 +2,8 @@
 # ============================================================
 # db-dumps role defaults
 #
-# Defines the schedule + container list for nightly Postgres
-# dumps on forge-ops. Each entry maps a service (used as the
+# Defines the schedule + container lists for nightly Postgres
+# and ClickHouse dumps on forge-ops. Each entry maps a service (used as the
 # subdirectory under the backup root) to its Postgres container.
 # ============================================================
 
@@ -48,3 +48,17 @@ postgres_dumps:
 # plane removed 2026-07-14 (Plane retired — migrated to OpenProject, FORGE #455)
 # brizza removed 2026-08-30 (Brizza v1 torn down whole — VM, agent and store)
 # outline removed 2026-10-08 (Outline retired, #1395; its last dumps stay on bezapool)
+
+# ClickHouse databases, backed up with ClickHouse's own BACKUP statement as one
+# tar in the same dumps/ directory. Each holds every table whole (LangFuse's is
+# about 1.5 GB), so fewer are kept than of the Postgres dumps. The tar is not
+# compressed: ClickHouse's files already are, and restic can then store the
+# parts that did not change between nights once.
+clickhouse_dumps:
+  - service: langfuse
+    container: langfuse-clickhouse
+    database: default
+    # The volume on /var/lib/clickhouse. ClickHouse writes the backup there,
+    # and this host's root moves it out: the image has no shell or rm.
+    volume: langfuse_langfuse_clickhouse_data
+    keep: 7
