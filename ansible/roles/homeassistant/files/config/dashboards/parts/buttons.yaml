@@ -1,0 +1,157 @@
+# The one-tap buttons, each drawn twice: as it is when on, and when not.
+# Holding Bedtime or Away opens its temperature.
+- type: button
+  name: Bright
+  icon: mdi:white-balance-sunny
+  entity: sensor.house_button_bright
+  show_state: true
+  icon_height: 34px
+  theme: BezaForge pressed
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state: Bright
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Bright}
+  hold_action: {action: more-info}
+- type: button
+  name: Bright
+  icon: mdi:white-balance-sunny
+  entity: sensor.house_button_bright
+  show_state: true
+  icon_height: 34px
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state_not: Bright
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Bright}
+  hold_action: {action: more-info}
+- type: button
+  name: Evening
+  icon: mdi:weather-sunset
+  entity: sensor.house_button_evening
+  show_state: true
+  icon_height: 34px
+  theme: BezaForge pressed
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state: Evening
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Evening}
+  hold_action: {action: more-info}
+- type: button
+  name: Evening
+  icon: mdi:weather-sunset
+  entity: sensor.house_button_evening
+  show_state: true
+  icon_height: 34px
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state_not: Evening
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Evening}
+  hold_action: {action: more-info}
+- type: button
+  name: Movie
+  icon: mdi:filmstrip
+  entity: sensor.house_button_movie
+  show_state: true
+  icon_height: 34px
+  theme: BezaForge pressed
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state: Movie
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Movie}
+  hold_action: {action: more-info}
+- type: button
+  name: Movie
+  icon: mdi:filmstrip
+  entity: sensor.house_button_movie
+  show_state: true
+  icon_height: 34px
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state_not: Movie
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Movie}
+  hold_action: {action: more-info}
+- type: button
+  name: Bedtime
+  icon: mdi:weather-night
+  entity: sensor.house_button_bedtime
+  show_state: true
+  icon_height: 34px
+  theme: BezaForge pressed
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state: Bedtime
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Bedtime}
+  hold_action: {action: more-info, entity: input_number.house_bedtime_heat}
+- type: button
+  name: Bedtime
+  icon: mdi:weather-night
+  entity: sensor.house_button_bedtime
+  show_state: true
+  icon_height: 34px
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state_not: Bedtime
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Bedtime}
+  hold_action: {action: more-info, entity: input_number.house_bedtime_heat}
+- type: button
+  name: Away
+  icon: mdi:exit-run
+  entity: sensor.house_button_away
+  show_state: true
+  icon_height: 34px
+  theme: BezaForge pressed
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state: Away
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Away}
+  hold_action: {action: more-info, entity: input_number.house_away_heat}
+- type: button
+  name: Away
+  icon: mdi:exit-run
+  entity: sensor.house_button_away
+  show_state: true
+  icon_height: 34px
+  visibility:
+    - condition: state
+      entity: input_select.house_button
+      state_not: Away
+  tap_action:
+    action: perform-action
+    perform_action: script.house_button
+    data: {button: Away}
+  hold_action: {action: more-info, entity: input_number.house_away_heat}

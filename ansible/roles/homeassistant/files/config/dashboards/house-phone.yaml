@@ -1,0 +1,37 @@
+# The same house for a phone held upright (#2060): the buttons first, then
+# the lights, the thermostat, the TVs with a full remote, and the list.
+views:
+  - title: House
+    path: house
+    type: sections
+    theme: BezaForge
+    max_columns: 1
+    sections:
+      - type: grid
+        cards:
+          - type: grid
+            columns: 2
+            square: false
+            grid_options: {columns: full}
+            cards: !include parts/buttons_phone.yaml
+      - type: grid
+        cards: !include parts/lights_phone.yaml
+      - type: grid
+        cards:
+          - !include parts/thermostat.yaml
+          - type: tile
+            entity: weather.outside
+            name: Outside
+            state_content: [state, temperature]
+          - type: tile
+            entity: sensor.sensi_thermostat_humidity
+            name: Humidity
+            icon: mdi:water-outline
+      - type: grid
+        cards: !include parts/tvs_remote.yaml
+      - type: grid
+        cards:
+          - type: todo-list
+            entity: todo.shopping_list
+            title: Shopping list
+            hide_completed: true

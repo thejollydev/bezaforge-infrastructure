@@ -1,0 +1,53 @@
+# The wall tablet, a Lenovo Tab P12 held sideways: everything on one screen
+# (#2060). It opens full screen (www/house.js).
+views:
+  - title: House
+    path: house
+    type: sections
+    theme: BezaForge
+    max_columns: 4
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: markdown
+            text_only: true
+            content: '<img src="/local/house/bezaforge_mark.svg" width="44" height="44" alt="BezaForge">'
+            grid_options: {columns: 2, rows: 1}
+          - type: clock
+            clock_size: medium
+            no_background: true
+            grid_options: {columns: 10, rows: 1}
+          - type: tile
+            entity: sensor.house_today
+            name: Today
+            grid_options: {columns: 12, rows: 1}
+          - type: tile
+            entity: weather.outside
+            name: Outside
+            state_content: [state, temperature]
+            grid_options: {columns: 12, rows: 1}
+          - !include parts/all_off.yaml
+          - type: grid
+            columns: 5
+            square: false
+            grid_options: {columns: full}
+            cards: !include parts/buttons.yaml
+      - type: grid
+        cards:
+          - !include parts/thermostat.yaml
+          - type: tile
+            entity: sensor.sensi_thermostat_humidity
+            name: Humidity
+            icon: mdi:water-outline
+            grid_options: {columns: full}
+      - type: grid
+        column_span: 2
+        cards: !include parts/lights_and_tvs.yaml
+      - type: grid
+        cards:
+          - type: todo-list
+            entity: todo.shopping_list
+            title: Shopping list
+            hide_completed: true
+            grid_options: {columns: full, rows: 7}

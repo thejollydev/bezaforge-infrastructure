@@ -18,6 +18,9 @@ exclude_paths:
   # kept verbatim so re-exports drop in cleanly and aren't hand-reformatted.
   # The webhook-bearing contact point is a separate templated file, not this.
   - roles/monitoring/files/grafana/provisioning/alerting/alert-rules.yaml
+  # Home Assistant's own configuration (#2060), not Ansible: its !include
+  # tags have no constructor here. yamllint still checks these files.
+  - roles/homeassistant/files/config/
 
 skip_list:
   # Role dirs use hyphens (db-dumps, forge-brizza, minio-exports,

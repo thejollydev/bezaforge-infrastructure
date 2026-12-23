@@ -7,6 +7,31 @@
 # the mobile app, and the rest of Home Assistant's defaults.
 default_config:
 
+# The house dashboards (#2060): their buttons and weather, theme, and pages.
+# Written by the role from files/config, so change them there. The UI keeps
+# its own dashboards, scripts and scenes beside these.
+homeassistant:
+  packages: !include_dir_named packages
+
+frontend:
+  themes: !include_dir_merge_named themes
+  extra_module_url:
+    # The hash makes browsers fetch it again when it changes.
+    - /local/house/house.js?v={{ (lookup('ansible.builtin.file', role_path ~ '/files/www/house.js') | hash('sha256'))[:8] }}
+
+lovelace:
+  dashboards:
+    house-phone:
+      mode: yaml
+      filename: dashboards/house-phone.yaml
+      title: House
+      icon: mdi:home-outline
+    house-tablet:
+      mode: yaml
+      filename: dashboards/house-tablet.yaml
+      title: House tablet
+      icon: mdi:tablet
+
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml

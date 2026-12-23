@@ -1,0 +1,44 @@
+# The weather outside, from Open-Meteo, as the Homepage uses. No account and
+# no key. The place is the town, as in docker/homepage/config/widgets.yaml,
+# not the address.
+rest:
+  - resource: https://api.open-meteo.com/v1/forecast
+    params:
+      latitude: "45.3733"
+      longitude: "-84.9553"
+      current: temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day
+      temperature_unit: fahrenheit
+      wind_speed_unit: mph
+    scan_interval: 900
+    sensor:
+      - name: Outside now
+        unique_id: house_outside_now
+        value_template: "{{ value_json.current.temperature_2m }}"
+        unit_of_measurement: "°F"
+        device_class: temperature
+        json_attributes_path: "$.current"
+        json_attributes: [relative_humidity_2m, wind_speed_10m, weather_code, is_day]
+
+template:
+  - weather:
+      - name: Outside
+        unique_id: house_outside
+        temperature_unit: "°F"
+        wind_speed_unit: mph
+        temperature_template: "{{ states('sensor.outside_now') | float(none) }}"
+        humidity_template: "{{ state_attr('sensor.outside_now', 'relative_humidity_2m') }}"
+        wind_speed_template: "{{ state_attr('sensor.outside_now', 'wind_speed_10m') }}"
+        # Open-Meteo gives WMO codes.
+        condition_template: >-
+          {% set c = state_attr('sensor.outside_now', 'weather_code') | int(-1) %}
+          {% set day = state_attr('sensor.outside_now', 'is_day') | int(1) == 1 %}
+          {% if c in [0, 1] %}{{ 'sunny' if day else 'clear-night' }}
+          {% elif c == 2 %}partlycloudy
+          {% elif c == 3 %}cloudy
+          {% elif c in [45, 48] %}fog
+          {% elif c in [56, 57, 66, 67] %}snowy-rainy
+          {% elif c in [51, 53, 55, 61, 63, 80, 81] %}rainy
+          {% elif c in [65, 82] %}pouring
+          {% elif c in [71, 73, 75, 77, 85, 86] %}snowy
+          {% elif c >= 95 %}lightning-rainy
+          {% else %}{{ none }}{% endif %}

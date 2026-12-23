@@ -1,0 +1,200 @@
+# Tap the name for a light's color, the power button to turn it on or off.
+- type: tile
+  entity: light.smart_led_bulb_left
+  name: Left bulb
+  icon: mdi:lightbulb-outline
+  color: primary
+  features_position: inline
+  features: [{type: light-brightness}]
+  grid_options: {columns: 21, rows: 1}
+- type: button
+  entity: light.smart_led_bulb_left
+  icon: mdi:power
+  show_name: false
+  state_color: false
+  icon_height: 28px
+  tap_action: {action: toggle}
+  grid_options: {columns: 3, rows: 1}
+- type: tile
+  entity: light.smart_led_bulb_right
+  name: Right bulb
+  icon: mdi:lightbulb-outline
+  color: primary
+  features_position: inline
+  features: [{type: light-brightness}]
+  grid_options: {columns: 21, rows: 1}
+- type: button
+  entity: light.smart_led_bulb_right
+  icon: mdi:power
+  show_name: false
+  state_color: false
+  icon_height: 28px
+  tap_action: {action: toggle}
+  grid_options: {columns: 3, rows: 1}
+- type: tile
+  entity: light.rgbic_tv_backlight
+  name: TV backlight
+  icon: mdi:television-ambient-light
+  color: primary
+  features_position: inline
+  features: [{type: light-brightness}]
+  grid_options: {columns: 21, rows: 1}
+- type: button
+  entity: light.rgbic_tv_backlight
+  icon: mdi:power
+  show_name: false
+  state_color: false
+  icon_height: 28px
+  tap_action: {action: toggle}
+  grid_options: {columns: 3, rows: 1}
+- type: tile
+  entity: light.bedroom_square_ceiling_light
+  name: Ceiling light
+  icon: mdi:ceiling-light-outline
+  color: primary
+  features_position: inline
+  features: [{type: light-brightness}]
+  grid_options: {columns: 21, rows: 1}
+- type: button
+  entity: light.bedroom_square_ceiling_light
+  icon: mdi:power
+  show_name: false
+  state_color: false
+  icon_height: 28px
+  tap_action: {action: toggle}
+  grid_options: {columns: 3, rows: 1}
+- type: tile
+  entity: light.office_office_lamp
+  name: Office lamp
+  icon: mdi:lamp-outline
+  color: primary
+  features_position: inline
+  features: [{type: light-brightness}]
+  grid_options: {columns: 21, rows: 1}
+- type: button
+  entity: light.office_office_lamp
+  icon: mdi:power
+  show_name: false
+  state_color: false
+  icon_height: 28px
+  tap_action: {action: toggle}
+  grid_options: {columns: 3, rows: 1}
+# Tap a TV to switch it on or off. Its keys show while it is on.
+- type: vertical-stack
+  grid_options: {columns: 12}
+  cards:
+    - type: tile
+      entity: media_player.living_room_living_room_tv_2
+      name: Living Room TV
+      icon: mdi:television
+      color: primary
+      tap_action: {action: toggle}
+      icon_tap_action: {action: toggle}
+      hold_action: {action: more-info}
+    - type: grid
+      columns: 4
+      square: false
+      visibility:
+        - condition: state
+          entity: media_player.living_room_living_room_tv_2
+          state_not: ["off", unavailable, unknown]
+      cards:
+        - type: button
+          name: Volume down
+          show_name: false
+          icon: mdi:volume-minus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: VOLUME_DOWN}
+        - type: button
+          name: Mute
+          show_name: false
+          icon: mdi:volume-mute
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: VOLUME_MUTE}
+        - type: button
+          name: Volume up
+          show_name: false
+          icon: mdi:volume-plus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: VOLUME_UP}
+        - type: button
+          name: Play or pause
+          show_name: false
+          icon: mdi:play-pause
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.living_room_living_room_tv_2}
+            data: {command: MEDIA_PLAY_PAUSE}
+- type: vertical-stack
+  grid_options: {columns: 12}
+  cards:
+    - type: tile
+      entity: media_player.bedroom_bedroom_tv
+      name: Bedroom TV
+      icon: mdi:television
+      color: primary
+      tap_action: {action: toggle}
+      icon_tap_action: {action: toggle}
+      hold_action: {action: more-info}
+    - type: grid
+      columns: 4
+      square: false
+      visibility:
+        - condition: state
+          entity: media_player.bedroom_bedroom_tv
+          state_not: ["off", unavailable, unknown]
+      cards:
+        - type: button
+          name: Volume down
+          show_name: false
+          icon: mdi:volume-minus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: VOLUME_DOWN}
+        - type: button
+          name: Mute
+          show_name: false
+          icon: mdi:volume-mute
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: VOLUME_MUTE}
+        - type: button
+          name: Volume up
+          show_name: false
+          icon: mdi:volume-plus
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: VOLUME_UP}
+        - type: button
+          name: Play or pause
+          show_name: false
+          icon: mdi:play-pause
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: remote.send_command
+            target: {entity_id: remote.bedroom_bedroom_tv}
+            data: {command: MEDIA_PLAY_PAUSE}

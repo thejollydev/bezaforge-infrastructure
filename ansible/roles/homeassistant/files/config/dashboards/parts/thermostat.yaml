@@ -1,0 +1,7 @@
+type: thermostat
+entity: climate.sensi_thermostat
+name: Thermostat
+show_current_as_primary: false
+features:
+  - type: climate-hvac-modes
+    hvac_modes: [heat, cool, auto, "off"]

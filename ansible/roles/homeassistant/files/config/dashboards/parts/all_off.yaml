@@ -1,0 +1,12 @@
+type: tile
+entity: script.house_lights_off
+name: All lights off
+icon: mdi:power
+hide_state: true
+tap_action:
+  action: perform-action
+  perform_action: script.house_lights_off
+icon_tap_action:
+  action: perform-action
+  perform_action: script.house_lights_off
+grid_options: {columns: 12, rows: 1}

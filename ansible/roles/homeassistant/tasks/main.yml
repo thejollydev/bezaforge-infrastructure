@@ -109,6 +109,51 @@
     mode: "0644"
   register: homeassistant_configuration
 
+# The tablet and phone dashboards (#2060), with their buttons, weather and
+# theme. A file taken out of files/config stays on the host until it is
+# removed there too, and a package left behind is still loaded.
+- name: Write the house dashboards
+  ansible.builtin.copy:
+    src: config/
+    dest: "{{ homeassistant_dir }}/config/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  register: homeassistant_dashboards
+
+# Home Assistant serves config/www at /local/.
+- name: Create the folder for the dashboards' script, fonts and logo
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ homeassistant_dir }}/config/www"
+    - "{{ homeassistant_dir }}/config/www/house"
+    - "{{ homeassistant_dir }}/config/www/house/fonts"
+
+# The fonts are the Homepage's copies and the logo is the master, each kept
+# once in this repository.
+- name: Write the dashboards' script, fonts and logo
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ homeassistant_dir }}/config/www/house/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: www/house.js, dest: house.js}
+    - {src: "{{ homeassistant_fonts }}/ibm-plex-sans.woff2", dest: fonts/ibm-plex-sans.woff2}
+    - {src: "{{ homeassistant_fonts }}/ibm-plex-sans_OFL.txt", dest: fonts/ibm-plex-sans_OFL.txt}
+    - {src: "{{ homeassistant_fonts }}/archivo_600_latin.woff2", dest: fonts/archivo_600_latin.woff2}
+    - {src: "{{ homeassistant_fonts }}/archivo_OFL.txt", dest: fonts/archivo_OFL.txt}
+    - {src: "{{ role_path }}/../../../brand/masters/bezaforge_mark_on-dark.svg", dest: bezaforge_mark.svg}
+  loop_control:
+    label: "{{ item.dest }}"
+
 # The UI's automation, script and scene editors write these. Created empty
 # once, and left alone after that.
 - name: Create the files the UI editors write
@@ -138,8 +183,8 @@
 # The container
 # ------------------------------------------------------------
 # Compose recreates the container when the compose file changes.
-# configuration.yaml is in a mounted directory, which it does not compare,
-# so a change to it restarts Home Assistant here.
+# configuration.yaml and the dashboards are in a mounted directory, which it
+# does not compare, so a change to them restarts Home Assistant here.
 # A check-mode run before the first deploy has no project directory yet, so
 # there is nothing for compose to compare: the two tasks that follow are left
 # out of that one run.
@@ -167,7 +212,7 @@
   # A container that was just created or recreated already read it.
   when:
     - homeassistant_compose_file.stat.exists or not ansible_check_mode
-    - homeassistant_configuration is changed
+    - homeassistant_configuration is changed or homeassistant_dashboards is changed
     - homeassistant_started is not changed
 
 # HACS was briefly installed here (#758) before it turned out Home Assistant
