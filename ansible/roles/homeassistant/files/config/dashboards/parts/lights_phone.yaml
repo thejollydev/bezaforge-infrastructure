@@ -1,4 +1,6 @@
 # Tap the icon to turn a light on or off, the name for its color.
+# The scenes come from the Govee cloud, also for the two lights controlled
+# locally.
 - type: tile
   entity: light.smart_led_bulb_left
   name: Left bulb
@@ -6,6 +8,14 @@
   color: primary
   features_position: inline
   features: [{type: light-brightness}]
+  grid_options: {columns: 12, rows: 1}
+- type: tile
+  entity: select.smart_led_bulb_left_scene
+  name: Scene
+  icon: mdi:palette-outline
+  hide_state: true
+  features_position: inline
+  features: [{type: select-options}]
   grid_options: {columns: 12, rows: 1}
 - type: tile
   entity: light.smart_led_bulb_right
@@ -16,12 +26,28 @@
   features: [{type: light-brightness}]
   grid_options: {columns: 12, rows: 1}
 - type: tile
+  entity: select.smart_led_bulb_right_scene
+  name: Scene
+  icon: mdi:palette-outline
+  hide_state: true
+  features_position: inline
+  features: [{type: select-options}]
+  grid_options: {columns: 12, rows: 1}
+- type: tile
   entity: light.rgbic_tv_backlight
   name: TV backlight
   icon: mdi:television-ambient-light
   color: primary
   features_position: inline
   features: [{type: light-brightness}]
+  grid_options: {columns: 12, rows: 1}
+- type: tile
+  entity: select.rgbic_tv_backlight_scene
+  name: Scene
+  icon: mdi:palette-outline
+  hide_state: true
+  features_position: inline
+  features: [{type: select-options}]
   grid_options: {columns: 12, rows: 1}
 - type: tile
   entity: light.bedroom_square_ceiling_light
@@ -32,10 +58,26 @@
   features: [{type: light-brightness}]
   grid_options: {columns: 12, rows: 1}
 - type: tile
+  entity: select.square_ceiling_light_scene
+  name: Scene
+  icon: mdi:palette-outline
+  hide_state: true
+  features_position: inline
+  features: [{type: select-options}]
+  grid_options: {columns: 12, rows: 1}
+- type: tile
   entity: light.office_office_lamp
   name: Office lamp
   icon: mdi:lamp-outline
   color: primary
   features_position: inline
   features: [{type: light-brightness}]
+  grid_options: {columns: 12, rows: 1}
+- type: tile
+  entity: select.office_lamp_scene
+  name: Scene
+  icon: mdi:palette-outline
+  hide_state: true
+  features_position: inline
+  features: [{type: select-options}]
   grid_options: {columns: 12, rows: 1}
