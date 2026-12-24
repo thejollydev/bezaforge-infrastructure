@@ -49,10 +49,16 @@ syncthing_device_id: ""
 #   ignore_patterns   written to the folder's .stignore
 #   devices           peer names (syncthing_devices) to share with;
 #                     omit to share with every peer
+#   rescan_seconds    how often Syncthing walks the whole folder; omit for
+#                     syncthing_rescan_seconds
 #   marker_name       the folder marker Syncthing requires before it
 #                     syncs; .stfolder unless set
 # The sync check watches these as well as the vault.
 syncthing_extra_folders: []
+
+# How often a folder is walked in full, beside the file watcher. An hour is
+# Syncthing's own default.
+syncthing_rescan_seconds: 3600
 
 # Where Syncthing's API listens. Generated configs bind 127.0.0.1:8384;
 # the role only reads it, never changes it.

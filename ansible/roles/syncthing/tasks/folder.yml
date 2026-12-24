@@ -121,7 +121,7 @@
       path: "{{ stf.path }}"
       type: "{{ stf.type | default('sendreceive') }}"
       fsWatcherEnabled: true
-      rescanIntervalS: 3600
+      rescanIntervalS: "{{ stf.rescan_seconds | default(syncthing_rescan_seconds) | int }}"
       markerName: "{{ stf.marker_name | default('.stfolder') }}"
       devices: >-
         {{ ([syncthing_device_id_live.stdout | trim] + (syncthing_folder_peers | map(attribute='id') | list))
