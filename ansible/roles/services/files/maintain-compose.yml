@@ -33,7 +33,7 @@ services:
   maintain:
     # Maintenance technician app (units, appliances, notes, AI copilot).
     # Internal only behind Traefik and WireGuard, authenticated with passkeys.
-    image: git.bezaforge.dev/bezacore-labs/maintain:1fb8c5b557f8
+    image: git.bezaforge.dev/bezacore-labs/maintain:bc79336fd57f
     container_name: maintain
     restart: unless-stopped
     init: true
