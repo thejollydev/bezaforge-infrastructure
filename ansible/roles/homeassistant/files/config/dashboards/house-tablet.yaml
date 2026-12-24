@@ -4,7 +4,7 @@ views:
   - title: House
     path: house
     type: sections
-    theme: BezaForge
+    theme: BezaForge tablet
     max_columns: 4
     sections:
       - type: grid

@@ -1,7 +1,7 @@
 # The Homepage's look on Home Assistant. Colours are the dark set of the
 # BezaCore Labs palette, from bezacore-labs/brand/tokens: take a changed value
 # from there, never by eye. www/house.js loads the two fonts.
-BezaForge:
+BezaForge: &bezaforge
   ha-font-family-body: '"IBM Plex Sans", system-ui, sans-serif'
   ha-font-family-heading: 'Archivo, "IBM Plex Sans", system-ui, sans-serif'
   ha-card-header-font-family: 'Archivo, "IBM Plex Sans", system-ui, sans-serif'
@@ -46,11 +46,15 @@ BezaForge:
   info-color: "#83dcfe"
   ha-color-form-background: "#1f2938"
   input-fill-color: "#1f2938"
-  # Narrow enough for four columns on the tablet with its text enlarged.
-  ha-view-sections-column-min-width: 240px
   # Only a dark set, so it is dark whatever the phone itself is set to.
   modes:
     dark: {}
+
+# The tablet's page only: columns narrow enough for four with its text
+# enlarged. On every page, a phone would get two cramped ones.
+BezaForge tablet:
+  <<: *bezaforge
+  ha-view-sections-column-min-width: 240px
 
 # The button that is on: an indigo card with an outline, saying "On now".
 # Only what differs: the rest comes from the page around it.
