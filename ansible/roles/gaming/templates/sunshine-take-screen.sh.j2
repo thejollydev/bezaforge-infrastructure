@@ -9,16 +9,96 @@
 # and only the session shown there may open /dev/uinput, so a stream would
 # show the login screen and have no controller.
 #
-#   sunshine-take-screen          drop any RDP client, show and unlock the desktop
-#   sunshine-take-screen --watch  do that each time Sunshine starts a stream
+# The captured monitor also takes the size Moonlight asked for while a stream
+# runs, so an ultrawide does not reach a 16:9 TV in the wrong shape.
+#
+#   sunshine-take-screen          drop any RDP client, show and unlock the
+#                                 desktop, and size the monitor for the stream
+#   sunshine-take-screen --watch  do that each time Sunshine starts a stream,
+#                                 and put the monitor's size back at the end
 #
 # Sunshine runs the first form before it launches an app. It runs nothing
-# when Moonlight resumes one, which is what --watch is for.
+# when Moonlight resumes one, nor when a stream is left without quitting the
+# app, which is what --watch is for.
 set -uo pipefail
 
 krdp_unit={{ gaming_sunshine_krdp_unit | quote }}
 krdp_port={{ gaming_sunshine_krdp_port | quote }}
 sunshine_unit={{ gaming_sunshine_service | quote }}
+output={{ gaming_sunshine_output | quote }}
+
+# "width height rate": the size to go back to, and the one last asked for.
+# On disk, because Plasma remembers a changed size over a reboot too.
+state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/sunshine-take-screen
+normal_file=$state_dir/normal
+stream_file=$state_dir/stream
+
+current_mode() {
+  kscreen-doctor -j 2>/dev/null | jq -r --arg o "$output" '
+    .outputs[] | select(.name == $o and .enabled) | .currentModeId as $id
+    | .modes[] | select(.id == $id)
+    | "\(.size.width) \(.size.height) \(.refreshRate)"'
+}
+
+# The id of the monitor's mode of this size whose rate is nearest.
+find_mode() {
+  kscreen-doctor -j 2>/dev/null | jq -r --arg o "$output" \
+    --argjson w "$1" --argjson h "$2" --argjson r "$3" '
+    [.outputs[] | select(.name == $o and .enabled) | .modes[]
+     | select(.size.width == $w and .size.height == $h)]
+    | min_by(.refreshRate - $r | fabs) | .id // empty'
+}
+
+set_mode() {
+  local id
+  id=$(find_mode "$@")
+  [[ -n $id ]] || return 1
+  kscreen-doctor "output.$output.mode.$id" >/dev/null 2>&1
+  [[ $(current_mode) == "$1 $2 "* ]]
+}
+
+# A stream with the wrong shape beats none, so this never fails a launch.
+size_for_stream() {
+  local now="" want
+  mkdir -p "$state_dir"
+  if [[ -n ${SUNSHINE_CLIENT_WIDTH:-} ]]; then
+    echo "$SUNSHINE_CLIENT_WIDTH $SUNSHINE_CLIENT_HEIGHT ${SUNSHINE_CLIENT_FPS:-60}" >"$stream_file"
+  fi
+  [[ -s $stream_file ]] || return 0
+  want=$(<"$stream_file")
+
+  # The monitor is back in the desktop a moment after an RDP client goes.
+  for _ in {1..20}; do
+    now=$(current_mode)
+    [[ -n $now ]] && break
+    sleep 0.25
+  done
+  if [[ -z $now ]]; then
+    echo "$output is not in the desktop; its size is unchanged" >&2
+    return 0
+  fi
+  [[ ${now% *} == "${want% *}" ]] && return 0
+
+  [[ -s $normal_file ]] || echo "$now" >"$normal_file"
+  # shellcheck disable=SC2086
+  if set_mode $want || set_mode 3840 2160 60 || set_mode 1920 1080 60; then
+    echo "$output is $(current_mode) for a stream of $want"
+  else
+    echo "could not size $output for a stream of $want" >&2
+  fi
+  return 0
+}
+
+size_back() {
+  [[ -s $normal_file ]] || return 0
+  # shellcheck disable=SC2046
+  if set_mode $(<"$normal_file"); then
+    echo "$output is back to $(<"$normal_file")"
+    rm -f "$normal_file"
+  else
+    echo "could not put $output back to $(<"$normal_file")" >&2
+  fi
+}
 
 take_screen() {
   local session ready=0
@@ -59,12 +139,22 @@ take_screen() {
 }
 
 if [[ ${1:-} == --watch ]]; then
+  # A stream cut off by a reboot leaves the monitor at the stream's size.
+  last=$(journalctl --user --boot --unit="$sunshine_unit" --output=cat |
+    grep -E 'CLIENT (DIS)?CONNECTED' | tail -n 1)
+  [[ $last == *"CLIENT CONNECTED"* ]] || size_back
+
+  streams=0
   journalctl --user --unit="$sunshine_unit" --follow --lines=0 --output=cat |
     while IFS= read -r line; do
-      if [[ $line == *"New streaming session started"* ]]; then
-        take_screen
+      if [[ $line =~ "New streaming session started [active sessions: "([0-9]+) ]]; then
+        streams=${BASH_REMATCH[1]}
+        take_screen && size_for_stream
+      elif [[ $line == *"CLIENT DISCONNECTED"* ]]; then
+        streams=$((streams - 1))
+        ((streams > 0)) || size_back
       fi
     done
 else
-  take_screen
+  take_screen && size_for_stream
 fi

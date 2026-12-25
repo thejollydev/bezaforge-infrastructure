@@ -25,6 +25,7 @@ gaming_packages:
   - mangohud
   - lib32-mangohud
   - protontricks
+  - jq   # sunshine-take-screen reads the monitor's modes with it
 
 # Community Proton builds (Proton-GE) and other AUR extras go here. Empty:
 # Elden Ring with EAC runs under Valve's Proton on the laptop already.
@@ -79,7 +80,12 @@ gaming_sunshine_csrf_allowed_origins: []
 # locked, and that is what a stream then shows (#2178). True: starting or
 # resuming a stream drops any RDP client, puts the desktop back on the display
 # and unlocks it. It stays unlocked after the stream.
+#
+# The captured monitor (gaming_sunshine_output, as `kscreen-doctor -o` names
+# it) also takes the size Moonlight asks for during the stream, and goes back
+# at its end. A size the monitor does not have becomes 3840x2160.
 gaming_sunshine_take_screen: false
+gaming_sunshine_output: HDMI-A-1
 gaming_sunshine_take_screen_script: /usr/local/bin/sunshine-take-screen
 # Keep in step with remote_desktop_krdp_unit and remote_desktop_krdp_port.
 gaming_sunshine_krdp_unit: app-org.kde.krdpserver.service
