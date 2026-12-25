@@ -71,7 +71,10 @@ remote_desktop_open_keyring: "{{ remote_desktop_autologin }}"
 # monitors are taken out of the desktop and KRdp gives the session virtual
 # screens sized to the client's display, so the laptop sees one screen at its
 # native resolution instead of the ultrawide and the 4K scaled down. On
-# disconnect the monitors come back and windows return to where they were.
+# disconnect the windows return to where they were, but the display does not:
+# KRdp switches it to the login screen on connect, never switches it back, and
+# locks the desktop on disconnect. On a host that also streams with Sunshine,
+# set gaming_sunshine_take_screen (roles/gaming), which undoes that (#2178).
 # KRdp reads it when it starts, so a change takes effect at the next login.
 remote_desktop_krdp_port: 3389
 remote_desktop_krdp_settings:

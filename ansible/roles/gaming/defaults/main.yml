@@ -74,6 +74,17 @@ gaming_sunshine_config:
 # for the option describes it. Empty: only localhost can use the web UI.
 gaming_sunshine_csrf_allowed_origins: []
 
+# On a host whose KRdp runs in exclusive mode (roles/remote-desktop), an RDP
+# connection leaves the login screen on the physical display and the desktop
+# locked, and that is what a stream then shows (#2178). True: starting or
+# resuming a stream drops any RDP client, puts the desktop back on the display
+# and unlocks it. It stays unlocked after the stream.
+gaming_sunshine_take_screen: false
+gaming_sunshine_take_screen_script: /usr/local/bin/sunshine-take-screen
+# Keep in step with remote_desktop_krdp_unit and remote_desktop_krdp_port.
+gaming_sunshine_krdp_unit: app-org.kde.krdpserver.service
+gaming_sunshine_krdp_port: 3389
+
 # ------------------------------------------------------------
 # Firewall: notes only, nothing is changed here
 # ------------------------------------------------------------

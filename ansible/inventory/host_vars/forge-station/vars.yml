@@ -401,6 +401,10 @@ comfyui_linked_model_folders:
 gaming_sunshine_csrf_allowed_origins:
   - https://10.10.10.10:47990
 
+# KRdp runs in exclusive mode here, so a stream has to take the display back
+# from the login screen an RDP connection leaves on it (#2178).
+gaming_sunshine_take_screen: true
+
 # The desktop is locked once after each boot and then stays unlocked: it is
 # the session Sunshine streams, and a lock that returned by itself would
 # reach the TV as a lock screen (roles/remote-desktop).

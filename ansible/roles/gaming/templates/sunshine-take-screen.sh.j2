@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# Put the desktop back on the physical display for a Moonlight stream (#2178).
+#
+# KRdp's exclusive mode (roles/remote-desktop) switches the display to the
+# login screen when an RDP client connects, never switches it back, and locks
+# the desktop when the client leaves. Sunshine captures the physical display,
+# and only the session shown there may open /dev/uinput, so a stream would
+# show the login screen and have no controller.
+#
+#   sunshine-take-screen          drop any RDP client, show and unlock the desktop
+#   sunshine-take-screen --watch  do that each time Sunshine starts a stream
+#
+# Sunshine runs the first form before it launches an app. It runs nothing
+# when Moonlight resumes one, which is what --watch is for.
+set -uo pipefail
+
+krdp_unit={{ gaming_sunshine_krdp_unit | quote }}
+krdp_port={{ gaming_sunshine_krdp_port | quote }}
+sunshine_unit={{ gaming_sunshine_service | quote }}
+
+take_screen() {
+  local session ready=0
+  session=$(loginctl show-user "$(id -un)" --property=Display --value)
+  if [[ -z $session ]]; then
+    echo "no desktop session to show" >&2
+    return 1
+  fi
+
+  # While a client is connected the monitors are out of the desktop, so it
+  # has to go first. KRdp has no command to drop one; a restart does.
+  if [[ -n $(ss -Htn state established "( sport = :$krdp_port )") ]]; then
+    echo "restarting KRdp to drop its client"
+    systemctl --user restart "$krdp_unit"
+  fi
+
+  # KRdp locks the desktop as its last client goes, and that can land after
+  # the unlock, so it has to hold for three checks in a row.
+  for _ in {1..40}; do
+    if [[ $(loginctl show-session "$session" --property=Active --value) == yes &&
+          $(loginctl show-session "$session" --property=LockedHint --value) == no &&
+          -w /dev/uinput ]]; then
+      ready=$((ready + 1))
+      if ((ready == 3)); then
+        echo "the desktop (session $session) has the display"
+        return 0
+      fi
+    else
+      ready=0
+      loginctl activate "$session"
+      loginctl unlock-session "$session"
+    fi
+    sleep 0.25
+  done
+
+  echo "the desktop (session $session) did not get the display" >&2
+  return 1
+}
+
+if [[ ${1:-} == --watch ]]; then
+  journalctl --user --unit="$sunshine_unit" --follow --lines=0 --output=cat |
+    while IFS= read -r line; do
+      if [[ $line == *"New streaming session started"* ]]; then
+        take_screen
+      fi
+    done
+else
+  take_screen
+fi
