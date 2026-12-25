@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Enlarge the desktop for a remote desktop client with a small screen
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart={{ remote_desktop_client_scale_script }}
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=graphical-session.target
