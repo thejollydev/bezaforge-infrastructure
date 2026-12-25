@@ -82,8 +82,9 @@ gaming_sunshine_csrf_allowed_origins: []
 # and unlocks it. It stays unlocked after the stream.
 #
 # The captured monitor (gaming_sunshine_output, as `kscreen-doctor -o` names
-# it) also takes the size Moonlight asks for during the stream, and goes back
-# at its end. A size the monitor does not have becomes 3840x2160.
+# it) also takes the size Moonlight asks for during the stream, or 3840x2160
+# if it lacks that size, and any other monitor is off: its scale would reach
+# the games too. They go back as they were when the stream ends.
 gaming_sunshine_take_screen: false
 gaming_sunshine_output: HDMI-A-1
 gaming_sunshine_take_screen_script: /usr/local/bin/sunshine-take-screen
