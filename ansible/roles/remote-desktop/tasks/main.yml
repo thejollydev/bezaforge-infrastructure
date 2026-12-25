@@ -197,6 +197,41 @@
     scope: user
 
 # ------------------------------------------------------------
+# One client at a time
+# ------------------------------------------------------------
+
+- name: Install the script that lets the newest client take over
+  ansible.builtin.template:
+    src: krdp-newest-client.py.j2
+    dest: "{{ remote_desktop_newest_client_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  register: remote_desktop_newest_client_installed
+  when: remote_desktop_single_client | bool
+
+- name: Install the unit that lets the newest client take over
+  ansible.builtin.template:
+    src: krdp-newest-client.service.j2
+    dest: /etc/systemd/system/krdp-newest-client.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: remote_desktop_newest_client_unit
+  when: remote_desktop_single_client | bool
+
+- name: Run the unit that lets the newest client take over
+  ansible.builtin.systemd_service:
+    name: krdp-newest-client.service
+    enabled: true
+    daemon_reload: true
+    state: >-
+      {{ 'restarted' if (remote_desktop_newest_client_installed is changed
+                         or remote_desktop_newest_client_unit is changed)
+         else 'started' }}
+  when: remote_desktop_single_client | bool
+
+# ------------------------------------------------------------
 # A larger desktop for a phone
 # ------------------------------------------------------------
 

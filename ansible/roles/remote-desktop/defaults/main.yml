@@ -101,6 +101,12 @@ remote_desktop_krdp_certificate_name: "{{ hostname | default(inventory_hostname)
 # the next login.
 remote_desktop_krdp_unit: app-org.kde.krdpserver.service
 
+# KRdp takes any number of clients, and in exclusive mode gives each its own
+# screen beside the others. True: a client that logs in replaces the one
+# before it, so there is only ever one remote screen (#2179).
+remote_desktop_single_client: false
+remote_desktop_newest_client_script: /usr/local/bin/krdp-newest-client
+
 # Clients with a small screen, by address, and how many desktop pixels the
 # short side of theirs should hold: fewer makes everything larger. KRdp gives
 # every client 100%, so a phone gets text too small to read or tap (#2179).

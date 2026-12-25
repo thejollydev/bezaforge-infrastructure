@@ -34,11 +34,14 @@ wanted_short_side() {
   done < <(ss -Htn state established "( sport = :$krdp_port )")
 }
 
-# "id scale" for each of KRdp's screens whose scale is not what it should be.
+# "id scale" for KRdp's screen, if its scale is not what it should be. Nothing
+# while there are two, as there are for a moment when one client replaces
+# another: which screen is whose cannot be told.
 # By id, since kscreen-doctor splits a name at its dots, and these have some.
 wrong_scales() {
   kscreen-doctor -j 2>/dev/null | jq -r --argjson short "${1:-0}" '
-    .outputs[] | select(.name | startswith("Virtual-") and contains("krdpserver"))
+    [.outputs[] | select(.name | startswith("Virtual-") and contains("krdpserver"))]
+    | select(length == 1) | .[0]
     | select(.size.width > 0 and .size.height > 0)
     | (if $short == 0 then 1
        else ([.size.width, .size.height] | min) / $short * 20 | round / 20

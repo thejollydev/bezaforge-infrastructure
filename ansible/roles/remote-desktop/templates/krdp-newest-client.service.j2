@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Let the newest remote desktop client take over from the one before
+After=network.target
+
+[Service]
+ExecStart={{ remote_desktop_newest_client_script }}
+Restart=always
+RestartSec=5s
+# Not root: closing a connection takes CAP_NET_ADMIN, reading KRdp's journal
+# takes the group.
+DynamicUser=true
+SupplementaryGroups=systemd-journal
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
