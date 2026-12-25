@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# Put the desktop back on the physical display for a Moonlight stream (#2178).
+#
+# KRdp's exclusive mode (roles/remote-desktop) switches the display to the
+# login screen when an RDP client connects, never switches it back, and locks
+# the desktop when the client leaves. Sunshine captures the physical display,
+# and only the session shown there may open /dev/uinput, so a stream would
+# show the login screen and have no controller.
+#
+# The captured monitor also takes the size Moonlight asked for while a stream
+# runs, so an ultrawide does not reach a 16:9 TV in the wrong shape.
+#
+#   sunshine-take-screen          drop any RDP client, show and unlock the
+#                                 desktop, and set the monitors for the stream
+#   sunshine-take-screen --watch  do that each time Sunshine starts a stream,
+#                                 and put the monitors back at the end
+#
+# Sunshine runs the first form before it launches an app. It runs nothing
+# when Moonlight resumes one, nor when a stream is left without quitting the
+# app, which is what --watch is for.
+set -uo pipefail
+
+krdp_unit={{ gaming_sunshine_krdp_unit | quote }}
+krdp_port={{ gaming_sunshine_krdp_port | quote }}
+sunshine_unit={{ gaming_sunshine_service | quote }}
+output={{ gaming_sunshine_output | quote }}
+
+# How the monitors were, as kscreen-doctor arguments, and the size last asked
+# for. On disk, because Plasma remembers a changed layout over a reboot too.
+# An empty layout file means there is nothing to put back.
+state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/sunshine-take-screen
+layout_file=$state_dir/layout
+stream_file=$state_dir/stream
+
+# The desktop on its own monitors: the captured one is on, and none of KRdp's
+# virtual screens is.
+own_monitors() {
+  kscreen-doctor -j 2>/dev/null | jq -e --arg o "$output" '
+    [.outputs[] | select(.enabled) | .name]
+    | index($o) != null and all(startswith("Virtual-") | not)' >/dev/null
+}
+
+layout() {
+  kscreen-doctor -j 2>/dev/null | jq -r '
+    .outputs[] | select(.enabled) | .currentModeId as $id | "output.\(.name)." as $o
+    | $o + "enable",
+      $o + "mode." + (.modes[] | select(.id == $id) | .name),
+      $o + "scale.\(.scale)",
+      $o + "position.\(.pos.x),\(.pos.y)",
+      $o + "priority.\(.priority)"'
+}
+
+# The arguments that leave only the captured monitor on, at this size and the
+# nearest rate; nothing if it has no such size.
+stream_layout() {
+  kscreen-doctor -j 2>/dev/null | jq -r --arg o "$output" \
+    --argjson w "$1" --argjson h "$2" --argjson r "$3" '
+    (.outputs[] | select(.name == $o)
+     | [.modes[] | select(.size.width == $w and .size.height == $h)]
+     | min_by(.refreshRate - $r | fabs) | .name // empty) as $mode
+    | "output.\($o).mode.\($mode)", "output.\($o).scale.1", "output.\($o).position.0,0",
+      (.outputs[] | select(.enabled and .name != $o) | "output.\(.name).disable")'
+}
+
+# Apply arguments read from stdin, and check that the layout is what it was
+# to be: $1 is how many monitors are on.
+apply_layout() {
+  local args
+  mapfile -t args
+  [[ -n ${args[*]} ]] || return 1
+  kscreen-doctor "${args[@]}" >/dev/null 2>&1
+  [[ $(layout | grep -c '\.enable$') == "$1" ]] &&
+    layout | grep -xF "$(printf '%s\n' "${args[@]}" | grep -F "output.$output.mode.")" >/dev/null
+}
+
+# Only the captured monitor stays on. KWin gives every X11 game the highest
+# scale of any monitor that is on, so a second one at 145% makes a game on
+# this one draw for a screen larger than it is, and the TV gets its corner.
+#
+# A stream with the wrong shape beats none, so this never fails a launch.
+size_for_stream() {
+  local width height rate
+  mkdir -p "$state_dir"
+  if [[ -n ${SUNSHINE_CLIENT_WIDTH:-} ]]; then
+    echo "$SUNSHINE_CLIENT_WIDTH $SUNSHINE_CLIENT_HEIGHT ${SUNSHINE_CLIENT_FPS:-60}" >"$stream_file"
+  fi
+  [[ -s $stream_file ]] || return 0
+  read -r width height rate <"$stream_file"
+
+  # The monitors are back in the desktop a moment after an RDP client goes.
+  for _ in {1..20}; do
+    own_monitors && break
+    sleep 0.25
+  done
+  if ! own_monitors; then
+    echo "$output is not in the desktop; the monitors are unchanged" >&2
+    return 0
+  fi
+
+  [[ -s $layout_file ]] || layout >"$layout_file"
+  if stream_layout "$width" "$height" "$rate" | apply_layout 1 ||
+    stream_layout 3840 2160 60 | apply_layout 1 ||
+    stream_layout 1920 1080 60 | apply_layout 1; then
+    echo "only $output is on, $(layout | sed -n 's/.*\.mode\.//p'), for a stream of ${width}x$height"
+  else
+    echo "could not size $output for a stream of ${width}x$height" >&2
+  fi
+  return 0
+}
+
+# Not while an RDP client has the desktop: its screens would be lost. The
+# saved layout stays, and the watch tries again.
+layout_back() {
+  [[ -s $layout_file ]] || return 0
+  own_monitors || return 0
+  # shellcheck disable=SC2094
+  if apply_layout "$(grep -c '\.enable$' "$layout_file")" <"$layout_file"; then
+    echo "the monitors are back as they were"
+    : >"$layout_file"
+  else
+    echo "could not put the monitors back yet" >&2
+  fi
+}
+
+take_screen() {
+  local session ready=0
+  session=$(loginctl show-user "$(id -un)" --property=Display --value)
+  if [[ -z $session ]]; then
+    echo "no desktop session to show" >&2
+    return 1
+  fi
+
+  # While a client is connected the monitors are out of the desktop, so it
+  # has to go first. KRdp has no command to drop one; a restart does.
+  if [[ -n $(ss -Htn state established "( sport = :$krdp_port )") ]]; then
+    echo "restarting KRdp to drop its client"
+    systemctl --user restart "$krdp_unit"
+  fi
+
+  # KRdp locks the desktop as its last client goes, and that can land after
+  # the unlock, so it has to hold for three checks in a row.
+  for _ in {1..40}; do
+    if [[ $(loginctl show-session "$session" --property=Active --value) == yes &&
+          $(loginctl show-session "$session" --property=LockedHint --value) == no &&
+          -w /dev/uinput ]]; then
+      ready=$((ready + 1))
+      if ((ready == 3)); then
+        echo "the desktop (session $session) has the display"
+        return 0
+      fi
+    else
+      ready=0
+      loginctl activate "$session"
+      loginctl unlock-session "$session"
+    fi
+    sleep 0.25
+  done
+
+  echo "the desktop (session $session) did not get the display" >&2
+  return 1
+}
+
+if [[ ${1:-} == --watch ]]; then
+  streams=0
+  last=$(journalctl --user --boot --unit="$sunshine_unit" --output=cat |
+    grep -E 'CLIENT (DIS)?CONNECTED' | tail -n 1)
+  [[ $last == *"CLIENT CONNECTED"* ]] && streams=1
+
+  journalctl --user --unit="$sunshine_unit" --follow --lines=0 --output=cat |
+    while true; do
+      if IFS= read -r -t 30 line; then
+        if [[ $line =~ "New streaming session started [active sessions: "([0-9]+) ]]; then
+          streams=${BASH_REMATCH[1]}
+          take_screen && size_for_stream
+        elif [[ $line == *"CLIENT DISCONNECTED"* ]]; then
+          streams=$((streams - 1))
+          ((streams > 0)) || layout_back
+        fi
+      elif (($? > 128)); then
+        # Nothing for 30 seconds: catch up on a layout still to be put back,
+        # after a reboot in mid-stream or once an RDP client has gone.
+        ((streams > 0)) || layout_back
+      else
+        break
+      fi
+    done
+else
+  take_screen && size_for_stream
+fi

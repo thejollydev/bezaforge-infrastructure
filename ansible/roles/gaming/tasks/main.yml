@@ -49,6 +49,20 @@
     mode: "0755"
   when: gaming_sunshine | bool
 
+# Before the options, which name the script: Sunshine refuses to launch an app
+# when its prep command fails.
+- name: Install the script that gives a stream the desktop's screen
+  ansible.builtin.template:
+    src: sunshine-take-screen.sh.j2
+    dest: "{{ gaming_sunshine_take_screen_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  register: gaming_sunshine_take_screen_installed
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_take_screen | bool
+
 - name: Set the managed Sunshine options
   ansible.builtin.lineinfile:
     path: "{{ workstation_home }}/.config/sunshine/sunshine.conf"
@@ -62,13 +76,37 @@
     {{ gaming_sunshine_config
        | combine({'csrf_allowed_origins': gaming_sunshine_csrf_allowed_origins | join(',')}
                  if gaming_sunshine_csrf_allowed_origins | length > 0 else {})
+       | combine({'global_prep_cmd': [{'do': gaming_sunshine_take_screen_script, 'undo': ''}] | to_json}
+                 if gaming_sunshine_take_screen | bool else {})
        | dict2items }}
   loop_control:
     label: "{{ item.key }}"
   register: gaming_sunshine_conf
   when: gaming_sunshine | bool
 
-# Sunshine reads sunshine.conf only when it starts. It is restarted only if
+# Sunshine makes apps.json itself, from the package's, the first time it
+# starts, so on a new machine this waits for the next run.
+- name: Look for Sunshine's app list
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/.config/sunshine/apps.json"
+  register: gaming_sunshine_apps_file
+  when: gaming_sunshine | bool
+
+# Sunshine waits for an app's undo command, and the packaged one starts Steam
+# when Steam has already been closed. It then never returns, and Sunshine
+# answers no Moonlight client until it is restarted (#2178).
+- name: Keep closing Big Picture from starting Steam and hanging Sunshine
+  ansible.builtin.replace:
+    path: "{{ workstation_home }}/.config/sunshine/apps.json"
+    regexp: '"undo": "setsid steam steam://close/bigpicture"'
+    replace: >-
+      "undo": "sh -c \\"if pgrep -x steam >/dev/null; then setsid -f steam steam://close/bigpicture >/dev/null 2>&1; fi\\""
+  register: gaming_sunshine_apps
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_apps_file.stat.exists
+
+# Sunshine reads both files only when it starts. It is restarted only if
 # it is running: started from here on a machine nobody has logged in to, it
 # would have no screen to capture. A restart ends a stream in progress.
 - name: Read the state of the Sunshine user service
@@ -79,7 +117,7 @@
   register: gaming_sunshine_unit
   when:
     - gaming_sunshine | bool
-    - gaming_sunshine_conf is changed
+    - gaming_sunshine_conf is changed or gaming_sunshine_apps is changed
 
 - name: Restart Sunshine so it reads the changed options
   become: false
@@ -89,7 +127,7 @@
     scope: user
   when:
     - gaming_sunshine | bool
-    - gaming_sunshine_conf is changed
+    - gaming_sunshine_conf is changed or gaming_sunshine_apps is changed
     - gaming_sunshine_unit.status.ActiveState | default('') == 'active'
 
 # Enabled, not started: a user unit needs the user's session, and on the
@@ -102,3 +140,43 @@
     enabled: true
     scope: user
   when: gaming_sunshine | bool
+
+- name: Install the unit that gives a resumed stream the desktop's screen
+  ansible.builtin.template:
+    src: sunshine-take-screen.service.j2
+    dest: /etc/systemd/user/sunshine-take-screen.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: gaming_sunshine_take_screen_unit
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_take_screen | bool
+
+# Started only beside a running Sunshine, for the same reason as above; on a
+# first run it starts at the next login.
+- name: Read whether Sunshine is running
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ gaming_sunshine_service }}"
+    scope: user
+  register: gaming_sunshine_running
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_take_screen | bool
+
+- name: Enable the unit that gives a resumed stream the desktop's screen
+  become: false
+  ansible.builtin.systemd_service:
+    name: sunshine-take-screen.service
+    enabled: true
+    daemon_reload: true
+    state: >-
+      {{ omit if gaming_sunshine_running.status.ActiveState | default('') != 'active'
+         else 'restarted' if (gaming_sunshine_take_screen_unit is changed
+                              or gaming_sunshine_take_screen_installed is changed)
+         else 'started' }}
+    scope: user
+  when:
+    - gaming_sunshine | bool
+    - gaming_sunshine_take_screen | bool
