@@ -195,3 +195,57 @@
     name: "{{ remote_desktop_krdp_unit }}"
     enabled: true
     scope: user
+
+# ------------------------------------------------------------
+# A larger desktop for a phone
+# ------------------------------------------------------------
+
+- name: Install what the client scale script needs
+  community.general.pacman:
+    name: jq
+    state: present
+  when: remote_desktop_small_clients | length > 0
+
+- name: Install the client scale script
+  ansible.builtin.template:
+    src: krdp-client-scale.sh.j2
+    dest: "{{ remote_desktop_client_scale_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+  register: remote_desktop_client_scale_installed
+  when: remote_desktop_small_clients | length > 0
+
+- name: Install the client scale unit
+  ansible.builtin.template:
+    src: krdp-client-scale.service.j2
+    dest: /etc/systemd/user/krdp-client-scale.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: remote_desktop_client_scale_unit
+  when: remote_desktop_small_clients | length > 0
+
+# Started only beside a running KRdp: on a first run there may be no session
+# yet, and it starts at the next login.
+- name: Read whether KRdp is running
+  become: false
+  ansible.builtin.systemd_service:
+    name: "{{ remote_desktop_krdp_unit }}"
+    scope: user
+  register: remote_desktop_krdp_running
+  when: remote_desktop_small_clients | length > 0
+
+- name: Enable the client scale unit
+  become: false
+  ansible.builtin.systemd_service:
+    name: krdp-client-scale.service
+    enabled: true
+    daemon_reload: true
+    state: >-
+      {{ omit if remote_desktop_krdp_running.status.ActiveState | default('') != 'active'
+         else 'restarted' if (remote_desktop_client_scale_installed is changed
+                              or remote_desktop_client_scale_unit is changed)
+         else 'started' }}
+    scope: user
+  when: remote_desktop_small_clients | length > 0

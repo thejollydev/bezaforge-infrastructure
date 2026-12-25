@@ -410,6 +410,12 @@ gaming_sunshine_take_screen: true
 # reach the TV as a lock screen (roles/remote-desktop).
 remote_desktop_lock_when_idle: false
 
+# The phone, over WireGuard and on the home Wi-Fi: a desktop 600 pixels high
+# when it is held sideways (#2179).
+remote_desktop_small_clients:
+  10.10.99.10: 600
+  10.10.40.117: 600
+
 # ------------------------------------------------------------
 # Storage (#1967): the storage play in site.yml
 # ------------------------------------------------------------

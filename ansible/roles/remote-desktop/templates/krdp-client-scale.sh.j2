@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# Enlarge the desktop for a remote desktop client with a small screen (#2179).
+#
+# In exclusive mode KRdp gives each client a virtual screen of the size it
+# asks for, always at 100%, and ignores the scale a client sends, so a phone
+# gets desktop-sized text on a screen a few inches high. This follows KRdp's
+# journal and, when a listed client connects, scales its screen so that the
+# short side holds the given number of desktop pixels. Any other client gets
+# 100%, which has to be set: Plasma remembers the last scale for the screen.
+set -uo pipefail
+
+krdp_unit={{ remote_desktop_krdp_unit | quote }}
+krdp_port={{ remote_desktop_krdp_port | string | quote }}
+declare -A short_side=(
+{% for address, pixels in remote_desktop_small_clients.items() %}
+  [{{ address }}]={{ pixels }}
+{% endfor %}
+)
+
+# The short side for the client connected now; nothing for one not listed.
+wanted_short_side() {
+  local peer
+  while read -r _ _ _ peer _; do
+    peer=${peer%:*}
+    peer=${peer#[}
+    peer=${peer%]}
+    peer=${peer#::ffff:}
+    if [[ -n $peer && -n ${short_side[$peer]:-} ]]; then
+      echo "${short_side[$peer]}"
+      return
+    fi
+  done < <(ss -Htn state established "( sport = :$krdp_port )")
+}
+
+# "id scale" for each of KRdp's screens whose scale is not what it should be.
+# By id, since kscreen-doctor splits a name at its dots, and these have some.
+wrong_scales() {
+  kscreen-doctor -j 2>/dev/null | jq -r --argjson short "${1:-0}" '
+    .outputs[] | select(.name | startswith("Virtual-") and contains("krdpserver"))
+    | select(.size.width > 0 and .size.height > 0)
+    | (if $short == 0 then 1
+       else ([.size.width, .size.height] | min) / $short * 20 | round / 20
+            | [., 1] | max | [., 3] | min
+       end) as $scale
+    | select(.scale - $scale | fabs > 0.01)
+    | "\(.id) \($scale)"'
+}
+
+# The screen appears a moment after the client, and takes the client's size a
+# moment after that.
+scale_client() {
+  local id scale
+  for _ in {1..20}; do
+    while read -r id scale; do
+      kscreen-doctor "output.$id.scale.$scale" >/dev/null 2>&1
+      echo "scaled remote screen $id to $scale"
+    done < <(wrong_scales "$(wanted_short_side)")
+    sleep 0.5
+  done
+}
+
+[[ -z $(wanted_short_side) ]] || scale_client
+
+journalctl --user --unit="$krdp_unit" --follow --lines=0 --output=cat |
+  while IFS= read -r line; do
+    [[ $line == *"New client connected"* ]] && scale_client
+  done
