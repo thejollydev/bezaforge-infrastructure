@@ -180,3 +180,28 @@
   when:
     - gaming_sunshine | bool
     - gaming_sunshine_take_screen | bool
+
+# ------------------------------------------------------------
+# The cursor over a streamed game
+# ------------------------------------------------------------
+
+# KWin's own Hide Cursor effect. It is off by default, and once on it still
+# never hides an idle cursor until it is given a time: InactivityDuration is 0
+# (kwin 6.8.4). KWin reads this at login, so on a machine in use it takes
+# effect at the next one.
+- name: Hide the mouse cursor while it is still
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kwinrc"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: "0600"
+  loop:
+    - {section: Plugins, option: hidecursorEnabled, value: "true"}
+    - {section: Effect-hidecursor, option: InactivityDuration, value: "{{ gaming_hide_idle_cursor_seconds }}"}
+    - {section: Effect-hidecursor, option: HideOnTyping, value: "false"}
+  loop_control:
+    label: "{{ item.option }}"
+  when: gaming_hide_idle_cursor | bool

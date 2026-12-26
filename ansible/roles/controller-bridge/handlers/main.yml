@@ -1,0 +1,6 @@
+---
+- name: reload the user's systemd
+  become: false
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+    scope: user

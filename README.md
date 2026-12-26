@@ -69,7 +69,7 @@ About seventy roles take a fresh Debian or Arch install to a working machine. On
 | DNS | `adguard`, `dnsmasq`, `dns-client` |
 | Observability | `monitoring` (Prometheus, Grafana with dashboards and alert rules in version control, Loki, Promtail, cAdvisor, blackbox exporter), `node-exporter`, `host-watch`, `pagecache-watch`, `mail-relay`, `deploy-stamp`, `health-check` |
 | Storage and backups | `zfs`, `sanoid`, `nfs-server`, `fileshare`, `restic-gcs`, `gdrive-replica`, `db-dumps`, `minio-exports`, `postgres-major`, `syncthing`, `git-mirror-sync`, `sata-lpm`, `no-sleep` |
-| Inference and gaming | `gpu-amd`, `lemonade`, `comfyui`, `disc-burning` (Blu-ray copies of the models), `gaming` (Steam and Sunshine game streaming) |
+| Inference and gaming | `gpu-amd`, `lemonade`, `comfyui`, `disc-burning` (Blu-ray copies of the models), `gaming` (Steam and Sunshine game streaming), `controller-bridge` (a controller connected to the laptop, played on the tower) |
 | Builds | `github-runner` (a GitHub Actions runner for an application's pull-request checks) |
 | Workstations | `base`, `networking`, `workstation-firewall`, `aur-audit`, `desktop-kde`, `apps`, `apps-aur`, `audio`, `bluetooth`, `printing`, `shell`, `terminal`, `editor`, `dev-tools`, `ai-tools`, `dotfiles`, `insync`, `drive-rclone`, `control-node`, `remote-desktop`, `gpu-nvidia`, `hardware` |
 

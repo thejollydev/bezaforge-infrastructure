@@ -1,0 +1,39 @@
+---
+# Both ends run the same program: `serve` on the laptop starts `receive` on
+# the game host over SSH.
+- name: Install controller-bridge
+  ansible.builtin.copy:
+    src: controller-bridge.py
+    dest: /usr/local/bin/controller-bridge
+    owner: root
+    group: root
+    mode: "0755"
+
+# Neither enabled nor started: the menu entry does that.
+- name: Install the user unit that forwards the controllers
+  ansible.builtin.template:
+    src: controller-bridge.service.j2
+    dest: /etc/systemd/user/controller-bridge.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload the user's systemd
+  when: inventory_hostname != controller_bridge_host
+
+- name: Create the local app-menu directory
+  ansible.builtin.file:
+    path: /usr/local/share/applications
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: inventory_hostname != controller_bridge_host
+
+- name: Put the switch in the app menu
+  ansible.builtin.template:
+    src: controller-bridge.desktop.j2
+    dest: /usr/local/share/applications/controller-bridge.desktop
+    owner: root
+    group: root
+    mode: "0644"
+  when: inventory_hostname != controller_bridge_host

@@ -1,0 +1,11 @@
+[Desktop Entry]
+# {{ ansible_managed }}
+Type=Application
+Name=Controller to {{ controller_bridge_host }}
+GenericName=Switch where the controller plays
+Comment=Turn on to play on {{ controller_bridge_host }}, off to play on this machine
+Exec=/usr/local/bin/controller-bridge toggle {{ controller_bridge_host }}
+Icon=input-gamepad
+Terminal=false
+Categories=Game;
+Keywords=controller;gamepad;dualsense;playstation;moonlight;couch;
