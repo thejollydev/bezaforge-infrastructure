@@ -405,6 +405,9 @@ gaming_sunshine_csrf_allowed_origins:
 # from the login screen an RDP connection leaves on it (#2178).
 gaming_sunshine_take_screen: true
 
+# Games here are played on the TV with a controller (#2181).
+gaming_hide_idle_cursor: true
+
 # The desktop is locked once after each boot and then stays unlocked: it is
 # the session Sunshine streams, and a lock that returned by itself would
 # reach the TV as a lock screen (roles/remote-desktop).

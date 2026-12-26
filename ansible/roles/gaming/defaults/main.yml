@@ -92,6 +92,11 @@ gaming_sunshine_take_screen_script: /usr/local/bin/sunshine-take-screen
 gaming_sunshine_krdp_unit: app-org.kde.krdpserver.service
 gaming_sunshine_krdp_port: 3389
 
+# A stream shows the mouse cursor in the middle of the screen over every game
+# played with a controller (#2181). True: KWin hides it once the mouse has
+# been still for a few seconds, and shows it again when it moves.
+gaming_hide_idle_cursor: false
+
 # ------------------------------------------------------------
 # Firewall: notes only, nothing is changed here
 # ------------------------------------------------------------
