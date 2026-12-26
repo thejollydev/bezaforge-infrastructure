@@ -436,6 +436,10 @@
     # ComfyUI in the app menu, tunnelled from the laptop (#2110).
     - role: comfyui-launcher
       tags: comfyui-launcher
+    # Plays on forge-station with a controller connected to the laptop, for
+    # the couch, where forge-station's own Bluetooth stalls (#2180).
+    - role: controller-bridge
+      tags: controller-bridge
     # The read-write Drive remote for pipelines that need more than the
     # Insync folder: a folder's Drive link, a checked upload (#2040).
     - role: drive-rclone

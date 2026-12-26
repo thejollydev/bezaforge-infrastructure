@@ -1,0 +1,22 @@
+---
+# ============================================================
+# controller-bridge — play on forge-station with a controller that is
+# connected to the laptop (#2180)
+# ============================================================
+# A DualSense paired straight to forge-station stalls from the living-room
+# couch. The 2.4 GHz band is so busy there that Bluetooth is down to 20 of
+# its 79 channels, the fewest it may use, and the machine is a room away.
+# Paired to the laptop beside the couch, and passed on over 5 GHz Wi-Fi, the
+# same controller has no stalls (measured 2026-12-25).
+#
+# The laptop gets a menu entry that turns this on and off. On: every
+# DualSense connected to the laptop appears on forge-station as if it were
+# paired there, rumble and touchpad included. Off, which is how it starts at
+# every login: the controller belongs to the laptop's own games.
+#
+# The raw reports travel inside an SSH connection, so nothing listens on the
+# network. On forge-station they enter through /dev/uhid, which the udev rules
+# of the Sunshine package (roles/gaming) open to the signed-in user.
+
+# The host the games run on, by its SSH alias (roles/control-node).
+controller_bridge_host: forge-station

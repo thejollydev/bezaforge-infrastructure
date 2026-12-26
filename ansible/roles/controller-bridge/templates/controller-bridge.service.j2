@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Send this machine's controllers to {{ controller_bridge_host }}
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/local/bin/controller-bridge serve {{ controller_bridge_host }}
+Restart=always
+RestartSec=3s
