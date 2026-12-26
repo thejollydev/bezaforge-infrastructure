@@ -94,8 +94,9 @@ gaming_sunshine_krdp_port: 3389
 
 # A stream shows the mouse cursor in the middle of the screen over every game
 # played with a controller (#2181). True: KWin hides it once the mouse has
-# been still for a few seconds, and shows it again when it moves.
+# been still for this many seconds, and shows it again when it moves.
 gaming_hide_idle_cursor: false
+gaming_hide_idle_cursor_seconds: 3
 
 # ------------------------------------------------------------
 # Firewall: notes only, nothing is changed here
