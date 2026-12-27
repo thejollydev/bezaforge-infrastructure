@@ -22,15 +22,21 @@ krohnkite_checksum: sha256:161930160cd071f79f2825af647092fcddfe1845dea85e66588e2
 # The one activity whose windows tile, by name. Every other one is left as
 # plain Plasma.
 krohnkite_tiled_activity: ""
-# Its default keys that clash with Plasma's own, and what they become. Lock
-# Session, Peek at Desktop, the tile editor and the terminal keep theirs.
-# Moving the focus is Plasma's Meta+Alt+arrow, so Krohnkite's keys for it
-# stay for the three directions that do not clash.
+# The keys changed from its defaults. Lock Session, Peek at Desktop, the tile
+# editor, the terminal, System Settings, the emoji picker and Spectacle keep
+# theirs, so H J K ; move the focus rather than H J K L. `code` is Qt's
+# number for the key: 0x10000000 for Meta, 0x02000000 for Shift, and the
+# key's own.
 krohnkite_shortcuts:
-  - {name: KrohnkiteFocusRight, from: Meta+L, to: ""}
-  - {name: KrohnkiteDecrease, from: Meta+D, to: Meta+Shift+I}
-  - {name: KrohnkiteTileLayout, from: Meta+T, to: ""}
-  - {name: KrohnkiteSetMaster, from: Meta+Return, to: Meta+Shift+Return}
+  - {name: KrohnkiteFocusRight, key: Meta+;, code: 268435515}
+  - {name: KrohnkiteFocusNext, key: ""}
+  - {name: KrohnkiteFocusPrev, key: ""}
+  - {name: KrohnkiteIncrease, key: Meta+U, code: 268435541}
+  - {name: KrohnkiteDecrease, key: Meta+Shift+U, code: 301989973}
+  - {name: KrohnkiteRotate, key: Meta+O, code: 268435535}
+  - {name: KrohnkiteRotatePart, key: ""}
+  - {name: KrohnkiteTileLayout, key: ""}
+  - {name: KrohnkiteSetMaster, key: Meta+Shift+Return, code: 318767108}
 krohnkite_settings:
   # 8 pixels round every tile.
   screenGapLeft: 8
@@ -40,3 +46,31 @@ krohnkite_settings:
   screenGapBetween: 8
   # The calculator keeps its own size instead of filling a tile.
   ignoreClass: org.kde.kcalc,kcalc
+
+# Kiri, scrolling tiling (#2182): windows keep their size in a strip wider
+# than the screen. It runs beside Krohnkite, in one other activity, and takes
+# its keys from it, so `krohnkite` has to be on too. Only its script and its
+# script-only animation are installed, not its compiled effects.
+kiri: false
+kiri_version: "1.6"
+kiri_checksum: sha256:483e4cc4d8216f1b0688a891f83103968c4c4b95777131ac7aa1e6d504aeb7b2
+kiri_activity: ""
+kiri_settings:
+  gapsOuterTop: 8
+  gapsOuterBottom: 8
+  gapsOuterLeft: 8
+  gapsOuterRight: 8
+  gapsInnerHorizontal: 8
+  gapsInnerVertical: 8
+  # Two thirds of the screen, so the next window shows at the side. Meta+O
+  # steps through the widths.
+  defaultColumnWidth: 66.667%
+  presetWidths: 50%, 66.667%, 100%
+  # Desktops are shared by every activity: Kiri may not add or remove any,
+  # nor take the three-finger swipe that changes them.
+  dynamicDesktops: "false"
+  gestureBinds: 4+SwipeHorizontal=view-scroll
+  hotCorner: "false"
+  # Title bars stay, for the mouse. The dimming shows the active window.
+  hideTitlebars: "false"
+  focusRingEnabled: "false"

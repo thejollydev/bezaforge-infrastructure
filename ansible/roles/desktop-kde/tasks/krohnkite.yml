@@ -22,6 +22,15 @@
       activity would be left untiled.
     quiet: true
 
+- name: Check that the scrolling activity exists and is another one
+  ansible.builtin.assert:
+    that:
+      - kiri_activity in (desktop_kde_activities | map('last'))
+      - kiri_activity != krohnkite_tiled_activity
+    fail_msg: kiri_activity has to name an activity that Krohnkite does not tile.
+    quiet: true
+  when: kiri | bool
+
 - name: Read which Krohnkite is installed
   ansible.builtin.command:
     cmd: jq -r .KPlugin.Version {{ desktop_kde_krohnkite_dir }}/metadata.json
@@ -59,34 +68,46 @@
         remote_src: true
 
 # Changed in the script itself, before KWin first loads it, so a clashing
-# key is never registered. An update that renames one fails the check below.
-- name: Take Krohnkite's keys off the ones Plasma uses
+# key is never registered.
+- name: Set the keys Krohnkite asks for
   become: false
   ansible.builtin.replace:
     path: "{{ desktop_kde_krohnkite_dir }}/contents/ui/shortcuts.qml"
-    regexp: '(name: "{{ item.name }}";\s+text: "[^"]*";\s+sequence: )"{{ item.from | regex_escape }}"'
-    replace: '\1"{{ item.to }}"'
+    regexp: '(name: "{{ item.name }}";\s+text: "[^"]*";\s+sequence: )"[^"]*"'
+    replace: '\1"{{ item.key }}"'
   loop: "{{ krohnkite_shortcuts }}"
   loop_control:
     label: "{{ item.name }}"
+  register: desktop_kde_krohnkite_keys
   notify: reload kwin
 
-- name: Read Krohnkite's keys back
-  ansible.builtin.slurp:
-    src: "{{ desktop_kde_krohnkite_dir }}/contents/ui/shortcuts.qml"
-  register: desktop_kde_krohnkite_keys
-
-- name: Check that no clashing key is left
-  ansible.builtin.assert:
-    that: >-
-      desktop_kde_krohnkite_keys.content | b64decode
-      is not search('"' ~ (item.from | regex_escape) ~ '"')
-    fail_msg: "{{ item.from }} is still one of Krohnkite's keys"
-    quiet: true
-  loop: "{{ krohnkite_shortcuts }}"
+# Plasma keeps the key it first registered for an action and ignores a new
+# default, so a changed one is told to the running session too. Without a
+# session, or before Krohnkite's first start, there is nothing to tell.
+- name: Tell Plasma about the changed keys
+  become: false
+  ansible.builtin.command: >-
+    busctl --user call org.kde.kglobalaccel /kglobalaccel
+    org.kde.KGlobalAccel setForeignShortcut asai
+    4 kwin {{ item.item.name }} "" "" {{ '1 %d' | format(item.item.code) if item.item.key else 0 }}
+  environment: "{{ desktop_kde_session }}"
+  loop: "{{ desktop_kde_krohnkite_keys.results | selectattr('changed') }}"
   loop_control:
-    label: "{{ item.from }}"
-  when: not ansible_check_mode
+    label: "{{ item.item.name }}"
+  changed_when: true
+  failed_when: false
+
+# One set of keys for both ways of tiling: in Kiri's activity Krohnkite has
+# no windows, so its keys are passed on.
+- name: Pass Krohnkite's keys on in the scrolling activity
+  become: false
+  ansible.builtin.blockinfile:
+    path: "{{ desktop_kde_krohnkite_dir }}/contents/ui/shortcuts.qml"
+    insertafter: '^    id: shortcuts;$'
+    marker: "    // {mark} ANSIBLE MANAGED: Kiri's keys"
+    state: "{{ 'present' if kiri | bool else 'absent' }}"
+    block: "{{ lookup('ansible.builtin.template', 'kiri-keys.qml.j2') }}"
+  notify: reload kwin
 
 - name: Configure Krohnkite
   become: false
@@ -131,9 +152,7 @@
 - name: Check whether the dimming is running
   become: false
   ansible.builtin.command: qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded diminactive
-  environment: &desktop_session
-    XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
-    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
+  environment: "{{ desktop_kde_session }}"
   register: desktop_kde_dimming
   changed_when: false
   failed_when: false
@@ -142,6 +161,6 @@
 - name: Start the dimming
   become: false
   ansible.builtin.command: qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect diminactive
-  environment: *desktop_session
+  environment: "{{ desktop_kde_session }}"
   changed_when: true
   when: desktop_kde_dimming.stdout == 'false'

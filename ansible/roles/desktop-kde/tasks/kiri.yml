@@ -1,0 +1,123 @@
+---
+# Scrolling tiling in one activity (#2182), beside Krohnkite in another.
+# Kiri is a KWin script of the user's own, so everything is in the home
+# directory. Its own installer is not used: it also compiles effects against
+# the running KWin, sets up a self-updater and changes KWin's settings.
+- name: Read which Kiri is installed
+  ansible.builtin.command:
+    cmd: jq -r .KPlugin.Version {{ desktop_kde_kiri_dir }}/metadata.json
+  register: desktop_kde_kiri_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install Kiri
+  become: false
+  when: desktop_kde_kiri_installed.stdout != kiri_version
+  block:
+    - name: Download Kiri
+      ansible.builtin.get_url:
+        url: "https://github.com/SeniorMatt/kiri/releases/download/v{{ kiri_version }}/kiri_{{ kiri_version | replace('.', '_') }}.tar.gz"
+        dest: "{{ workstation_home }}/.cache/kiri-{{ kiri_version }}.tar.gz"
+        checksum: "{{ kiri_checksum }}"
+        mode: '0644'
+
+    - name: Remove the version it replaces
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: ["{{ desktop_kde_kiri_dir }}", "{{ desktop_kde_kiri_animation_dir }}"]
+
+    - name: Create Kiri's directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop: ["{{ desktop_kde_kiri_animation_dir }}", "{{ desktop_kde_kiri_dir }}"]
+
+    # The script last: its version is what says that Kiri is installed.
+    - name: Unpack Kiri
+      ansible.builtin.unarchive:
+        src: "{{ workstation_home }}/.cache/kiri-{{ kiri_version }}.tar.gz"
+        dest: "{{ item.dest }}"
+        remote_src: true
+        extra_opts:
+          - --strip-components=2
+          - "kiri_{{ kiri_version | replace('.', '_') }}/{{ item.part }}"
+      loop:
+        - {part: effect, dest: "{{ desktop_kde_kiri_animation_dir }}"}
+        - {part: package, dest: "{{ desktop_kde_kiri_dir }}"}
+      loop_control:
+        label: "{{ item.part }}"
+
+# Kiri has no setting for any of these three, and its author does not plan
+# one for activities (its issue 50):
+#   - it tiles every activity, so its one lookup of a desktop's strip is
+#     limited to ours;
+#   - it takes the keys it wants from Plasma, Meta+Q and Meta+Tab among
+#     them, so it is given none (kiri-keys.qml.j2 runs its actions);
+#   - it turns off Plasma's own animations, in every activity.
+- name: Keep Kiri to its own activity
+  become: false
+  ansible.builtin.replace:
+    path: "{{ desktop_kde_kiri_dir }}/contents/{{ item.file }}"
+    regexp: "{{ item.regexp }}"
+    replace: "{{ item.replace }}"
+  loop: "{{ desktop_kde_kiri_edits }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars: &kiri_edits
+    desktop_kde_kiri_edits:
+      - name: activity
+        file: code/main.js
+        regexp: 'if \((activity !== "[^"]*" \|\| )?!this\.desktopFilter\.shouldWorkOnDesktop\(kwinDesktop\)\) \{'
+        replace: 'if (activity !== "{{ desktop_kde_kiri_activity_id }}" || !this.desktopFilter.shouldWorkOnDesktop(kwinDesktop)) {'
+        count: "1"
+      - name: keys
+        file: code/main.js
+        regexp: 'defaultKeys: (keyBinding\.defaultKeys|numKeyBinding\.defaultModifiers) .*,$'
+        replace: 'defaultKeys: [/* none */],'
+        count: "2"
+      - name: animations
+        file: ui/main.qml
+        regexp: 'readonly property var plasmaEffects: \[.*\]$'
+        replace: 'readonly property var plasmaEffects: []'
+        count: "1"
+  notify: reload kwin
+
+- name: Read the changes back
+  ansible.builtin.command:
+    argv: [grep, -cF, "{{ item.replace }}", "{{ desktop_kde_kiri_dir }}/contents/{{ item.file }}"]
+  loop: "{{ desktop_kde_kiri_edits }}"
+  loop_control:
+    label: "{{ item.name }}"
+  vars: *kiri_edits
+  register: desktop_kde_kiri_edited
+  changed_when: false
+  failed_when: desktop_kde_kiri_edited.stdout != item.count
+  when: not ansible_check_mode
+
+- name: Configure Kiri
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kwinrc"
+    section: Script-kiri
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: '0600'
+  loop: "{{ kiri_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  notify: reload kwin
+
+- name: Turn on Kiri
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kwinrc"
+    section: Plugins
+    option: kiriEnabled
+    value: "true"
+    no_extra_spaces: true
+    mode: '0600'
+  notify: reload kwin

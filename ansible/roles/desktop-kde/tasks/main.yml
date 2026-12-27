@@ -107,6 +107,16 @@
   when: krohnkite | bool
   tags: desktop-kde
 
+- name: Scroll through the windows of another with Kiri
+  ansible.builtin.include_tasks:
+    file: kiri.yml
+    apply:
+      tags: desktop-kde
+  when:
+    - krohnkite | bool
+    - kiri | bool
+  tags: desktop-kde
+
 - name: Set up the managed panels
   ansible.builtin.include_tasks:
     file: plasma-layout.yml

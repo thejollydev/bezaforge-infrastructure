@@ -1,17 +1,29 @@
 ---
-# Krohnkite reads its settings only as it starts, so it is stopped first;
-# KWin then reads kwinrc again and starts every script that is on. An effect
-# is not started that way (tasks/krohnkite.yml), but does read its settings.
-# Without a desktop session there is nothing to tell: the next login reads
-# the files.
+# The tiling scripts read their settings only as they start, so they are
+# stopped first; KWin then reads kwinrc again and starts every script that is
+# on. It finds a script installed a moment ago only after some seconds, so it
+# is asked until all of them run. An effect is not started that way
+# (tasks/krohnkite.yml), but does read its settings. Without a desktop
+# session there is nothing to tell: the next login reads the files.
 - name: reload kwin
   become: false
   ansible.builtin.shell:
     cmd: |
       export XDG_RUNTIME_DIR=/run/user/$(id -u)
       export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
-      qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript krohnkite
-      qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
+      scripts="krohnkite{{ ' kiri' if kiri | bool else '' }}"
+      scripting() { qdbus6 org.kde.KWin /Scripting "org.kde.kwin.Scripting.$1" "$2"; }
+      scripting isScriptLoaded krohnkite || exit 0
+      for script in $scripts; do scripting unloadScript "$script"; done
+      for try in 1 2 3 4 5 6 7 8 9 10; do
+        qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
+        sleep 2
+        waiting=
+        for script in $scripts; do
+          [ "$(scripting isScriptLoaded "$script")" = true ] || waiting=$script
+        done
+        [ -z "$waiting" ] && break
+      done
       qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect diminactive
+      [ -z "$waiting" ] || { echo "$waiting did not start" >&2; exit 1; }
   changed_when: true
-  failed_when: false

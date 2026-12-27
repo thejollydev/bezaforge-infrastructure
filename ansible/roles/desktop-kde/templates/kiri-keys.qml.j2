@@ -1,0 +1,15 @@
+    DBusCall {
+        id: kiri;
+        service: "org.kde.kglobalaccel";
+        path: "/component/kiri";
+        dbusInterface: "org.kde.kglobalaccel.Component";
+        method: "invokeShortcut";
+    }
+    function toKiri(action) {
+        if (Workspace.currentActivity !== "{{ desktop_kde_kiri_activity_id }}") return;
+        kiri.arguments = [action];
+        kiri.call();
+    }
+{% for key, action in desktop_kde_kiri_keys.items() %}
+    Connections { target: {{ key }}; function onActivated() { shortcuts.toKiri("{{ action }}"); } }
+{% endfor %}

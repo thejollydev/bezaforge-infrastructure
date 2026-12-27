@@ -74,11 +74,14 @@ btrfs: true
 # Its secrets are in KWallet, so KWallet answers the Secret Service and
 # GNOME's keyring service is turned off (roles/desktop-kde).
 kwallet_secret_service: true
-# The managed panels and Krohnkite's tiling (#2182, roles/desktop-kde). Only
-# this one activity tiles; the others are plain Plasma.
+# The managed panels, and one way of tiling in each activity to compare them
+# (#2182, roles/desktop-kde): Krohnkite fits every window on the screen, Kiri
+# scrolls through them.
 plasma_layout_size: laptop
 krohnkite: true
 krohnkite_tiled_activity: BezaCore Labs
+kiri: true
+kiri_activity: Personal
 
 # Bootloader. GRUB loads kernels from /boot inside the btrfs root; the EFI
 # partition is mounted at /efi.
