@@ -130,12 +130,17 @@
   when: plasma_shortcuts | length > 0
 
 # The dotfiles role comes later in the play, so on a new machine the theme is
-# there only from the second run, after a login.
+# there only from the second run, after a login. The same goes for a display
+# style the layout names: Plasma looks for it only as it starts, and shows an
+# empty tab without a word if it comes later (2026-12-27).
 - name: Check what the BezaCore desktop needs
   become: false
   ansible.builtin.shell:
     cmd: |
       [ -e "$HOME/.local/share/plasma/look-and-feel/{{ plasma_theme }}-dark/metadata.json" ] || echo "no theme"
+      for face in {{ desktop_kde_faces | join(' ') }}; do
+        [ -e "$HOME/.local/share/ksysguard/sensorfaces/$face/metadata.json" ] || echo "no display style $face"
+      done
       systemctl --user -q is-active plasma-plasmashell.service || echo "no desktop session"
   environment: "{{ desktop_kde_session }}"
   register: desktop_kde_missing

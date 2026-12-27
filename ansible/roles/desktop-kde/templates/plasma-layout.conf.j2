@@ -26,8 +26,9 @@ floating=1
 thickness=40
 
 [PlasmaViews][Panel 18]
-floating=0
+floating=1
 floatingApplets=1
+panelOpacity=2
 panelVisibility=1
 
 [PlasmaViews][Panel 18][Defaults]
@@ -199,18 +200,18 @@ chartFace=dev.bezacore.resources
 showTitle=false
 title=System
 
-[Containments][18][Applets][20][Applets][21][Configuration][SensorLabels]
-{% for disk in plasma_disks %}
-{{ disk.sensor }}={{ disk.name }}
-{% endfor %}
-
 [Containments][18][Applets][20][Applets][21][Configuration][Sensors]
-highPrioritySensorIds={{ plasma_disks | map(attribute='sensor') | list | to_json(separators=(',', ':')) }}
+highPrioritySensorIds=[]
 lowPrioritySensorIds=[]
 totalSensors=[]
 
 [Containments][18][Applets][20][Applets][21][Configuration][dev.bezacore.resources][General]
 coreStyle={{ plasma_core_style }}
+disks={% for disk in plasma_disks %}{{ disk.sensor }}={{ disk.name }}{{ ',' if not loop.last }}{% endfor %}
+
+machines={% for machine in plasma_machines %}{{ machine.instance }}={{ machine.name }}{{ ',' if not loop.last }}{% endfor %}
+
+machinesUrl={{ plasma_machines_url }}
 
 [Containments][18][Applets][20][Applets][22]
 plugin=org.kde.plasma.volume
@@ -221,14 +222,30 @@ plugin=org.kde.plasma.mediacontroller
 [Containments][18][Applets][20][Applets][28]
 plugin=org.kde.plasma.notes
 
+{# A fixed id, so the note stays when the layout is applied again. #}
 [Containments][18][Applets][20][Applets][28][Configuration][General]
 fontSize=10
+noteId=bezacore-sidebar
 
 [Containments][18][Applets][24]
 plugin=org.kde.plasma.grouping
 
 [Containments][18][Applets][24][Applets][25]
-plugin=org.kde.plasma.calendar
+plugin=org.kde.plasma.systemmonitor
+
+{# The other display style of ours: a small month over what is planned. #}
+[Containments][18][Applets][24][Applets][25][Configuration][Appearance]
+chartFace=dev.bezacore.agenda
+showTitle=false
+title=Calendar
+
+[Containments][18][Applets][24][Applets][25][Configuration][Sensors]
+highPrioritySensorIds=[]
+lowPrioritySensorIds=[]
+totalSensors=[]
+
+[Containments][18][Applets][24][Applets][25][Configuration][dev.bezacore.agenda][General]
+plugins={{ plasma_calendar_plugins | join(',') }}
 
 [Containments][18][Applets][24][Applets][26]
 plugin=org.kde.plasma.notifications

@@ -48,12 +48,20 @@ plasma_dock_apps: [browser, files, mail, terminal]
 
 # The sidebar's width in pixels, before the screen's own scaling.
 plasma_sidebar_width: 310
-# A glass for each disk, by the sensor KDE's System Monitor has for it. Only a
-# mounted disk has a figure.
+# A glass for each of this computer's disks, by the sensor KDE's System Monitor
+# has for it. Only a mounted disk has a figure.
 plasma_disks:
-  - {name: Disk, sensor: disk/all/usedPercent}
+  - {name: This one, sensor: disk/all/usedPercent}
+# A glass for the fullest disk of each other machine, with its processor's load
+# and temperature. The figures come from Prometheus at this address, asked for
+# only while the sidebar is open; `instance` is the name the machine has there.
+plasma_machines: []
+plasma_machines_url: https://prometheus.bezaforge.dev
+# KDE's calendar plugins that fill the sidebar's calendar. pimevents has the
+# calendars of KDE's accounts, a Google account among them.
+plasma_calendar_plugins: [pimevents]
 # How the processor's cores are drawn: 0 honeycomb, 1 columns, 2 history.
-plasma_core_style: 0
+plasma_core_style: 1
 
 # The computer's own icons in the sidebar's first row, always shown.
 plasma_tray_system:

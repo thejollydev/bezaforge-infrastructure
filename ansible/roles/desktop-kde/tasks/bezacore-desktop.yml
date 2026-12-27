@@ -60,6 +60,30 @@
   register: desktop_kde_themed
   changed_when: "'themed' in desktop_kde_themed.stdout"
 
+# KDE copies a colour scheme into its settings when it is put on, and does
+# nothing for the one that is on already. So a scheme whose file has changed
+# goes on again by way of another one.
+- name: Put changed colours on
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      scheme=$(kreadconfig6 --group General --key ColorScheme)
+      file="$HOME/.local/share/color-schemes/$scheme.colors"
+      [ -e "$file" ] || exit 0
+      for group in Window View Button Header Selection; do
+        for key in BackgroundNormal DecorationFocus ForegroundNormal; do
+          new=$(kreadconfig6 --file "$file" --group "Colors:$group" --key "$key")
+          now=$(kreadconfig6 --group "Colors:$group" --key "$key")
+          [ "$new" = "$now" ] && continue
+          plasma-apply-colorscheme BreezeClassic && plasma-apply-colorscheme "$scheme" || exit 1
+          echo recoloured
+          exit 0
+        done
+      done
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_recoloured
+  changed_when: "'recoloured' in desktop_kde_recoloured.stdout"
+
 - name: Switch between light and dark by the sun
   become: false
   ansible.builtin.script:

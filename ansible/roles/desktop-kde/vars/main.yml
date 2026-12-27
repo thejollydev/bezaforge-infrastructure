@@ -4,6 +4,9 @@ desktop_kde_session:
   XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
   DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
 
+# The display styles of ours that the layout names, from the dotfiles.
+desktop_kde_faces: [dev.bezacore.resources, dev.bezacore.agenda]
+
 # Plasma settings of the BezaCore desktop, each [file, group, key, value].
 desktop_kde_font: "-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 desktop_kde_rule: 8c1d5a52-7f3e-4d0b-9a56-2f1c0b7e4a11
