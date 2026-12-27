@@ -13,6 +13,7 @@ are left alone. Managed by Ansible (roles/desktop-kde).
 """
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -117,11 +118,33 @@ def stays_up():
             and systemctl('show', '-P', 'MainPID', UNIT) == first)
 
 
+def forget_keys():
+    """Take the keys from panels and widgets that are gone.
+
+    KDE keeps a widget's key after the widget, so each new layout would leave
+    a second owner behind for every key. Returns how many were taken.
+    """
+    bus = ['busctl', '--user', '--json=short', 'call', 'org.kde.kglobalaccel']
+    names = subprocess.run(
+        [*bus, '/component/plasmashell', 'org.kde.kglobalaccel.Component',
+         'shortcutNames'], check=False, capture_output=True, text=True).stdout
+    here = set(re.findall(r'\[(\d+)\]', read(f'{CONFIG}/{APPLETS}')))
+    gone = [name for name in (json.loads(names)['data'][0] if names else [])
+            if name.startswith('activate widget ')
+            and name.split()[-1] not in here]
+    for name in gone:
+        subprocess.run([*bus, '/kglobalaccel', 'org.kde.KGlobalAccel',
+                        'unregister', 'ss', 'plasmashell', name],
+                       check=False, capture_output=True)
+    return len(gone)
+
+
 def put_back(folder):
     systemctl('stop', UNIT)
     for name in (APPLETS, VIEWS):
         if os.path.exists(f'{folder}/{name}'):
             shutil.copy2(f'{folder}/{name}', f'{CONFIG}/{name}')
+    forget_keys()
     start()
 
 
@@ -130,7 +153,8 @@ def apply(force):
     digest = hashlib.sha256(layout.encode()).hexdigest()
     mark = f'{STATE}/applied'
     if not force and read(mark).strip() == digest:
-        print('unchanged')
+        gone = forget_keys()
+        print(f'took {gone} keys from old widgets' if gone else 'unchanged')
         return 0
     if systemctl('is-active', UNIT) != 'active':
         print('skipped: Plasma is not running, so run this again after login')
@@ -149,6 +173,7 @@ def apply(force):
         for name, text in zip((APPLETS, VIEWS), build(*old, layout)):
             with open(f'{CONFIG}/{name}', 'w') as f:
                 f.write(text)
+        forget_keys()
         start()
         if not stays_up():
             problem = 'Plasma did not stay up'

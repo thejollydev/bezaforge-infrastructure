@@ -42,3 +42,6 @@ plasma_app_groups:
   - {name: Social, key: M, columns: 4, rows: 3}
   - {name: Games, key: G, columns: 3, rows: 2, menu: MyGames}
   - {name: Tools, key: T, columns: 4, rows: 2}
+# The everyday apps beside the groups, each a file of that name in the
+# dotfiles package under ~/.local/share/bezacore-dock.
+plasma_dock_apps: [browser, files, mail, terminal]

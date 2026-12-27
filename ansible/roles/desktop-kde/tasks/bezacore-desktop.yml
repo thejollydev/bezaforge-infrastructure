@@ -95,4 +95,4 @@
   ansible.builtin.command: plasma-layout apply
   environment: "{{ desktop_kde_session }}"
   register: desktop_kde_layout
-  changed_when: desktop_kde_layout.stdout is match('applied')
+  changed_when: desktop_kde_layout.stdout is match('applied|took')

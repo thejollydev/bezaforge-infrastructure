@@ -1,6 +1,6 @@
 {#
-  The managed panels (#2182): a bar along the top, a dock and a sidebar that
-  stay hidden until their key or the pointer at the edge. KDE's own widgets
+  The managed panels (#2182): a bar along the top, a dock, and a sidebar that
+  stays hidden until its key or the pointer at the edge. KDE's own widgets
   only, in the form Plasma saves them. Ids count from 1; plasma-layout moves
   them past those in use.
 #}
@@ -18,9 +18,18 @@ thickness=40
 [PlasmaViews][Panel 7]
 floating=1
 panelLengthMode=1
-panelVisibility=1
+panelVisibility=2
 
 [PlasmaViews][Panel 7][Defaults]
+thickness=54
+
+[PlasmaViews][Panel 8]
+floating=1
+panelLengthMode=0
+panelOpacity=1
+panelVisibility=1
+
+[PlasmaViews][Panel 8][Defaults]
 thickness=54
 
 [PlasmaViews][Panel 18]
@@ -65,27 +74,37 @@ popupWidth=432
 [Containments][1][General]
 AppletOrder=2;3;4;5;6
 
-[Containments][7]
+{#
+  Two docks at the bottom, since KDE keeps one width for a panel. The first
+  is as wide as its icons and shows on a free desktop; it makes way for a
+  window that needs the space. The second spans the screen, stays hidden
+  until its key or the edge, and splits its icons to both ends. Only the
+  second has the keys: a key opens one widget. It comes later and is solid,
+  so it covers the first one when both are up.
+#}
+{% macro dock(panel, first, wide) %}
+[Containments][{{ panel }}]
 formfactor=2
 lastScreen=0
 location=4
 plugin=org.kde.panel
 
-[Containments][7][Applets][8]
+[Containments][{{ panel }}][Applets][{{ first }}]
 plugin=org.kde.plasma.kickoff
 
-[Containments][7][Applets][8][Configuration][General]
+[Containments][{{ panel }}][Applets][{{ first }}][Configuration][General]
 icon=bezacore-menu
 
 {% for group in plasma_app_groups %}
-[Containments][7][Applets][{{ 100 + loop.index }}]
+{% set id = first + loop.index %}
+[Containments][{{ panel }}][Applets][{{ id }}]
 plugin=org.kde.plasma.folder
 
-[Containments][7][Applets][{{ 100 + loop.index }}][Configuration]
+[Containments][{{ panel }}][Applets][{{ id }}][Configuration]
 popupHeight={{ group.rows * 94 + 26 }}
 popupWidth={{ group.columns * 108 + 30 }}
 
-[Containments][7][Applets][{{ 100 + loop.index }}][Configuration][General]
+[Containments][{{ panel }}][Applets][{{ id }}][Configuration][General]
 arrangement=0
 icon=bezacore-{{ group.name | lower }}
 iconSize=3
@@ -102,24 +121,47 @@ useCustomIcon=true
 useTypeAhead=true
 viewMode=1
 
-[Containments][7][Applets][{{ 100 + loop.index }}][Shortcuts]
+{% if wide %}
+[Containments][{{ panel }}][Applets][{{ id }}][Shortcuts]
 global=Meta+Alt+{{ group.key }}
 
+{% endif %}
 {% endfor %}
-[Containments][7][Applets][16]
-plugin=org.kde.plasma.marginsseparator
+{% for app in plasma_dock_apps %}
+[Containments][{{ panel }}][Applets][{{ first + 20 + loop.index }}]
+plugin=org.kde.plasma.icon
 
-[Containments][7][Applets][17]
+[Containments][{{ panel }}][Applets][{{ first + 20 + loop.index }}][Configuration]
+localPath={{ workstation_home }}/.local/share/bezacore-dock/{{ app }}.desktop
+url=file://{{ workstation_home }}/.local/share/bezacore-dock/{{ app }}.desktop
+
+{% endfor %}
+{% for id in [first + 40, first + 41] %}
+[Containments][{{ panel }}][Applets][{{ id }}]
+plugin=org.kde.plasma.{{ 'panelspacer' if wide else 'marginsseparator' }}
+
+{% endfor %}
+[Containments][{{ panel }}][Applets][{{ first + 42 }}]
 plugin=org.kde.plasma.icontasks
 
-[Containments][7][Applets][17][Configuration][General]
+[Containments][{{ panel }}][Applets][{{ first + 42 }}][Configuration][General]
 fill=false
-launchers=applications:google-chrome.desktop,applications:org.kde.dolphin.desktop,applications:eu.betterbird.Betterbird.desktop
+iconSpacing=0
+launchers=
 
-[Containments][7][General]
-AppletOrder=8;{% for group in plasma_app_groups %}{{ 100 + loop.index }};{% endfor %}16;17
+{# Open apps sit in the middle, with half of the icons on each side. #}
+{% set half = (plasma_app_groups | length + 1) // 2 %}
+{% set apps = plasma_dock_apps | length // 2 %}
+{% set left = range(first, first + half) | list + range(first + 21, first + 21 + apps) | list %}
+{% set right = range(first + 21 + apps, first + 21 + plasma_dock_apps | length) | list
+             + range(first + half, first + 1 + plasma_app_groups | length) | list %}
+[Containments][{{ panel }}][General]
+AppletOrder={{ (left + [first + 40, first + 42, first + 41] + right) | join(';') }}
 
-[Containments][7][Shortcuts]
+{% endmacro %}
+{{ dock(7, 100, false) }}
+{{ dock(8, 200, true) }}
+[Containments][8][Shortcuts]
 global=Meta+X
 
 [Containments][18]
