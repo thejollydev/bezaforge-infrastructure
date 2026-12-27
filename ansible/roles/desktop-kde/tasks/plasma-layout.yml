@@ -31,8 +31,6 @@
 - name: Put the layout on the desktop
   become: false
   ansible.builtin.command: plasma-layout apply --size {{ plasma_layout_size }}
-  environment:
-    XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
-    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
+  environment: "{{ desktop_kde_session }}"
   register: desktop_kde_layout
   changed_when: desktop_kde_layout.stdout is match('applied')

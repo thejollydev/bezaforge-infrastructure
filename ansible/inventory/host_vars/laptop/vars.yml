@@ -74,14 +74,30 @@ btrfs: true
 # Its secrets are in KWallet, so KWallet answers the Secret Service and
 # GNOME's keyring service is turned off (roles/desktop-kde).
 kwallet_secret_service: true
-# The managed panels, and one way of tiling in each activity to compare them
-# (#2182, roles/desktop-kde): Krohnkite fits every window on the screen, Kiri
-# scrolls through them.
+# The managed panels (#2182, roles/desktop-kde).
 plasma_layout_size: laptop
-krohnkite: true
-krohnkite_tiled_activity: BezaCore Labs
-kiri: true
-kiri_activity: Personal
+plasma_dim_inactive: 45
+# Plasma from the keyboard (#2182): its own actions only, no window manager
+# script. Meta+Tab and Meta+Shift+Tab go round the desktops, so the window
+# switcher keeps Alt alone. The rest are actions that ship with no key, or
+# with one that is hard to reach here; their own keys stay beside the new.
+plasma_shortcuts:
+  - {component: kwin, action: Walk Through Windows, keys: [Alt+Tab]}
+  - {component: kwin, action: Walk Through Windows (Reverse), keys: [Alt+Shift+Tab]}
+  - {component: kwin, action: Switch One Desktop to the Right, keys: [Meta+Tab, Meta+Ctrl+Right]}
+  - {component: kwin, action: Switch One Desktop to the Left, keys: [Meta+Shift+Tab, Meta+Ctrl+Left]}
+  - {component: kwin, action: Window to Desktop 1, keys: [Meta+Shift+F1]}
+  - {component: kwin, action: Window to Desktop 2, keys: [Meta+Shift+F2]}
+  - {component: kwin, action: Window to Desktop 3, keys: [Meta+Shift+F3]}
+  - {component: kwin, action: Window Maximize, keys: [Meta+M, Meta+PgUp]}
+  - {component: kwin, action: Window Minimize, keys: [Meta+N, Meta+PgDown]}
+  - {component: kwin, action: Window Fullscreen, keys: [Meta+F]}
+  - {component: kwin, action: Window Move, keys: [Meta+Shift+M]}
+  - {component: kwin, action: Window Resize, keys: [Meta+Z]}
+  - {component: plasmashell, action: manage activities, keys: [Meta+Q]}
+  - {component: plasmashell, action: switch to next activity, keys: [Meta+A]}
+  - {component: plasmashell, action: activate task manager entry 1, keys: [Meta+1]}
+  - {component: plasmashell, action: activate task manager entry 2, keys: [Meta+2]}
 
 # Bootloader. GRUB loads kernels from /boot inside the btrfs root; the EFI
 # partition is mounted at /efi.

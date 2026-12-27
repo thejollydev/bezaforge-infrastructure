@@ -1,36 +1,5 @@
 ---
-desktop_kde_krohnkite_dir: "{{ workstation_home }}/.local/share/kwin/scripts/krohnkite"
-desktop_kde_kiri_dir: "{{ workstation_home }}/.local/share/kwin/scripts/kiri"
-desktop_kde_kiri_animation_dir: "{{ workstation_home }}/.local/share/kwin/effects/kiri_animations"
-
 # What a command needs to reach the user's running desktop session.
 desktop_kde_session:
   XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
   DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
-
-# Each of Krohnkite's keys (its id in shortcuts.qml) and the Kiri action it
-# runs in the scrolling activity.
-desktop_kde_kiri_keys:
-  focusLeft: focus-left
-  focusRight: focus-right
-  focusDown: focus-down
-  focusUp: focus-up
-  shiftLeft: column-move-left
-  shiftRight: column-move-right
-  shiftDown: window-move-down
-  shiftUp: window-move-up
-  shrinkWidth: column-width-decrease
-  growWidth: column-width-increase
-  shrinkHeight: window-height-decrease
-  growHeight: window-height-increase
-  increase: window-consume-into-column
-  decrease: window-expel-from-column
-  toggleFloat: window-toggle-floating
-  rotate: cycle-preset-widths
-  monocleLayout: column-width-maximize
-  setMaster: grid-scroll-focused
-
-# desktop_kde_activities is read in tasks/krohnkite.yml.
-desktop_kde_kiri_activity_id: >-
-  {{ desktop_kde_activities | selectattr(1, 'equalto', kiri_activity)
-     | map('first') | first | default('') }}
