@@ -109,6 +109,19 @@
     block: "{{ lookup('ansible.builtin.template', 'kiri-keys.qml.j2') }}"
   notify: reload kwin
 
+# Krohnkite tiles nothing in an activity it ignores but still answers its
+# keys there, so each one would act twice and the focus skip a window. KWin
+# keeps the script it loaded first, so a change here waits for a new login.
+- name: Keep Krohnkite's keys out of the scrolling activity
+  become: false
+  ansible.builtin.replace:
+    path: "{{ desktop_kde_krohnkite_dir }}/contents/code/script.js"
+    regexp: '^( +)(if \(KWINCONFIG\.ignoreActivity\.[^\n]*\) < 0\) )?this\._onShortcut\(shortcut\);$'
+    replace: >-
+      \1{{ 'if (KWINCONFIG.ignoreActivity.indexOf(this.workspace.currentActivity) < 0) '
+      if kiri | bool else '' }}this._onShortcut(shortcut);
+  notify: reload kwin
+
 - name: Configure Krohnkite
   become: false
   community.general.ini_file:

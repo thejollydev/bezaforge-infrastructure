@@ -50,13 +50,16 @@
       loop_control:
         label: "{{ item.part }}"
 
-# Kiri has no setting for any of these three, and its author does not plan
+# Kiri has no setting for any of these four, and its author does not plan
 # one for activities (its issue 50):
 #   - it tiles every activity, so its one lookup of a desktop's strip is
 #     limited to ours;
 #   - it takes the keys it wants from Plasma, Meta+Q and Meta+Tab among
 #     them, so it is given none (kiri-keys.qml.j2 runs its actions);
-#   - it turns off Plasma's own animations, in every activity.
+#   - it turns off Plasma's own animations, in every activity;
+#   - a window sent over from another activity keeps the width it had there,
+#     often the whole screen, which leaves nothing at the side to scroll to:
+#     it gets the default width, as a new window does.
 - name: Keep Kiri to its own activity
   become: false
   ansible.builtin.replace:
@@ -78,6 +81,14 @@
         regexp: 'defaultKeys: (keyBinding\.defaultKeys|numKeyBinding\.defaultModifiers) .*,$'
         replace: 'defaultKeys: [/* none */],'
         count: "2"
+      - name: width
+        file: code/main.js
+        # At this depth only tileClientIfPossible has this line.
+        regexp: '^ {8}(client\.preferredWidth = .*; )?client\.stateManager\.setState\(.*\.Tiled\(this\.world, client, desktop\.grid\)'
+        replace: >-
+          {{ '        ' }}client.preferredWidth = this.windowRuleEnforcer.getColumnWidth(kwinClient, desktop.tilingArea.width)
+          ?? client.preferredWidth; client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid)
+        count: "1"
       - name: animations
         file: ui/main.qml
         regexp: 'readonly property var plasmaEffects: \[.*\]$'
