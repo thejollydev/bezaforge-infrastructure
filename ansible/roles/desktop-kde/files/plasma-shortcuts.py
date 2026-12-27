@@ -4,6 +4,7 @@ Prints `set <action>` for each one it changes. It fails when an action does
 not exist, or when a key still belongs to another action.
 """
 import json
+import os
 import string
 import subprocess
 import sys
@@ -17,6 +18,8 @@ CODES = {'Shift': 0x02000000, 'Ctrl': 0x04000000, 'Alt': 0x08000000,
          'PgDown': 0x01000017, 'Space': 0x20}
 CODES.update({f'F{n}': 0x0100002F + n for n in range(1, 13)})
 CODES.update({c: ord(c) for c in string.ascii_uppercase + string.digits})
+
+PLACES = [os.path.expanduser('~/.local/share'), '/usr/local/share', '/usr/share']
 
 
 def call(method, *args):
@@ -40,9 +43,21 @@ def main():
         return
     for item in json.loads(sys.argv[1]):
         action = (item['component'], item['action'], '', '')
-        known = call('allActionsForComponent', 'as', 4, item['component'], '', '', '')[0]
-        if item['action'] not in [a[1] for a in known]:
-            sys.exit(f'no action "{item["action"]}" in {item["component"]}')
+        if item['component'].endswith('.desktop'):
+            # A program's own key: KDE starts the program when it is pressed.
+            # KDE learns of the action here, and lists it only once it has one.
+            if not any(os.path.exists(f'{place}/applications/{item["component"]}')
+                       for place in PLACES):
+                print(f'skipped {item["action"]}: {item["component"]} is not here')
+                continue
+            action = (item['component'], '_launch', item['action'], item['action'])
+            call('doRegister', 'as', 4, *action)
+        else:
+            known = call('allActionsForComponent', 'as', 4, item['component'], '', '', '')[0]
+            if item['action'] not in [a[1] for a in known]:
+                if not item['keys']:
+                    continue
+                sys.exit(f'no action "{item["action"]}" in {item["component"]}')
         wanted = [sum(CODES[k] for k in key.split('+')) for key in item['keys']]
         if keys(action) == set(wanted):
             continue
@@ -51,6 +66,10 @@ def main():
                 if (owner[2], owner[0]) != action[:2]:
                     sys.exit(f'{key} belongs to {owner[2]}, {owner[0]}')
         call('setForeignShortcut', 'asai', 4, *action, len(wanted), *wanted)
+        if action[1] == '_launch':
+            # 6: the program is here now, and take these keys, not saved ones.
+            # Without it the key works only from the next login.
+            call('setShortcut', 'asaiu', 4, *action, len(wanted), *wanted, 6)
         if keys(action) != set(wanted):
             sys.exit(f'{item["action"]} did not take {item["keys"]}')
         print(f'set {item["action"]}')

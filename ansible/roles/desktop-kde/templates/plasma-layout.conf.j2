@@ -136,12 +136,31 @@ fill=false
 iconSpacing=0
 launchers=
 
+{#
+  The sticky note is here and not in the sidebar: Plasma keeps the keyboard
+  from a panel that the pointer opened, and in the sidebar the widget has no
+  icon. From here it is an icon with a pop-up that takes typing. The theme
+  draws "translucent" in the activity's colours. A fixed id, so the note stays
+  when the layout is applied again.
+#}
+[Containments][7][Applets][{{ 100 + 43 }}]
+plugin=org.kde.plasma.notes
+
+[Containments][7][Applets][{{ 100 + 43 }}][Configuration]
+popupHeight=300
+popupWidth=320
+
+[Containments][7][Applets][{{ 100 + 43 }}][Configuration][General]
+color=translucent
+fontSize=11
+noteId=bezacore-sidebar
+
 {# Open apps sit in the middle, with half of the icons on each side. #}
 {% set half = (plasma_app_groups | length + 1) // 2 %}
 {% set apps = plasma_dock_apps | length // 2 %}
 {% set left = range(100, 100 + half) | list + range(100 + 21, 100 + 21 + apps) | list %}
 {% set right = range(100 + 21 + apps, 100 + 21 + plasma_dock_apps | length) | list
-             + range(100 + half, 100 + 1 + plasma_app_groups | length) | list %}
+             + [100 + 43] + range(100 + half, 100 + 1 + plasma_app_groups | length) | list %}
 [Containments][7][General]
 AppletOrder={{ (left + [100 + 40, 100 + 42, 100 + 41] + right) | join(';') }}
 
@@ -194,7 +213,7 @@ plugin=org.kde.plasma.grouping
 [Containments][18][Applets][20][Applets][21]
 plugin=org.kde.plasma.systemmonitor
 
-{# The display style is ours, in the dotfiles; it draws one glass per disk. #}
+{# The display style is ours, in the dotfiles: a tab for each machine. #}
 [Containments][18][Applets][20][Applets][21][Configuration][Appearance]
 chartFace=dev.bezacore.resources
 showTitle=false
@@ -209,6 +228,7 @@ totalSensors=[]
 coreStyle={{ plasma_core_style }}
 disks={% for disk in plasma_disks %}{{ disk.sensor }}={{ disk.name }}{{ ',' if not loop.last }}{% endfor %}
 
+thisName={{ plasma_this_machine }}
 machines={% for machine in plasma_machines %}{{ machine.instance }}={{ machine.name }}{{ ',' if not loop.last }}{% endfor %}
 
 machinesUrl={{ plasma_machines_url }}
@@ -218,14 +238,6 @@ plugin=org.kde.plasma.volume
 
 [Containments][18][Applets][20][Applets][23]
 plugin=org.kde.plasma.mediacontroller
-
-[Containments][18][Applets][20][Applets][28]
-plugin=org.kde.plasma.notes
-
-{# A fixed id, so the note stays when the layout is applied again. #}
-[Containments][18][Applets][20][Applets][28][Configuration][General]
-fontSize=10
-noteId=bezacore-sidebar
 
 [Containments][18][Applets][24]
 plugin=org.kde.plasma.grouping

@@ -41,13 +41,31 @@
   failed_when: false
   when: "'RunApplicationEnabled' in desktop_kde_set.stdout"
 
-# Only from another theme: after this KDE and the activity files choose.
+- name: Name the activities
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      ask="qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities"
+      now=$($ask.ActivityName {{ item.key | quote }}) || exit 1
+      [ "$now" = {{ item.value | quote }} ] && exit 0
+      $ask.SetActivityName {{ item.key | quote }} {{ item.value | quote }} && echo named
+  environment: "{{ desktop_kde_session }}"
+  loop: "{{ plasma_activities | dict2items }}"
+  loop_control:
+    label: "{{ item.value }}"
+  register: desktop_kde_named
+  changed_when: "'named' in desktop_kde_named.stdout"
+
+# Only from another theme, or one that is gone: after this KDE and the
+# activity files choose.
 - name: Put the theme on
   become: false
   ansible.builtin.shell:
     cmd: |
-      case $(kreadconfig6 --group KDE --key LookAndFeelPackage) in
-        {{ plasma_theme | splitext | first }}.*) exit 0 ;;
+      on=$(kreadconfig6 --group KDE --key LookAndFeelPackage)
+      case $on in
+        {{ plasma_theme | splitext | first }}.*)
+          [ ! -e "$HOME/.local/share/plasma/look-and-feel/$on/metadata.json" ] || exit 0 ;;
       esac
       plasma-apply-lookandfeel -a {{ plasma_theme }}-dark || exit 1
       now=$(qdbus6 org.kde.ActivityManager /ActivityManager/Activities \

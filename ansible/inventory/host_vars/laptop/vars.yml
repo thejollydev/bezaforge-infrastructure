@@ -77,9 +77,11 @@ kwallet_secret_service: true
 # The panels and the look (#2182, roles/desktop-kde); the theme is in the
 # dotfiles package `plasma`.
 plasma_bezacore_desktop: true
-# The glasses in the sidebar: this machine's disk, then the servers.
-plasma_disks:
-  - {name: Laptop, sensor: disk/all/usedPercent}
+plasma_activities:
+  ab286d65-3d30-4622-83ba-34adf342ee94: Blue
+  ffe9af29-44d6-4a52-b723-6f35ea21e6ad: Red
+# The tabs in the sidebar: this machine, then the servers.
+plasma_this_machine: Laptop
 plasma_machines:
   - {name: Station, instance: forge-station}
   - {name: Ops, instance: forge-ops}
@@ -91,6 +93,9 @@ plasma_dim_inactive: 45
 # switcher keeps Alt alone. The rest are actions that ship with no key, or
 # with one that is hard to reach here; their own keys stay beside the new.
 plasma_shortcuts:
+  # F12 brings down kitty (dotfiles package `kitty`) and not Yakuake.
+  - {component: yakuake, action: toggle-window-state, keys: []}
+  - {component: bezacore-dropdown.desktop, action: Drop-down terminal, keys: [F12]}
   - {component: kwin, action: Walk Through Windows, keys: [Alt+Tab]}
   - {component: kwin, action: Walk Through Windows (Reverse), keys: [Alt+Shift+Tab]}
   - {component: kwin, action: Switch One Desktop to the Right, keys: [Meta+Tab, Meta+Ctrl+Right]}

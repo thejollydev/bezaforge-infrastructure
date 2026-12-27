@@ -10,7 +10,8 @@ kwallet_secret_service: false
 # in the running desktop session. They are taken in order, so an action that
 # gives up a key comes before the one that gets it. Any action not listed
 # keeps the keys it has. `component` and `action` are the group and the name
-# in ~/.config/kglobalshortcutsrc.
+# in ~/.config/kglobalshortcutsrc. A component that ends in .desktop is a
+# program with a key of its own, and `action` is only its name in the list.
 plasma_shortcuts: []
 
 # Dim Inactive, a KWin effect, darkens every window but the one in use, so
@@ -25,12 +26,14 @@ plasma_dim_inactive: 0
 plasma_bezacore_desktop: false
 # The theme's name without -dark or -light; the part after the last dot is
 # the activity it belongs to.
-plasma_theme: dev.bezacore.labs
+plasma_theme: dev.bezacore.blue
 # Wallpapers by activity name, under the home directory. An activity that is
 # not listed gets the first one.
 plasma_wallpapers:
-  BezaCore Labs: .local/share/wallpapers/BezaCoreLabs/
-  Personal: .local/share/wallpapers/BezaCorePersonal/
+  Blue: .local/share/wallpapers/BezaCoreBlue/
+  Red: .local/share/wallpapers/BezaCoreRed/
+# Names for activities that exist, by id. KDE makes the ids.
+plasma_activities: {}
 # The groups in the dock, each opened by Meta+Alt and its key. `menu` is the
 # name in the app menu where it differs. Social is on M: Meta+Alt+S is KDE's
 # screen reader.
@@ -51,10 +54,12 @@ plasma_sidebar_width: 310
 # A glass for each of this computer's disks, by the sensor KDE's System Monitor
 # has for it. Only a mounted disk has a figure.
 plasma_disks:
-  - {name: This one, sensor: disk/all/usedPercent}
-# A glass for the fullest disk of each other machine, with its processor's load
-# and temperature. The figures come from Prometheus at this address, asked for
-# only while the sidebar is open; `instance` is the name the machine has there.
+  - {name: System, sensor: disk/all/usedPercent}
+# The resources have a tab for this machine, under this name, and one for each
+# of the others, with all their disks. Those figures come from Prometheus at
+# this address, asked for only while the sidebar is open; `instance` is the
+# name the machine has there.
+plasma_this_machine: This one
 plasma_machines: []
 plasma_machines_url: https://prometheus.bezaforge.dev
 # KDE's calendar plugins that fill the sidebar's calendar. pimevents has the
