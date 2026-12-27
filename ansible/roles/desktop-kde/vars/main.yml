@@ -6,6 +6,7 @@ desktop_kde_session:
 
 # Plasma settings of the BezaCore desktop, each [file, group, key, value].
 desktop_kde_font: "-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+desktop_kde_rule: 8c1d5a52-7f3e-4d0b-9a56-2f1c0b7e4a11
 desktop_kde_settings:
   - [kdeglobals, General, font, "Inter,10,{{ desktop_kde_font }}"]
   - [kdeglobals, General, menuFont, "Inter,10,{{ desktop_kde_font }}"]
@@ -23,3 +24,13 @@ desktop_kde_settings:
   # Dolphin reads this too, so opening a script there runs it.
   - [kiorc, Executable scripts, behaviourOnLaunch, execute]
   - [kactivitymanagerdrc, Plugins, org.kde.ActivityManager.RunApplicationEnabled, "true"]
+  # KWin's own window rule: the settings of a panel come above a side panel,
+  # which would cover them.
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", Description, Panel settings above side panels]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", layer, notification]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", layerrule, "2"]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", title, plasmashell]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", titlematch, "1"]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", wmclass, org.kde.plasmashell]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", wmclassmatch, "1"]
+  - [kwinrulesrc, General, Order+, "{{ desktop_kde_rule }}"]

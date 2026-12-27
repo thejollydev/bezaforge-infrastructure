@@ -5,10 +5,7 @@
   them past those in use.
 
   The dock spans the screen and is always there. Plasma lets it float on a
-  free desktop and snaps it to the edge when a window comes near. The glass
-  styles give a floating panel wide margins at the sides, so its background
-  is a short dock while it floats and grows to the full width as it snaps.
-  Only the dock may float: the margins hold for every floating panel.
+  free desktop and snaps it to the edge when a window comes near.
 #}
 [Wallpapers]
 {% for name, path in plasma_wallpapers.items() %}
@@ -26,7 +23,7 @@ thickness=40
 floating=1
 
 [PlasmaViews][Panel 7][Defaults]
-thickness=54
+thickness=40
 
 [PlasmaViews][Panel 18]
 floating=0
@@ -150,17 +147,16 @@ AppletOrder={{ (left + [100 + 40, 100 + 42, 100 + 41] + right) | join(';') }}
 [Containments][7][Shortcuts]
 global=Meta+X
 
-{#
-  The sidebar is on the left because Plasma opens the settings of the other
-  panels on the right, and it draws a side panel over them.
-#}
 [Containments][18]
 formfactor=3
 lastScreen=0
-location=5
+location=6
 plugin=org.kde.panel
 
-{# The tray, without the icons for what the tabs below it already show. #}
+{#
+  Two trays, so the icons come in rows: the computer's own first, then those
+  of apps. Neither has an icon for what the tabs below already show.
+#}
 {% set tray = [
   'org.kde.kdeconnect', 'org.kde.kscreen', 'org.kde.kupapplet',
   'org.kde.merkuro.contact.applet', 'org.kde.plasma.battery',
@@ -179,6 +175,14 @@ plugin=org.kde.plasma.systemtray
 
 [Containments][18][Applets][19][General]
 extraItems={{ tray | join(',') }}
+knownItems={{ (tray + tabs) | join(',') }}
+disabledStatusNotifiers={{ plasma_tray_apps | join(',') }}
+
+[Containments][18][Applets][29]
+plugin=org.kde.plasma.systemtray
+
+[Containments][18][Applets][29][General]
+extraItems=
 knownItems={{ (tray + tabs) | join(',') }}
 
 [Containments][18][Applets][20]
@@ -245,7 +249,7 @@ plugin=org.kde.plasma.notes
 fontSize=10
 
 [Containments][18][General]
-AppletOrder=19;20;24
+AppletOrder=19;29;20;24
 
 [Containments][18][Shortcuts]
 global=Meta+S

@@ -45,3 +45,19 @@ plasma_app_groups:
 # The everyday apps beside the groups, each a file of that name in the
 # dotfiles package under ~/.local/share/bezacore-dock.
 plasma_dock_apps: [browser, files, mail, terminal]
+
+# Tray icons that belong to apps, by the id each app gives itself. The sidebar
+# shows them in a row of their own; an app not named here is in both rows.
+plasma_tray_apps:
+  - Antigravity_status_icon_1
+  - Betterbird-systray-icon
+  - CherryStudio_status_icon_1
+  - Claude_status_icon_1
+  - Insync
+  - KMix
+  - KRDP Server_krdpserver
+  - Syncthing Tray
+  - chrome_status_icon_1
+  - discord
+  - steam
+  - toolbox
