@@ -6,13 +6,6 @@
 # and qtkeychain depend on it. Set per host (host_vars).
 kwallet_secret_service: false
 
-# The managed Plasma panels (#2182): app groups down the left edge and a
-# sidebar on the right, `laptop` (narrow, sidebar hidden until the pointer
-# reaches the right edge) or `wide` (sidebar always shown). `none` leaves the
-# host's panels alone. The groups and pinned apps are personal, so they are
-# in the private dotfiles, package `plasma`.
-plasma_layout_size: none
-
 # Keys for Plasma's own actions (#2182), each {component, action, keys}, set
 # in the running desktop session. They are taken in order, so an action that
 # gives up a key comes before the one that gets it. Any action not listed

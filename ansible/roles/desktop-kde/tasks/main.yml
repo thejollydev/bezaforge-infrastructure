@@ -128,11 +128,3 @@
   register: desktop_kde_shortcuts
   changed_when: "'set ' in desktop_kde_shortcuts.stdout"
   when: plasma_shortcuts | length > 0
-
-- name: Set up the managed panels
-  ansible.builtin.include_tasks:
-    file: plasma-layout.yml
-    apply:
-      tags: desktop-kde
-  when: plasma_layout_size != 'none'
-  tags: desktop-kde
