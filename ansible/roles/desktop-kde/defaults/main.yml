@@ -46,6 +46,15 @@ plasma_app_groups:
 # dotfiles package under ~/.local/share/bezacore-dock.
 plasma_dock_apps: [browser, files, mail, terminal]
 
+# The computer's own icons in the sidebar's first row, always shown.
+plasma_tray_system:
+  - org.kde.plasma.networkmanagement
+  - org.kde.plasma.battery
+  - org.kde.plasma.volume
+  - org.kde.plasma.bluetooth
+  - org.kde.plasma.brightness
+  - org.kde.plasma.cameraindicator
+
 # Tray icons that belong to apps, by the id each app gives itself. The sidebar
 # shows them in a row of their own; an app not named here is in both rows.
 plasma_tray_apps:
@@ -58,6 +67,8 @@ plasma_tray_apps:
   - KRDP Server_krdpserver
   - Syncthing Tray
   - chrome_status_icon_1
+  - chrome_status_icon_1@ChatGPT
+  - chrome_status_icon_1@chrome
   - discord
   - steam
   - toolbox

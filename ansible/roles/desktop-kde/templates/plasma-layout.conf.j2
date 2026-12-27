@@ -155,35 +155,37 @@ plugin=org.kde.panel
 
 {#
   Two trays, so the icons come in rows: the computer's own first, then those
-  of apps. Neither has an icon for what the tabs below already show.
+  of apps. Nothing sits behind an arrow: Plasma shows one for every icon that
+  is on but idle, so an icon here is always shown or off. Plasma turns on a
+  widget it does not know, which is why the ones that are off are named too.
 #}
-{% set tray = [
+{% set off = [
   'org.kde.kdeconnect', 'org.kde.kscreen', 'org.kde.kupapplet',
-  'org.kde.merkuro.contact.applet', 'org.kde.plasma.battery',
-  'org.kde.plasma.bluetooth', 'org.kde.plasma.brightness',
-  'org.kde.plasma.cameraindicator', 'org.kde.plasma.devicenotifier',
-  'org.kde.plasma.dwellclicker', 'org.kde.plasma.kclock_1x2',
-  'org.kde.plasma.keyboardindicator', 'org.kde.plasma.keyboardlayout',
-  'org.kde.plasma.manage-inputmethod', 'org.kde.plasma.networkmanagement',
+  'org.kde.merkuro.contact.applet', 'org.kde.plasma.clipboard',
+  'org.kde.plasma.devicenotifier', 'org.kde.plasma.dwellclicker',
+  'org.kde.plasma.kclock_1x2', 'org.kde.plasma.keyboardindicator',
+  'org.kde.plasma.keyboardlayout', 'org.kde.plasma.manage-inputmethod',
+  'org.kde.plasma.mediacontroller', 'org.kde.plasma.notifications',
   'org.kde.plasma.printmanager', 'org.kde.plasma.vault',
   'org.kde.plasma.weather'] %}
-{% set tabs = [
-  'org.kde.plasma.clipboard', 'org.kde.plasma.mediacontroller',
-  'org.kde.plasma.notifications', 'org.kde.plasma.volume'] %}
 [Containments][18][Applets][19]
 plugin=org.kde.plasma.systemtray
 
 [Containments][18][Applets][19][General]
-extraItems={{ tray | join(',') }}
-knownItems={{ (tray + tabs) | join(',') }}
+extraItems={{ plasma_tray_system | join(',') }}
+shownItems={{ plasma_tray_system | join(',') }}
+knownItems={{ (plasma_tray_system + off) | join(',') }}
 disabledStatusNotifiers={{ plasma_tray_apps | join(',') }}
+iconSpacing=1
+reverseIconOrder=true
 
 [Containments][18][Applets][29]
 plugin=org.kde.plasma.systemtray
 
 [Containments][18][Applets][29][General]
 extraItems=
-knownItems={{ (tray + tabs) | join(',') }}
+knownItems={{ (plasma_tray_system + off) | join(',') }}
+showAllItems=true
 
 [Containments][18][Applets][20]
 plugin=org.kde.plasma.grouping
