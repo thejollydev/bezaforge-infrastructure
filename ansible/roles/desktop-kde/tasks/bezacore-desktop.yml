@@ -56,6 +56,36 @@
   register: desktop_kde_named
   changed_when: "'named' in desktop_kde_named.stdout"
 
+# The one that is on can be one that no longer exists (forge-station,
+# 2026-12-27). Then no activity's files run, and KDE shows no name for it.
+- name: Go to the first activity if none is on
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      ask="qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities"
+      now=$($ask.CurrentActivity) || exit 1
+      [ -z "$now" ] || case $($ask.ListActivities) in *"$now"*) exit 0 ;; esac
+      $ask.SetCurrentActivity {{ plasma_activities | first | quote }} && echo switched
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_current
+  changed_when: "'switched' in desktop_kde_current.stdout"
+  when: plasma_activities | length > 0
+
+- name: Remove the activities that are not in use any more
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      ask="qdbus6 org.kde.ActivityManager /ActivityManager/Activities org.kde.ActivityManager.Activities"
+      case $($ask.ListActivities) in *{{ item }}*) ;; *) exit 0 ;; esac
+      if [ "$($ask.CurrentActivity)" = {{ item | quote }} ]; then
+        $ask.SetCurrentActivity {{ plasma_activities | first | quote }} || exit 1
+      fi
+      $ask.RemoveActivity {{ item | quote }} && echo removed
+  environment: "{{ desktop_kde_session }}"
+  loop: "{{ plasma_activities_gone }}"
+  register: desktop_kde_removed
+  changed_when: "'removed' in desktop_kde_removed.stdout"
+
 # Only from another theme, or one that is gone: after this KDE and the
 # activity files choose.
 - name: Put the theme on

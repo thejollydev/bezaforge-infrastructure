@@ -82,6 +82,24 @@ node_exporter: true
 # Its secrets are in GNOME's keyring, which answers the Secret Service here
 # (roles/desktop-kde); the laptop's are in KWallet.
 kwallet_secret_service: false
+# The BezaCore desktop (#2182, roles/desktop-kde): what is this machine's own.
+# The rest is in group_vars/workstations. The ultrawide is the main screen and
+# has the sidebar; the 4K above it has a top bar and a dock too (2026-12-27).
+plasma_screens: 2
+# The tabs in the sidebar: this machine, then the servers. The laptop is not
+# among them, because Prometheus has no figures of it.
+plasma_this_machine: Station
+plasma_machines:
+  - {name: Ops, instance: forge-ops}
+  - {name: Edge, instance: forge-edge}
+# KDE's sensors do not know the ZFS pools, so the disks come from Prometheus.
+# The one glass here is for when that does not answer.
+plasma_this_instance: forge-station
+plasma_disks:
+  - {name: All disks, sensor: disk/all/usedPercent}
+plasma_tray_apps_extra: [Sunshine]
+# An activity that is not in use any more.
+plasma_activities_gone: [0a4768e6-0931-4821-bd08-4abb56f1e70e]
 # Every standard collector plus systemd's, not the laptop's textfile only
 # (roles/workstation-services): this machine serves the pools, and the
 # fleet's alerts on failed units, CPU and Host Down read it as they read
@@ -154,6 +172,8 @@ dotfiles_packages:
   # ~/.agents/skills, the one Skills folder every agent reads (2026-12-06,
   # Never4gA work item 2014).
   - agents
+  # The BezaCore desktop's theme, wallpapers and app groups (#2182).
+  - plasma
 # Stowed with --no-folding, as on the laptop: only the files in the package
 # are linked, never a directory. claude moved here on 2026-12-06: the first
 # run found no ~/.claude and linked the whole directory into the repo, where

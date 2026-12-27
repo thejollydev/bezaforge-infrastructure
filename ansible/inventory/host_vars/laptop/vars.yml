@@ -74,44 +74,13 @@ btrfs: true
 # Its secrets are in KWallet, so KWallet answers the Secret Service and
 # GNOME's keyring service is turned off (roles/desktop-kde).
 kwallet_secret_service: true
-# The panels and the look (#2182, roles/desktop-kde); the theme is in the
-# dotfiles package `plasma`.
-plasma_bezacore_desktop: true
-plasma_activities:
-  ab286d65-3d30-4622-83ba-34adf342ee94: Blue
-  ffe9af29-44d6-4a52-b723-6f35ea21e6ad: Red
-# The tabs in the sidebar: this machine, then the servers.
+# The tabs in the desktop's sidebar: this machine, then the others. The rest of
+# the BezaCore desktop is in group_vars/workstations.
 plasma_this_machine: Laptop
 plasma_machines:
   - {name: Station, instance: forge-station}
   - {name: Ops, instance: forge-ops}
   - {name: Edge, instance: forge-edge}
-# Windows not in use are darkened (#2182, roles/desktop-kde).
-plasma_dim_inactive: 45
-# Plasma from the keyboard (#2182): its own actions only, no window manager
-# script. Meta+Tab and Meta+Shift+Tab go round the desktops, so the window
-# switcher keeps Alt alone. The rest are actions that ship with no key, or
-# with one that is hard to reach here; their own keys stay beside the new.
-plasma_shortcuts:
-  # F12 brings down kitty (dotfiles package `kitty`) and not Yakuake.
-  - {component: yakuake, action: toggle-window-state, keys: []}
-  - {component: bezacore-dropdown.desktop, action: Drop-down terminal, keys: [F12]}
-  - {component: kwin, action: Walk Through Windows, keys: [Alt+Tab]}
-  - {component: kwin, action: Walk Through Windows (Reverse), keys: [Alt+Shift+Tab]}
-  - {component: kwin, action: Switch One Desktop to the Right, keys: [Meta+Tab, Meta+Ctrl+Right]}
-  - {component: kwin, action: Switch One Desktop to the Left, keys: [Meta+Shift+Tab, Meta+Ctrl+Left]}
-  - {component: kwin, action: Window to Desktop 1, keys: [Meta+Shift+F1]}
-  - {component: kwin, action: Window to Desktop 2, keys: [Meta+Shift+F2]}
-  - {component: kwin, action: Window to Desktop 3, keys: [Meta+Shift+F3]}
-  - {component: kwin, action: Window Maximize, keys: [Meta+M, Meta+PgUp]}
-  - {component: kwin, action: Window Minimize, keys: [Meta+N, Meta+PgDown]}
-  - {component: kwin, action: Window Fullscreen, keys: [Meta+F]}
-  - {component: kwin, action: Window Move, keys: [Meta+Shift+M]}
-  - {component: kwin, action: Window Resize, keys: [Meta+Z]}
-  - {component: plasmashell, action: manage activities, keys: [Meta+Q]}
-  - {component: plasmashell, action: switch to next activity, keys: [Meta+A]}
-  - {component: plasmashell, action: activate task manager entry 1, keys: [Meta+1]}
-  - {component: plasmashell, action: activate task manager entry 2, keys: [Meta+2]}
 
 # Bootloader. GRUB loads kernels from /boot inside the btrfs root; the EFI
 # partition is mounted at /efi.

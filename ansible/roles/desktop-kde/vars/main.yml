@@ -1,8 +1,19 @@
 ---
-# What a command needs to reach the user's running desktop session.
-desktop_kde_session:
+# What a command needs to reach the user's running desktop session: its bus,
+# the directory where KDE keeps what the theme sets, and for the programs that
+# put colours on, its display. Over SSH there is no display, so main.yml asks
+# the session for its name.
+desktop_kde_bus:
   XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
   DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
+desktop_kde_session: >-
+  {{ desktop_kde_bus | combine({
+       'XDG_CONFIG_DIRS': workstation_home ~ '/.config/kdedefaults:/etc/xdg',
+       'XDG_CURRENT_DESKTOP': 'KDE',
+       'KDE_FULL_SESSION': 'true',
+       'KDE_SESSION_VERSION': '6',
+       'WAYLAND_DISPLAY': (desktop_kde_env.stdout | default('')
+         | regex_findall('(?m)^WAYLAND_DISPLAY=(\\S+)$') + [''])[0]}) }}
 
 # The display styles of ours that the layout names, from the dotfiles.
 desktop_kde_faces: [dev.bezacore.resources, dev.bezacore.agenda]

@@ -34,6 +34,11 @@ plasma_wallpapers:
   Red: .local/share/wallpapers/BezaCoreRed/
 # Names for activities that exist, by id. KDE makes the ids.
 plasma_activities: {}
+# Ids of activities to remove, with their desktops.
+plasma_activities_gone: []
+# How many screens get a top bar and a dock. The first is the main screen, which
+# alone has the sidebar, the sticky note and the keys.
+plasma_screens: 1
 # The groups in the dock, each opened by Meta+Alt and its key. `menu` is the
 # name in the app menu where it differs. Social is on M: Meta+Alt+S is KDE's
 # screen reader.
@@ -70,6 +75,9 @@ plasma_disks:
 # name the machine has there.
 plasma_this_machine: This one
 plasma_machines: []
+# This machine's own name in Prometheus, where its disks should come from there:
+# KDE's sensors leave ZFS out.
+plasma_this_instance: ""
 plasma_machines_url: https://prometheus.bezaforge.dev
 # KDE's calendar plugins that fill the sidebar's calendar. pimevents has the
 # calendars of KDE's accounts, a Google account among them.
@@ -103,3 +111,5 @@ plasma_tray_apps:
   - discord
   - steam
   - toolbox
+# The same, for apps that only one machine has.
+plasma_tray_apps_extra: []

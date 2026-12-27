@@ -99,6 +99,15 @@
   changed_when: false
   check_mode: false
 
+- name: Ask the desktop session for its display  # noqa: command-instead-of-module
+  become: false
+  ansible.builtin.command: systemctl --user show-environment
+  environment: "{{ desktop_kde_bus }}"
+  register: desktop_kde_env
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Dim the windows that are not in use
   become: false
   community.general.ini_file:
