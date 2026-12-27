@@ -84,9 +84,9 @@
       - name: width
         file: code/main.js
         # At this depth only tileClientIfPossible has this line.
-        regexp: '^ {8}(client\.preferredWidth = .*; )?client\.stateManager\.setState\(.*\.Tiled\(this\.world, client, desktop\.grid\)'
+        regexp: '(?<=^ {8})(client\.preferredWidth = .*; )?client\.stateManager\.setState\(.*\.Tiled\(this\.world, client, desktop\.grid\)'
         replace: >-
-          {{ '        ' }}client.preferredWidth = this.windowRuleEnforcer.getColumnWidth(kwinClient, desktop.tilingArea.width)
+          client.preferredWidth = this.windowRuleEnforcer.getColumnWidth(kwinClient, desktop.tilingArea.width)
           ?? client.preferredWidth; client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid)
         count: "1"
       - name: animations
