@@ -3,6 +3,12 @@
   stays hidden until its key or the pointer at the edge. KDE's own widgets
   only, in the form Plasma saves them. Ids count from 1; plasma-layout moves
   them past those in use.
+
+  The dock spans the screen and is always there. Plasma lets it float on a
+  free desktop and snaps it to the edge when a window comes near. The glass
+  styles give a floating panel wide margins at the sides, so its background
+  is a short dock while it floats and grows to the full width as it snaps.
+  Only the dock may float: the margins hold for every floating panel.
 #}
 [Wallpapers]
 {% for name, path in plasma_wallpapers.items() %}
@@ -10,30 +16,21 @@
 {% endfor %}
 
 [PlasmaViews][Panel 1]
-floating=1
+floating=0
+floatingApplets=1
 
 [PlasmaViews][Panel 1][Defaults]
 thickness=40
 
 [PlasmaViews][Panel 7]
 floating=1
-panelLengthMode=1
-panelVisibility=2
 
 [PlasmaViews][Panel 7][Defaults]
 thickness=54
 
-[PlasmaViews][Panel 8]
-floating=1
-panelLengthMode=0
-panelOpacity=1
-panelVisibility=1
-
-[PlasmaViews][Panel 8][Defaults]
-thickness=54
-
 [PlasmaViews][Panel 18]
-floating=1
+floating=0
+floatingApplets=1
 panelVisibility=1
 
 [PlasmaViews][Panel 18][Defaults]
@@ -46,65 +43,59 @@ location=3
 plugin=org.kde.panel
 
 [Containments][1][Applets][2]
-plugin=org.kde.plasma.pager
-
-[Containments][1][Applets][2][Configuration][General]
-displayedText=0
+plugin=org.kde.plasma.appmenu
 
 [Containments][1][Applets][3]
 plugin=org.kde.plasma.panelspacer
 
 [Containments][1][Applets][4]
-plugin=org.kde.plasma.digitalclock
+plugin=org.kde.plasma.pager
 
-[Containments][1][Applets][4][Configuration][Appearance]
-customDateFormat=ddd d MMM
-dateDisplayFormat=1
-dateFormat=custom
-showDate=true
+[Containments][1][Applets][4][Configuration][General]
+displayedText=2
+showWindowOutlines=false
 
 [Containments][1][Applets][5]
 plugin=org.kde.plasma.panelspacer
 
 [Containments][1][Applets][6]
-plugin=org.kde.plasma.systemtray
-popupHeight=432
-popupWidth=432
+plugin=org.kde.plasma.digitalclock
+
+[Containments][1][Applets][6][Configuration][Appearance]
+autoFontAndSize=false
+customDateFormat=ddd d MMM
+dateDisplayFormat=1
+dateFormat=custom
+fontFamily=Inter
+fontSize=10
+fontWeight=500
+showDate=true
 
 [Containments][1][General]
 AppletOrder=2;3;4;5;6
 
-{#
-  Two docks at the bottom, since KDE keeps one width for a panel. The first
-  is as wide as its icons and shows on a free desktop; it makes way for a
-  window that needs the space. The second spans the screen, stays hidden
-  until its key or the edge, and splits its icons to both ends. Only the
-  second has the keys: a key opens one widget. It comes later and is solid,
-  so it covers the first one when both are up.
-#}
-{% macro dock(panel, first, wide) %}
-[Containments][{{ panel }}]
+[Containments][7]
 formfactor=2
 lastScreen=0
 location=4
 plugin=org.kde.panel
 
-[Containments][{{ panel }}][Applets][{{ first }}]
+[Containments][7][Applets][100]
 plugin=org.kde.plasma.kickoff
 
-[Containments][{{ panel }}][Applets][{{ first }}][Configuration][General]
+[Containments][7][Applets][100][Configuration][General]
 icon=bezacore-menu
 
 {% for group in plasma_app_groups %}
-{% set id = first + loop.index %}
-[Containments][{{ panel }}][Applets][{{ id }}]
+{% set id = 100 + loop.index %}
+[Containments][7][Applets][{{ id }}]
 plugin=org.kde.plasma.folder
 
-[Containments][{{ panel }}][Applets][{{ id }}][Configuration]
+[Containments][7][Applets][{{ id }}][Configuration]
 popupHeight={{ group.rows * 94 + 26 }}
 popupWidth={{ group.columns * 108 + 30 }}
 
-[Containments][{{ panel }}][Applets][{{ id }}][Configuration][General]
+[Containments][7][Applets][{{ id }}][Configuration][General]
 arrangement=0
 icon=bezacore-{{ group.name | lower }}
 iconSize=3
@@ -121,30 +112,28 @@ useCustomIcon=true
 useTypeAhead=true
 viewMode=1
 
-{% if wide %}
-[Containments][{{ panel }}][Applets][{{ id }}][Shortcuts]
+[Containments][7][Applets][{{ id }}][Shortcuts]
 global=Meta+Alt+{{ group.key }}
 
-{% endif %}
 {% endfor %}
 {% for app in plasma_dock_apps %}
-[Containments][{{ panel }}][Applets][{{ first + 20 + loop.index }}]
+[Containments][7][Applets][{{ 100 + 20 + loop.index }}]
 plugin=org.kde.plasma.icon
 
-[Containments][{{ panel }}][Applets][{{ first + 20 + loop.index }}][Configuration]
+[Containments][7][Applets][{{ 100 + 20 + loop.index }}][Configuration]
 localPath={{ workstation_home }}/.local/share/bezacore-dock/{{ app }}.desktop
 url=file://{{ workstation_home }}/.local/share/bezacore-dock/{{ app }}.desktop
 
 {% endfor %}
-{% for id in [first + 40, first + 41] %}
-[Containments][{{ panel }}][Applets][{{ id }}]
-plugin=org.kde.plasma.{{ 'panelspacer' if wide else 'marginsseparator' }}
+{% for id in [100 + 40, 100 + 41] %}
+[Containments][7][Applets][{{ id }}]
+plugin=org.kde.plasma.panelspacer
 
 {% endfor %}
-[Containments][{{ panel }}][Applets][{{ first + 42 }}]
+[Containments][7][Applets][{{ 100 + 42 }}]
 plugin=org.kde.plasma.icontasks
 
-[Containments][{{ panel }}][Applets][{{ first + 42 }}][Configuration][General]
+[Containments][7][Applets][{{ 100 + 42 }}][Configuration][General]
 fill=false
 iconSpacing=0
 launchers=
@@ -152,78 +141,111 @@ launchers=
 {# Open apps sit in the middle, with half of the icons on each side. #}
 {% set half = (plasma_app_groups | length + 1) // 2 %}
 {% set apps = plasma_dock_apps | length // 2 %}
-{% set left = range(first, first + half) | list + range(first + 21, first + 21 + apps) | list %}
-{% set right = range(first + 21 + apps, first + 21 + plasma_dock_apps | length) | list
-             + range(first + half, first + 1 + plasma_app_groups | length) | list %}
-[Containments][{{ panel }}][General]
-AppletOrder={{ (left + [first + 40, first + 42, first + 41] + right) | join(';') }}
+{% set left = range(100, 100 + half) | list + range(100 + 21, 100 + 21 + apps) | list %}
+{% set right = range(100 + 21 + apps, 100 + 21 + plasma_dock_apps | length) | list
+             + range(100 + half, 100 + 1 + plasma_app_groups | length) | list %}
+[Containments][7][General]
+AppletOrder={{ (left + [100 + 40, 100 + 42, 100 + 41] + right) | join(';') }}
 
-{% endmacro %}
-{{ dock(7, 100, false) }}
-{{ dock(8, 200, true) }}
-[Containments][8][Shortcuts]
+[Containments][7][Shortcuts]
 global=Meta+X
 
+{#
+  The sidebar is on the left because Plasma opens the settings of the other
+  panels on the right, and it draws a side panel over them.
+#}
 [Containments][18]
 formfactor=3
 lastScreen=0
-location=6
+location=5
 plugin=org.kde.panel
 
+{# The tray, without the icons for what the tabs below it already show. #}
+{% set tray = [
+  'org.kde.kdeconnect', 'org.kde.kscreen', 'org.kde.kupapplet',
+  'org.kde.merkuro.contact.applet', 'org.kde.plasma.battery',
+  'org.kde.plasma.bluetooth', 'org.kde.plasma.brightness',
+  'org.kde.plasma.cameraindicator', 'org.kde.plasma.devicenotifier',
+  'org.kde.plasma.dwellclicker', 'org.kde.plasma.kclock_1x2',
+  'org.kde.plasma.keyboardindicator', 'org.kde.plasma.keyboardlayout',
+  'org.kde.plasma.manage-inputmethod', 'org.kde.plasma.networkmanagement',
+  'org.kde.plasma.printmanager', 'org.kde.plasma.vault',
+  'org.kde.plasma.weather'] %}
+{% set tabs = [
+  'org.kde.plasma.clipboard', 'org.kde.plasma.mediacontroller',
+  'org.kde.plasma.notifications', 'org.kde.plasma.volume'] %}
 [Containments][18][Applets][19]
+plugin=org.kde.plasma.systemtray
+
+[Containments][18][Applets][19][General]
+extraItems={{ tray | join(',') }}
+knownItems={{ (tray + tabs) | join(',') }}
+
+[Containments][18][Applets][20]
 plugin=org.kde.plasma.grouping
 
-[Containments][18][Applets][19][Applets][20]
-plugin=org.kde.plasma.calendar
-
-[Containments][18][Applets][19][Applets][21]
-plugin=org.kde.plasma.notifications
-
-[Containments][18][Applets][19][Applets][22]
-plugin=org.kde.plasma.notes
-
-[Containments][18][Applets][19][Applets][22][Configuration][General]
-fontSize=10
-
-[Containments][18][Applets][23]
-plugin=org.kde.plasma.grouping
-
-[Containments][18][Applets][23][Applets][24]
-plugin=org.kde.plasma.volume
-
-[Containments][18][Applets][23][Applets][25]
-plugin=org.kde.plasma.mediacontroller
-
-[Containments][18][Applets][23][Applets][26]
-plugin=org.kde.plasma.clipboard
-
-[Containments][18][Applets][27]
+[Containments][18][Applets][20][Applets][21]
 plugin=org.kde.plasma.systemmonitor
 
-[Containments][18][Applets][27][Configuration][Appearance]
-chartFace=org.kde.ksysguard.horizontalbars
+[Containments][18][Applets][20][Applets][21][Configuration][Appearance]
+chartFace=org.kde.ksysguard.facegrid
 showTitle=false
-title=
+title=This computer
 
-[Containments][18][Applets][27][Configuration][SensorColors]
-cpu/all/usage=3,146,185
-memory/physical/usedPercent=3,146,185
-gpu/all/usage=3,146,185
-disk/all/usedPercent=3,146,185
+[Containments][18][Applets][20][Applets][21][Configuration][FaceGrid][Appearance]
+chartFace=org.kde.ksysguard.piechart
 
-[Containments][18][Applets][27][Configuration][SensorLabels]
+[Containments][18][Applets][20][Applets][21][Configuration][FaceGrid][org.kde.ksysguard.piechart][General]
+rangeAuto=false
+rangeTo=100
+showLegend=true
+
+[Containments][18][Applets][20][Applets][21][Configuration][SensorColors]
+{% for sensor in ['cpu/all/usage', 'memory/physical/usedPercent', 'gpu/all/usage', 'disk/all/usedPercent'] %}
+{{ sensor }}=3,146,185
+{% endfor %}
+
+[Containments][18][Applets][20][Applets][21][Configuration][SensorLabels]
 cpu/all/usage=Processor
 disk/all/usedPercent=Disk
 gpu/all/usage=Graphics
 memory/physical/usedPercent=Memory
 
-[Containments][18][Applets][27][Configuration][Sensors]
+[Containments][18][Applets][20][Applets][21][Configuration][Sensors]
 highPrioritySensorIds=["cpu/all/usage","memory/physical/usedPercent","gpu/all/usage","disk/all/usedPercent"]
 lowPrioritySensorIds=[]
 totalSensors=["cpu/all/usage"]
 
+[Containments][18][Applets][20][Applets][21][Configuration][org.kde.ksysguard.facegrid][General]
+columnCount=2
+faceId=org.kde.ksysguard.piechart
+
+[Containments][18][Applets][20][Applets][22]
+plugin=org.kde.plasma.volume
+
+[Containments][18][Applets][20][Applets][23]
+plugin=org.kde.plasma.mediacontroller
+
+[Containments][18][Applets][24]
+plugin=org.kde.plasma.grouping
+
+[Containments][18][Applets][24][Applets][25]
+plugin=org.kde.plasma.calendar
+
+[Containments][18][Applets][24][Applets][26]
+plugin=org.kde.plasma.notifications
+
+[Containments][18][Applets][24][Applets][27]
+plugin=org.kde.plasma.clipboard
+
+[Containments][18][Applets][24][Applets][28]
+plugin=org.kde.plasma.notes
+
+[Containments][18][Applets][24][Applets][28][Configuration][General]
+fontSize=10
+
 [Containments][18][General]
-AppletOrder=19;23;27
+AppletOrder=19;20;24
 
 [Containments][18][Shortcuts]
 global=Meta+S

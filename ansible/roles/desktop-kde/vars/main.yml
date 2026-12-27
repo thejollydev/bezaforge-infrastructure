@@ -17,6 +17,8 @@ desktop_kde_settings:
   - [kwinrc, Effect-blur, NoiseStrength, "2"]
   - [kwinrc, org.kde.kdecoration2, BorderSize, None]
   - [kwinrc, org.kde.kdecoration2, BorderSizeAuto, "false"]
+  # Not beside their own widget, which is in the hidden sidebar.
+  - [plasmanotifyrc, Notifications, PopupPosition, TopRight]
   # An app in a group starts without KDE asking what to do with its file.
   # Dolphin reads this too, so opening a script there runs it.
   - [kiorc, Executable scripts, behaviourOnLaunch, execute]
