@@ -46,8 +46,17 @@ plasma_app_groups:
   - {name: Games, key: G, columns: 3, rows: 2, menu: MyGames}
   - {name: Tools, key: T, columns: 4, rows: 2}
 # The everyday apps beside the groups, each a file of that name in the
-# dotfiles package under ~/.local/share/bezacore-dock.
-plasma_dock_apps: [browser, files, mail, terminal]
+# dotfiles package under ~/.local/share/bezacore-dock. The first half, the
+# larger one of an odd number, is on the left; the sticky note comes after the
+# last.
+plasma_dock_apps: [browser, files, terminal, mail, obsidian]
+# Widgets to take off the wallpaper of every activity when the layout is put
+# on, by plugin id. Those named here show what the sidebar shows.
+plasma_desktop_widgets_off:
+  - org.kde.plasma.systemmonitor.cpu
+  - org.kde.plasma.systemmonitor.cpucore
+  - org.kde.plasma.systemmonitor.memory
+  - org.kde.plasma.systemmonitor.net
 
 # The sidebar's width in pixels, before the screen's own scaling.
 plasma_sidebar_width: 310

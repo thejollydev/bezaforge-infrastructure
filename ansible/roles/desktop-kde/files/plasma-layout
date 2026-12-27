@@ -9,7 +9,7 @@ while Plasma's shell is stopped, and the old panels return by themselves if
 the shell does not stay up. apply does nothing when the same layout is
 already on, so panels changed by hand, or put back with restore, stay until
 the layout itself changes; --force applies it anyway. Widgets on the desktop
-are left alone. Managed by Ansible (roles/desktop-kde).
+are left alone, except the kinds the layout names under [Desktops]. Managed by Ansible (roles/desktop-kde).
 """
 import argparse
 import hashlib
@@ -72,10 +72,14 @@ def build(applets, views, layout):
     names = open(f'{CONFIG}/kactivitymanagerdrc').read()
     walls = dict(re.findall(r'(?m)^(.+?)=(.+)$', next(
         (b for h, b in ours if h == '[Wallpapers]'), '')))
+    off = value(next((b for h, b in ours if h == '[Desktops]'), ''),
+                'widgetsOff').split(',')
+    gone = [h for h, b in found if value(b, 'plugin') in filter(None, off)
+            and re.fullmatch(r'\[Containments\]\[\d+\]\[Applets\]\[\d+\]', h)]
     keep = []
     for head, body in found:
         m = re.match(r'\[Containments\]\[(\d+)\]', head)
-        if m and m[1] not in desktops:
+        if m and (m[1] not in desktops or head.startswith(tuple(gone))):
             continue
         if m and '[Wallpaper]' in head and walls:
             continue

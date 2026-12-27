@@ -12,6 +12,9 @@
 {{ name }}={{ path }}
 {% endfor %}
 
+[Desktops]
+widgetsOff={{ plasma_desktop_widgets_off | join(',') }}
+
 [PlasmaViews][Panel 1]
 floating=0
 floatingApplets=1
@@ -157,7 +160,7 @@ noteId=bezacore-sidebar
 
 {# Open apps sit in the middle, with half of the icons on each side. #}
 {% set half = (plasma_app_groups | length + 1) // 2 %}
-{% set apps = plasma_dock_apps | length // 2 %}
+{% set apps = (plasma_dock_apps | length + 1) // 2 %}
 {% set left = range(100, 100 + half) | list + range(100 + 21, 100 + 21 + apps) | list %}
 {% set right = range(100 + 21 + apps, 100 + 21 + plasma_dock_apps | length) | list
              + [100 + 43] + range(100 + half, 100 + 1 + plasma_app_groups | length) | list %}
