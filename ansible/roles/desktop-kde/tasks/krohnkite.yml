@@ -1,0 +1,147 @@
+---
+# Automatic tiling in one activity (#2182). Krohnkite is a KWin script of
+# the user's own, so everything here is under the home directory.
+- name: Read the activities
+  ansible.builtin.slurp:
+    src: "{{ workstation_home }}/.config/kactivitymanagerdrc"
+  register: desktop_kde_activities_file
+
+# [activities] holds one `id=name` line for each.
+- name: Work out which activities stay untiled
+  ansible.builtin.set_fact:
+    desktop_kde_activities: >-
+      {{ desktop_kde_activities_file.content | b64decode
+         | regex_search('(?ms)^\[activities\]\n(.*?)(?=^\[|\Z)', '\1') | first
+         | regex_findall('(?m)^([0-9a-f-]{36})=(.*)$') }}
+
+- name: Check that the tiled activity exists
+  ansible.builtin.assert:
+    that: krohnkite_tiled_activity in (desktop_kde_activities | map('last'))
+    fail_msg: >-
+      krohnkite_tiled_activity names no activity on this host, so every
+      activity would be left untiled.
+    quiet: true
+
+- name: Read which Krohnkite is installed
+  ansible.builtin.command:
+    cmd: jq -r .KPlugin.Version {{ desktop_kde_krohnkite_dir }}/metadata.json
+  register: desktop_kde_krohnkite_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install Krohnkite
+  become: false
+  when: desktop_kde_krohnkite_installed.stdout != krohnkite_version
+  block:
+    - name: Download Krohnkite
+      ansible.builtin.get_url:
+        url: "https://codeberg.org/anametologin/Krohnkite/releases/download/{{ krohnkite_version }}/krohnkite-{{ krohnkite_version }}.kwinscript"
+        dest: "{{ workstation_home }}/.cache/krohnkite-{{ krohnkite_version }}.zip"
+        checksum: "{{ krohnkite_checksum }}"
+        mode: '0644'
+
+    - name: Remove the version it replaces
+      ansible.builtin.file:
+        path: "{{ desktop_kde_krohnkite_dir }}"
+        state: absent
+
+    - name: Create Krohnkite's directory
+      ansible.builtin.file:
+        path: "{{ desktop_kde_krohnkite_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Unpack Krohnkite
+      ansible.builtin.unarchive:
+        src: "{{ workstation_home }}/.cache/krohnkite-{{ krohnkite_version }}.zip"
+        dest: "{{ desktop_kde_krohnkite_dir }}"
+        remote_src: true
+
+# Changed in the script itself, before KWin first loads it, so a clashing
+# key is never registered. An update that renames one fails the check below.
+- name: Take Krohnkite's keys off the ones Plasma uses
+  become: false
+  ansible.builtin.replace:
+    path: "{{ desktop_kde_krohnkite_dir }}/contents/ui/shortcuts.qml"
+    regexp: '(name: "{{ item.name }}";\s+text: "[^"]*";\s+sequence: )"{{ item.from | regex_escape }}"'
+    replace: '\1"{{ item.to }}"'
+  loop: "{{ krohnkite_shortcuts }}"
+  loop_control:
+    label: "{{ item.name }}"
+  notify: reload kwin
+
+- name: Read Krohnkite's keys back
+  ansible.builtin.slurp:
+    src: "{{ desktop_kde_krohnkite_dir }}/contents/ui/shortcuts.qml"
+  register: desktop_kde_krohnkite_keys
+
+- name: Check that no clashing key is left
+  ansible.builtin.assert:
+    that: >-
+      desktop_kde_krohnkite_keys.content | b64decode
+      is not search('"' ~ (item.from | regex_escape) ~ '"')
+    fail_msg: "{{ item.from }} is still one of Krohnkite's keys"
+    quiet: true
+  loop: "{{ krohnkite_shortcuts }}"
+  loop_control:
+    label: "{{ item.from }}"
+  when: not ansible_check_mode
+
+- name: Configure Krohnkite
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kwinrc"
+    section: Script-krohnkite
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: '0600'
+  loop: >-
+    {{ krohnkite_settings
+       | combine({'ignoreActivity': desktop_kde_activities
+                                    | rejectattr(1, 'equalto', krohnkite_tiled_activity)
+                                    | map('first') | join(',')})
+       | dict2items }}
+  loop_control:
+    label: "{{ item.key }}"
+  notify: reload kwin
+
+# Dim Inactive darkens every window but the one in use, so the active tile
+# is told by brightness and not by a hue.
+- name: Turn on Krohnkite and the dimming of inactive windows
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kwinrc"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: '0600'
+  loop:
+    - {section: Plugins, option: krohnkiteEnabled, value: "true"}
+    - {section: Plugins, option: diminactiveEnabled, value: "true"}
+    - {section: Effect-diminactive, option: Strength, value: "45"}
+  loop_control:
+    label: "{{ item.option }}"
+  notify: reload kwin
+
+# KWin starts an effect named in kwinrc only at login, so in a running
+# session it is started here. With no session the answer is empty.
+- name: Check whether the dimming is running
+  become: false
+  ansible.builtin.command: qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded diminactive
+  environment: &desktop_session
+    XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
+  register: desktop_kde_dimming
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Start the dimming
+  become: false
+  ansible.builtin.command: qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect diminactive
+  environment: *desktop_session
+  changed_when: true
+  when: desktop_kde_dimming.stdout == 'false'

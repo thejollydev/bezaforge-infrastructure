@@ -74,6 +74,11 @@ btrfs: true
 # Its secrets are in KWallet, so KWallet answers the Secret Service and
 # GNOME's keyring service is turned off (roles/desktop-kde).
 kwallet_secret_service: true
+# The managed panels and Krohnkite's tiling (#2182, roles/desktop-kde). Only
+# this one activity tiles; the others are plain Plasma.
+plasma_layout_size: laptop
+krohnkite: true
+krohnkite_tiled_activity: BezaCore Labs
 
 # Bootloader. GRUB loads kernels from /boot inside the btrfs root; the EFI
 # partition is mounted at /efi.
@@ -96,6 +101,8 @@ dotfiles_packages:
   # ~/.agents/skills, the one Skills folder every agent reads (2026-12-06,
   # Never4gA work item 2014).
   - agents
+  # The app groups and pinned apps of the managed panels (#2182).
+  - plasma
 # Stowed with --no-folding: only the files in the package are linked, never a
 # directory. Antigravity writes runtime state beside config/mcp_config.json,
 # and a folded ~/.gemini/config link would put that state in the repo.

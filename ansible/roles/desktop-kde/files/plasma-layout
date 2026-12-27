@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""plasma-layout: put the managed panels on this Plasma desktop, or take them off.
+
+  plasma-layout apply --size laptop|wide [--force]
+                          replace every panel with the layout
+  plasma-layout restore   put the last saved panels back
+
+apply does nothing when the same layout is already on, so panels changed by
+hand, or put back with restore, stay until the layout itself changes; --force
+applies it anyway. Wallpapers are kept for
+every activity and screen. Managed by Ansible (roles/desktop-kde).
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser('~')
+CONFIG = f'{HOME}/.config'
+STATE = f'{HOME}/.local/state/plasma-layout'
+FILES = ('plasma-org.kde.plasma.desktop-appletsrc', 'plasmashellrc')
+GROUPS = f'{CONFIG}/plasma-layout/groups.json'
+TEMPLATE = '/usr/local/share/plasma-layout/layout.js'
+UNIT = 'plasma-plasmashell.service'
+DESKTOPS = ('org.kde.plasma.folder', 'org.kde.desktopcontainment')
+
+
+def blocks(text):
+    """The file as [header, body] pairs, in order."""
+    parts = re.split(r'(?m)^(?=\[)', text)
+    return [(p.split('\n', 1)[0], p) for p in parts if p.strip()]
+
+
+def only_desktops(text):
+    """The applets file without panels, trays and widgets: wallpapers stay."""
+    found = blocks(text)
+    keep = set()
+    for head, body in found:
+        m = re.fullmatch(r'\[Containments\]\[(\d+)\]', head)
+        plugin = re.search(r'(?m)^plugin=(.*)$', body)
+        if m and plugin and plugin[1] in DESKTOPS:
+            keep.add(m[1])
+    out = []
+    for head, body in found:
+        m = re.match(r'\[Containments\]\[(\d+)\]', head)
+        if m and (m[1] not in keep or '[Applets]' in head):
+            continue
+        out.append(body)
+    return ''.join(out)
+
+
+def no_panel_views(text):
+    """plasmashellrc without the size and hiding of panels that are gone."""
+    return ''.join(b for h, b in blocks(text)
+                   if not re.match(r'\[PlasmaViews\]\[Panel \d+\]', h))
+
+
+def script(size):
+    """The layout script, with the app groups and the size filled in."""
+    groups = json.load(open(GROUPS))
+    text = open(TEMPLATE).read()
+    return (text.replace('@GROUPS@', json.dumps(groups['groups']))
+            .replace('@PINNED@', json.dumps(groups['pinned']))
+            .replace('@LAPTOP@', 'true' if size == 'laptop' else 'false')
+            .replace('@COUNT@', str(len(groups['groups']))))
+
+
+def evaluate(js, timeout=30):
+    run = subprocess.run(
+        ['qdbus6', 'org.kde.plasmashell', '/PlasmaShell',
+         'org.kde.PlasmaShell.evaluateScript', js],
+        capture_output=True, text=True, timeout=timeout, check=False)
+    return run.stdout.strip() if run.returncode == 0 else ''
+
+
+def ready():
+    """Wait until Plasma answers scripts, for up to 40 seconds."""
+    end = time.time() + 40
+    while time.time() < end:
+        try:
+            if evaluate('print("ready")', 5) == 'ready':
+                time.sleep(2)
+                return True
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(0.5)
+    return False
+
+
+def stop():
+    subprocess.run(['systemctl', '--user', 'stop', UNIT], check=False)
+
+
+def start():
+    # systemd allows three starts a minute; clear the count first.
+    subprocess.run(['systemctl', '--user', 'reset-failed', UNIT], check=False)
+    subprocess.run(['systemctl', '--user', 'start', UNIT], check=True)
+
+
+def put_back(folder):
+    stop()
+    for name in FILES:
+        if os.path.exists(f'{folder}/{name}'):
+            shutil.copy2(f'{folder}/{name}', f'{CONFIG}/{name}')
+    start()
+
+
+def apply(size, force):
+    if not os.path.exists(GROUPS):
+        print(f'skipped: {GROUPS} is not there yet (dotfiles, package plasma)')
+        return 0
+    js = script(size)
+    digest = hashlib.sha256(js.encode()).hexdigest()
+    mark = f'{STATE}/applied'
+    if not force and os.path.exists(mark) and open(mark).read().strip() == digest:
+        print('unchanged')
+        return 0
+    active = subprocess.run(['systemctl', '--user', 'is-active', '-q', UNIT],
+                            check=False)
+    if active.returncode != 0:
+        print('skipped: Plasma is not running, so run this again after login')
+        return 0
+
+    folder = f'{STATE}/backups/{time.strftime("%Y-%m-%d_%H%M%S")}'
+    os.makedirs(folder)
+    stop()
+    try:
+        for name, trim in zip(FILES, (only_desktops, no_panel_views)):
+            path = f'{CONFIG}/{name}'
+            if os.path.exists(path):
+                shutil.copy2(path, f'{folder}/{name}')
+                text = trim(open(path).read())
+                with open(path, 'w') as f:
+                    f.write(text)
+        start()
+        answer = evaluate(js) if ready() else 'Plasma did not answer'
+    except Exception as error:  # whatever went wrong, the old panels return
+        answer = repr(error)
+    if answer.splitlines()[-1:] != ['layout ok']:
+        put_back(folder)
+        print(f'failed, the old panels are back: {answer}', file=sys.stderr)
+        return 1
+    with open(mark, 'w') as f:
+        f.write(digest + '\n')
+    print(f'applied, the old panels are saved in {folder}')
+    return 0
+
+
+def restore():
+    saved = sorted(os.listdir(f'{STATE}/backups')) if os.path.isdir(
+        f'{STATE}/backups') else []
+    if not saved:
+        print('nothing saved to restore', file=sys.stderr)
+        return 1
+    put_back(f'{STATE}/backups/{saved[-1]}')
+    print(f'restored the panels saved in {saved[-1]}')
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('action', choices=('apply', 'restore'))
+    parser.add_argument('--size', choices=('laptop', 'wide'), default='wide')
+    parser.add_argument('--force', action='store_true')
+    args = parser.parse_args()
+    return apply(args.size, args.force) if args.action == 'apply' else restore()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

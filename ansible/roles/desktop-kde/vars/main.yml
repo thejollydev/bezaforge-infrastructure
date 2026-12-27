@@ -1,0 +1,2 @@
+---
+desktop_kde_krohnkite_dir: "{{ workstation_home }}/.local/share/kwin/scripts/krohnkite"

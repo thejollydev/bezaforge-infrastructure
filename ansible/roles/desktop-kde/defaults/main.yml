@@ -5,3 +5,38 @@
 # The gnome-keyring package stays: Bitwarden, JetBrains Toolbox, Seahorse
 # and qtkeychain depend on it. Set per host (host_vars).
 kwallet_secret_service: false
+
+# The managed Plasma panels (#2182): app groups down the left edge and a
+# sidebar on the right, `laptop` (narrow, sidebar hidden until the pointer
+# reaches the right edge) or `wide` (sidebar always shown). `none` leaves the
+# host's panels alone. The groups and pinned apps are personal, so they are
+# in the private dotfiles, package `plasma`.
+plasma_layout_size: none
+
+# Krohnkite, automatic tiling for KWin (#2182). Released on Codeberg only;
+# its GitHub copy is archived. The checksum is of the file read and tried
+# on 2026-12-26.
+krohnkite: false
+krohnkite_version: 0.9.11.1
+krohnkite_checksum: sha256:161930160cd071f79f2825af647092fcddfe1845dea85e66588e2a5946fa64f3
+# The one activity whose windows tile, by name. Every other one is left as
+# plain Plasma.
+krohnkite_tiled_activity: ""
+# Its default keys that clash with Plasma's own, and what they become. Lock
+# Session, Peek at Desktop, the tile editor and the terminal keep theirs.
+# Moving the focus is Plasma's Meta+Alt+arrow, so Krohnkite's keys for it
+# stay for the three directions that do not clash.
+krohnkite_shortcuts:
+  - {name: KrohnkiteFocusRight, from: Meta+L, to: ""}
+  - {name: KrohnkiteDecrease, from: Meta+D, to: Meta+Shift+I}
+  - {name: KrohnkiteTileLayout, from: Meta+T, to: ""}
+  - {name: KrohnkiteSetMaster, from: Meta+Return, to: Meta+Shift+Return}
+krohnkite_settings:
+  # 8 pixels round every tile.
+  screenGapLeft: 8
+  screenGapRight: 8
+  screenGapTop: 8
+  screenGapBottom: 8
+  screenGapBetween: 8
+  # The calculator keeps its own size instead of filling a tile.
+  ignoreClass: org.kde.kcalc,kcalc

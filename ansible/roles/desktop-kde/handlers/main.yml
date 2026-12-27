@@ -1,0 +1,17 @@
+---
+# Krohnkite reads its settings only as it starts, so it is stopped first;
+# KWin then reads kwinrc again and starts every script that is on. An effect
+# is not started that way (tasks/krohnkite.yml), but does read its settings.
+# Without a desktop session there is nothing to tell: the next login reads
+# the files.
+- name: reload kwin
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      export XDG_RUNTIME_DIR=/run/user/$(id -u)
+      export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+      qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript krohnkite
+      qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure
+      qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect diminactive
+  changed_when: true
+  failed_when: false

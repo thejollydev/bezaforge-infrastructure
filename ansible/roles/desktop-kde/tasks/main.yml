@@ -92,3 +92,25 @@
     value: "0"
     no_extra_spaces: true
     mode: '0600'
+
+- name: Find the user's id for the desktop session
+  ansible.builtin.command: id -u {{ workstation_user }}
+  register: desktop_kde_uid
+  changed_when: false
+  check_mode: false
+
+- name: Tile one activity with Krohnkite
+  ansible.builtin.include_tasks:
+    file: krohnkite.yml
+    apply:
+      tags: desktop-kde
+  when: krohnkite | bool
+  tags: desktop-kde
+
+- name: Set up the managed panels
+  ansible.builtin.include_tasks:
+    file: plasma-layout.yml
+    apply:
+      tags: desktop-kde
+  when: plasma_layout_size != 'none'
+  tags: desktop-kde
