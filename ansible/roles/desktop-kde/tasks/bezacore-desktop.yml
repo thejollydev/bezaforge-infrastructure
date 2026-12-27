@@ -1,0 +1,98 @@
+---
+# The BezaCore desktop (#2182): KDE's own widgets in a top bar, a dock and a
+# sidebar, with a theme for each activity in dark and light. This file has the
+# settings and the panels. The theme, the wallpapers and the app groups are
+# private: they come from the dotfiles package `plasma`. main.yml runs this only
+# with that package in place and a desktop session to set up.
+# KDE turns light into dark by the sun at a place. The place is the city of
+# the host's time zone, from the system's own table, so no location is looked
+# up online or written here. It can be some minutes off; a better one, set in
+# System Settings under Day-Night Cycle, is left alone.
+- name: Take the sun's times from the time zone's city
+  become: false
+  ansible.builtin.script:
+    cmd: plasma-sun.py
+    executable: python3
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_sun
+  changed_when: "'set ' in desktop_kde_sun.stdout"
+
+- name: Set Plasma's looks, and light by day and dark by night
+  become: false
+  ansible.builtin.script:
+    cmd: plasma-settings.py {{ desktop_kde_settings | to_json | quote }}
+    executable: python3
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_set
+  changed_when: "'set ' in desktop_kde_set.stdout"
+  notify: reload KWin's settings
+
+# KDE's activity service ships this plugin turned off. It runs the files an
+# activity keeps in ~/.local/share/kactivitymanagerd/activities/<id>/activated
+# at each switch to it: here one, which puts on that activity's colours.
+- name: Run an activity's own files when it starts
+  become: false
+  ansible.builtin.command: >-
+    qdbus6 org.kde.ActivityManager /ActivityManager
+    org.kde.ActivityManager.Application.loadPlugin
+    org.kde.ActivityManager.RunApplication
+  environment: "{{ desktop_kde_session }}"
+  changed_when: false
+  failed_when: false
+  when: "'RunApplicationEnabled' in desktop_kde_set.stdout"
+
+# Only from another theme: after this KDE and the activity files choose.
+- name: Put the theme on
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      case $(kreadconfig6 --group KDE --key LookAndFeelPackage) in
+        {{ plasma_theme | splitext | first }}.*) exit 0 ;;
+      esac
+      plasma-apply-lookandfeel -a {{ plasma_theme }}-dark || exit 1
+      now=$(qdbus6 org.kde.ActivityManager /ActivityManager/Activities \
+        org.kde.ActivityManager.Activities.CurrentActivity)
+      for file in "$HOME/.local/share/kactivitymanagerd/activities/$now/activated/"*; do
+        [ ! -x "$file" ] || "$file"
+      done
+      echo themed
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_themed
+  changed_when: "'themed' in desktop_kde_themed.stdout"
+
+- name: Switch between light and dark by the sun
+  become: false
+  ansible.builtin.script:
+    cmd: plasma-settings.py {{ [['kdeglobals', 'KDE', 'AutomaticLookAndFeel', 'true']] | to_json | quote }}
+    executable: python3
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_auto
+  changed_when: "'set ' in desktop_kde_auto.stdout"
+
+- name: Create the layout's directory
+  ansible.builtin.file:
+    path: /usr/local/share/plasma-layout
+    state: directory
+    mode: '0755'
+
+- name: Install the layout
+  ansible.builtin.template:
+    src: plasma-layout.conf.j2
+    dest: /usr/local/share/plasma-layout/layout.conf
+    mode: '0644'
+
+- name: Install plasma-layout
+  ansible.builtin.copy:
+    src: plasma-layout
+    dest: /usr/local/bin/plasma-layout
+    mode: '0755'
+
+# It saves the panels it replaces under ~/.local/state/plasma-layout/backups
+# and puts them back by itself if the new ones do not stay up;
+# `plasma-layout restore` does it by hand.
+- name: Put the layout on the desktop
+  become: false
+  ansible.builtin.command: plasma-layout apply
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_layout
+  changed_when: desktop_kde_layout.stdout is match('applied')

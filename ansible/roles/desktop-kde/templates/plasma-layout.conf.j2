@@ -1,0 +1,187 @@
+{#
+  The managed panels (#2182): a bar along the top, a dock and a sidebar that
+  stay hidden until their key or the pointer at the edge. KDE's own widgets
+  only, in the form Plasma saves them. Ids count from 1; plasma-layout moves
+  them past those in use.
+#}
+[Wallpapers]
+{% for name, path in plasma_wallpapers.items() %}
+{{ name }}={{ path }}
+{% endfor %}
+
+[PlasmaViews][Panel 1]
+floating=1
+
+[PlasmaViews][Panel 1][Defaults]
+thickness=40
+
+[PlasmaViews][Panel 7]
+floating=1
+panelLengthMode=1
+panelVisibility=1
+
+[PlasmaViews][Panel 7][Defaults]
+thickness=54
+
+[PlasmaViews][Panel 18]
+floating=1
+panelVisibility=1
+
+[PlasmaViews][Panel 18][Defaults]
+thickness=400
+
+[Containments][1]
+formfactor=2
+lastScreen=0
+location=3
+plugin=org.kde.panel
+
+[Containments][1][Applets][2]
+plugin=org.kde.plasma.pager
+
+[Containments][1][Applets][2][Configuration][General]
+displayedText=0
+
+[Containments][1][Applets][3]
+plugin=org.kde.plasma.panelspacer
+
+[Containments][1][Applets][4]
+plugin=org.kde.plasma.digitalclock
+
+[Containments][1][Applets][4][Configuration][Appearance]
+customDateFormat=ddd d MMM
+dateDisplayFormat=1
+dateFormat=custom
+showDate=true
+
+[Containments][1][Applets][5]
+plugin=org.kde.plasma.panelspacer
+
+[Containments][1][Applets][6]
+plugin=org.kde.plasma.systemtray
+popupHeight=432
+popupWidth=432
+
+[Containments][1][General]
+AppletOrder=2;3;4;5;6
+
+[Containments][7]
+formfactor=2
+lastScreen=0
+location=4
+plugin=org.kde.panel
+
+[Containments][7][Applets][8]
+plugin=org.kde.plasma.kickoff
+
+[Containments][7][Applets][8][Configuration][General]
+icon=bezacore-menu
+
+{% for group in plasma_app_groups %}
+[Containments][7][Applets][{{ 100 + loop.index }}]
+plugin=org.kde.plasma.folder
+
+[Containments][7][Applets][{{ 100 + loop.index }}][Configuration]
+popupHeight={{ group.rows * 94 + 26 }}
+popupWidth={{ group.columns * 108 + 30 }}
+
+[Containments][7][Applets][{{ 100 + loop.index }}][Configuration][General]
+arrangement=0
+icon=bezacore-{{ group.name | lower }}
+iconSize=3
+labelMode=3
+labelText={{ group.name }}
+labelWidth=0
+popups=false
+previews=false
+sortMode=0
+textLines=1
+toolTips=false
+url=applications:/{{ group.menu | default(group.name) }}/
+useCustomIcon=true
+useTypeAhead=true
+viewMode=1
+
+[Containments][7][Applets][{{ 100 + loop.index }}][Shortcuts]
+global=Meta+Alt+{{ group.key }}
+
+{% endfor %}
+[Containments][7][Applets][16]
+plugin=org.kde.plasma.marginsseparator
+
+[Containments][7][Applets][17]
+plugin=org.kde.plasma.icontasks
+
+[Containments][7][Applets][17][Configuration][General]
+fill=false
+launchers=applications:google-chrome.desktop,applications:org.kde.dolphin.desktop,applications:eu.betterbird.Betterbird.desktop
+
+[Containments][7][General]
+AppletOrder=8;{% for group in plasma_app_groups %}{{ 100 + loop.index }};{% endfor %}16;17
+
+[Containments][7][Shortcuts]
+global=Meta+X
+
+[Containments][18]
+formfactor=3
+lastScreen=0
+location=6
+plugin=org.kde.panel
+
+[Containments][18][Applets][19]
+plugin=org.kde.plasma.grouping
+
+[Containments][18][Applets][19][Applets][20]
+plugin=org.kde.plasma.calendar
+
+[Containments][18][Applets][19][Applets][21]
+plugin=org.kde.plasma.notifications
+
+[Containments][18][Applets][19][Applets][22]
+plugin=org.kde.plasma.notes
+
+[Containments][18][Applets][19][Applets][22][Configuration][General]
+fontSize=10
+
+[Containments][18][Applets][23]
+plugin=org.kde.plasma.grouping
+
+[Containments][18][Applets][23][Applets][24]
+plugin=org.kde.plasma.volume
+
+[Containments][18][Applets][23][Applets][25]
+plugin=org.kde.plasma.mediacontroller
+
+[Containments][18][Applets][23][Applets][26]
+plugin=org.kde.plasma.clipboard
+
+[Containments][18][Applets][27]
+plugin=org.kde.plasma.systemmonitor
+
+[Containments][18][Applets][27][Configuration][Appearance]
+chartFace=org.kde.ksysguard.horizontalbars
+showTitle=false
+title=
+
+[Containments][18][Applets][27][Configuration][SensorColors]
+cpu/all/usage=3,146,185
+memory/physical/usedPercent=3,146,185
+gpu/all/usage=3,146,185
+disk/all/usedPercent=3,146,185
+
+[Containments][18][Applets][27][Configuration][SensorLabels]
+cpu/all/usage=Processor
+disk/all/usedPercent=Disk
+gpu/all/usage=Graphics
+memory/physical/usedPercent=Memory
+
+[Containments][18][Applets][27][Configuration][Sensors]
+highPrioritySensorIds=["cpu/all/usage","memory/physical/usedPercent","gpu/all/usage","disk/all/usedPercent"]
+lowPrioritySensorIds=[]
+totalSensors=["cpu/all/usage"]
+
+[Containments][18][General]
+AppletOrder=19;23;27
+
+[Containments][18][Shortcuts]
+global=Meta+S

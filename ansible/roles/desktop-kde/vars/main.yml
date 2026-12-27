@@ -3,3 +3,21 @@
 desktop_kde_session:
   XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
   DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
+
+# Plasma settings of the BezaCore desktop, each [file, group, key, value].
+desktop_kde_font: "-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+desktop_kde_settings:
+  - [kdeglobals, General, font, "Inter,10,{{ desktop_kde_font }}"]
+  - [kdeglobals, General, menuFont, "Inter,10,{{ desktop_kde_font }}"]
+  - [kdeglobals, General, toolBarFont, "Inter,10,{{ desktop_kde_font }}"]
+  - [kdeglobals, General, smallestReadableFont, "Inter,8,{{ desktop_kde_font }}"]
+  - [kdeglobals, WM, activeFont, "Inter,10,{{ desktop_kde_font | replace('400', '600') }}"]
+  - [kwinrc, Plugins, blurEnabled, "true"]
+  - [kwinrc, Effect-blur, BlurStrength, "11"]
+  - [kwinrc, Effect-blur, NoiseStrength, "2"]
+  - [kwinrc, org.kde.kdecoration2, BorderSize, None]
+  - [kwinrc, org.kde.kdecoration2, BorderSizeAuto, "false"]
+  # An app in a group starts without KDE asking what to do with its file.
+  # Dolphin reads this too, so opening a script there runs it.
+  - [kiorc, Executable scripts, behaviourOnLaunch, execute]
+  - [kactivitymanagerdrc, Plugins, org.kde.ActivityManager.RunApplicationEnabled, "true"]

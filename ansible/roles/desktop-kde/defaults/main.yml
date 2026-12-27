@@ -17,3 +17,28 @@ plasma_shortcuts: []
 # the keyboard's place on the screen is told by brightness and not by a hue.
 # A strength of 0 leaves the host's own setting alone.
 plasma_dim_inactive: 0
+
+# The BezaCore desktop (#2182, tasks/bezacore-desktop.yml): a slim bar on top,
+# a dock of app groups and a sidebar that stay hidden until their key, all
+# KDE's own widgets, with a theme of its own for each activity. It needs the
+# private dotfiles package `plasma`, which holds the theme and the groups.
+plasma_bezacore_desktop: false
+# The theme's name without -dark or -light; the part after the last dot is
+# the activity it belongs to.
+plasma_theme: dev.bezacore.labs
+# Wallpapers by activity name, under the home directory. An activity that is
+# not listed gets the first one.
+plasma_wallpapers:
+  BezaCore Labs: .local/share/wallpapers/BezaCoreLabs/
+  Personal: .local/share/wallpapers/BezaCorePersonal/
+# The groups in the dock, each opened by Meta+Alt and its key. `menu` is the
+# name in the app menu where it differs. Social is on M: Meta+Alt+S is KDE's
+# screen reader.
+plasma_app_groups:
+  - {name: AI, key: A, columns: 5, rows: 3}
+  - {name: Finance, key: F, columns: 3, rows: 2}
+  - {name: Code, key: C, columns: 4, rows: 3}
+  - {name: Work, key: W, columns: 4, rows: 2}
+  - {name: Social, key: M, columns: 4, rows: 3}
+  - {name: Games, key: G, columns: 3, rows: 2, menu: MyGames}
+  - {name: Tools, key: T, columns: 4, rows: 2}

@@ -74,6 +74,25 @@
     mode: '0755'
   when: "'agents' in dotfiles_packages"
 
+# KDE and other installers write into these too. Without them stow would link
+# the whole directory into the repository, as with ~/.agents above.
+- name: Make KDE's shared directories before stowing the plasma package
+  become: false
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/{{ item }}"
+    state: directory
+    mode: u+rwx
+  loop:
+    - .config/menus/applications-merged
+    - .local/share/color-schemes
+    - .local/share/desktop-directories
+    - .local/share/icons/hicolor/scalable/apps
+    - .local/share/kactivitymanagerd/activities
+    - .local/share/plasma/desktoptheme
+    - .local/share/plasma/look-and-feel
+    - .local/share/wallpapers
+  when: "'plasma' in dotfiles_packages"
+
 - name: Stow dotfiles packages
   become: false
   ansible.builtin.command:

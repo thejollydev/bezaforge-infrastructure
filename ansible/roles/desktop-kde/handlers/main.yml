@@ -11,3 +11,10 @@
       effects reconfigureEffect
   environment: "{{ desktop_kde_session }}"
   changed_when: true
+
+- name: reload KWin's settings
+  become: false
+  ansible.builtin.command: qdbus6 org.kde.KWin /KWin reconfigure
+  environment: "{{ desktop_kde_session }}"
+  changed_when: true
+  failed_when: false
