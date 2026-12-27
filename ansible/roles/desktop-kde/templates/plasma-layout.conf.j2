@@ -31,7 +31,7 @@ floatingApplets=1
 panelVisibility=1
 
 [PlasmaViews][Panel 18][Defaults]
-thickness=400
+thickness={{ plasma_sidebar_width }}
 
 [Containments][1]
 formfactor=2
@@ -89,20 +89,20 @@ icon=bezacore-menu
 plugin=org.kde.plasma.folder
 
 [Containments][7][Applets][{{ id }}][Configuration]
-popupHeight={{ group.rows * 94 + 26 }}
-popupWidth={{ group.columns * 108 + 30 }}
+popupHeight={{ group.rows * 80 + 40 }}
+popupWidth={{ group.columns * 76 + 30 }}
 
 [Containments][7][Applets][{{ id }}][Configuration][General]
 arrangement=0
 icon=bezacore-{{ group.name | lower }}
-iconSize=3
+iconSize=1
 labelMode=3
 labelText={{ group.name }}
 labelWidth=0
 popups=false
 previews=false
 sortMode=0
-textLines=1
+textLines=2
 toolTips=false
 url=applications:/{{ group.menu | default(group.name) }}/
 useCustomIcon=true
@@ -193,44 +193,36 @@ plugin=org.kde.plasma.grouping
 [Containments][18][Applets][20][Applets][21]
 plugin=org.kde.plasma.systemmonitor
 
+{# The display style is ours, in the dotfiles; it draws one glass per disk. #}
 [Containments][18][Applets][20][Applets][21][Configuration][Appearance]
-chartFace=org.kde.ksysguard.facegrid
+chartFace=dev.bezacore.resources
 showTitle=false
-title=This computer
-
-[Containments][18][Applets][20][Applets][21][Configuration][FaceGrid][Appearance]
-chartFace=org.kde.ksysguard.piechart
-
-[Containments][18][Applets][20][Applets][21][Configuration][FaceGrid][org.kde.ksysguard.piechart][General]
-rangeAuto=false
-rangeTo=100
-showLegend=true
-
-[Containments][18][Applets][20][Applets][21][Configuration][SensorColors]
-{% for sensor in ['cpu/all/usage', 'memory/physical/usedPercent', 'gpu/all/usage', 'disk/all/usedPercent'] %}
-{{ sensor }}=3,146,185
-{% endfor %}
+title=System
 
 [Containments][18][Applets][20][Applets][21][Configuration][SensorLabels]
-cpu/all/usage=Processor
-disk/all/usedPercent=Disk
-gpu/all/usage=Graphics
-memory/physical/usedPercent=Memory
+{% for disk in plasma_disks %}
+{{ disk.sensor }}={{ disk.name }}
+{% endfor %}
 
 [Containments][18][Applets][20][Applets][21][Configuration][Sensors]
-highPrioritySensorIds=["cpu/all/usage","memory/physical/usedPercent","gpu/all/usage","disk/all/usedPercent"]
+highPrioritySensorIds={{ plasma_disks | map(attribute='sensor') | list | to_json(separators=(',', ':')) }}
 lowPrioritySensorIds=[]
-totalSensors=["cpu/all/usage"]
+totalSensors=[]
 
-[Containments][18][Applets][20][Applets][21][Configuration][org.kde.ksysguard.facegrid][General]
-columnCount=2
-faceId=org.kde.ksysguard.piechart
+[Containments][18][Applets][20][Applets][21][Configuration][dev.bezacore.resources][General]
+coreStyle={{ plasma_core_style }}
 
 [Containments][18][Applets][20][Applets][22]
 plugin=org.kde.plasma.volume
 
 [Containments][18][Applets][20][Applets][23]
 plugin=org.kde.plasma.mediacontroller
+
+[Containments][18][Applets][20][Applets][28]
+plugin=org.kde.plasma.notes
+
+[Containments][18][Applets][20][Applets][28][Configuration][General]
+fontSize=10
 
 [Containments][18][Applets][24]
 plugin=org.kde.plasma.grouping
@@ -243,12 +235,6 @@ plugin=org.kde.plasma.notifications
 
 [Containments][18][Applets][24][Applets][27]
 plugin=org.kde.plasma.clipboard
-
-[Containments][18][Applets][24][Applets][28]
-plugin=org.kde.plasma.notes
-
-[Containments][18][Applets][24][Applets][28][Configuration][General]
-fontSize=10
 
 [Containments][18][General]
 AppletOrder=19;29;20;24

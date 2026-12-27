@@ -88,6 +88,7 @@
     - .local/share/desktop-directories
     - .local/share/icons/hicolor/scalable/apps
     - .local/share/kactivitymanagerd/activities
+    - .local/share/ksysguard/sensorfaces
     - .local/share/plasma/desktoptheme
     - .local/share/plasma/look-and-feel
     - .local/share/wallpapers

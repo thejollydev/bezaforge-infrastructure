@@ -46,6 +46,15 @@ plasma_app_groups:
 # dotfiles package under ~/.local/share/bezacore-dock.
 plasma_dock_apps: [browser, files, mail, terminal]
 
+# The sidebar's width in pixels, before the screen's own scaling.
+plasma_sidebar_width: 310
+# A glass for each disk, by the sensor KDE's System Monitor has for it. Only a
+# mounted disk has a figure.
+plasma_disks:
+  - {name: Disk, sensor: disk/all/usedPercent}
+# How the processor's cores are drawn: 0 honeycomb, 1 columns, 2 history.
+plasma_core_style: 0
+
 # The computer's own icons in the sidebar's first row, always shown.
 plasma_tray_system:
   - org.kde.plasma.networkmanagement
