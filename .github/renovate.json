@@ -28,16 +28,16 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "VueTorrent, the qBittorrent web UI roles/seedbox downloads from its GitHub release. A bare version string, so no built-in manager sees it. The role checks the zip against seedbox_vuetorrent_sha256, which must be updated in the same PR (the release API lists each asset's sha256): a bump without it fails the deploy rather than serving an unchecked file.",
+      "description": "VueTorrent, the qBittorrent web UI roles/seedbox downloads from its GitHub release. A bare version string, so no built-in manager sees it. The role checks the zip against seedbox_vuetorrent_sha256, so the version and the checksum are matched as one string and move together: the github-release-attachments datasource finds the asset whose sha256 is the recorded one and hashes the same asset in the new release. The two lines must stay next to each other, in this order. If the recorded checksum matches no asset of the recorded version, Renovate keeps it as it is, so a wrong one is not repaired. Until 2026-12-27 only the version was matched: #812 moved it to v2.40.0 on v2.38.0's checksum and merged itself, and the fleet update failed at the download.",
       "managerFilePatterns": [
         "/^ansible/roles/seedbox/defaults/main\\.ya?ml$/"
       ],
       "matchStrings": [
-        "seedbox_vuetorrent_version:\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+        "seedbox_vuetorrent_version:\\s+(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\nseedbox_vuetorrent_sha256:\\s+(?<currentDigest>[a-f0-9]{64})"
       ],
-      "autoReplaceStringTemplate": "seedbox_vuetorrent_version: {{{newValue}}}",
+      "autoReplaceStringTemplate": "seedbox_vuetorrent_version: {{{newValue}}}\nseedbox_vuetorrent_sha256: {{{newDigest}}}",
       "depNameTemplate": "VueTorrent/VueTorrent",
-      "datasourceTemplate": "github-releases",
+      "datasourceTemplate": "github-release-attachments",
       "versioningTemplate": "semver"
     },
     {
