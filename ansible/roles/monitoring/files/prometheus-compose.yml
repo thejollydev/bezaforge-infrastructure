@@ -94,6 +94,22 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
+    # Collect at the pace Prometheus reads, and only what is read (#2203).
+    # By default cAdvisor walks every cgroup on the host once a second, and
+    # sizes container filesystems, for a scrape that comes every 15 s. That
+    # was the largest CPU user on forge-ops, and its bursts took the
+    # package from 44 to 88 °C several times a minute.
+    # - 15s for both intervals, not a longer maximum: dashboards use
+    #   rate(...[1m]), which needs several samples a minute.
+    # - docker_only keeps the containers and the root cgroup (id="/").
+    # - disable_metrics replaces cAdvisor's default list, so the defaults
+    #   are repeated; disk and diskIO are the additions. No dashboard or
+    #   alert reads a container_fs_* or container_blkio_* metric.
+    command:
+      - '--housekeeping_interval=15s'
+      - '--max_housekeeping_interval=15s'
+      - '--docker_only=true'
+      - '--disable_metrics=advtcp,cpu_topology,cpuset,disk,diskIO,hugetlb,memory_numa,process,referenced_memory,resctrl,sched,tcp,udp'
     networks:
       - bezaforge-net
 
