@@ -2,8 +2,8 @@
 # ansible-lint config for BezaForge IaC.
 # We run the full default rule set. Genuine findings are FIXED, not
 # suppressed — the only two skips below are deliberate repo conventions
-# that conflict with cosmetic rules. CI installs the collections from
-# ansible/requirements.yml first, so syntax-check resolves every module.
+# that conflict with cosmetic rules. CI installs the collections
+# first (.github/workflows/ci.yml), so syntax-check resolves every module.
 
 exclude_paths:
   - .github/

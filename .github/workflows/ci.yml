@@ -73,6 +73,15 @@ jobs:
     # (the syntax-check rule is core + unskippable), so a separate syntax
     # job would be redundant. Collections are installed first so module
     # resolution succeeds.
+    #
+    # They do not come from galaxy.ansible.com: it answered 503 for all of
+    # 2026-12-27, and every run failed before linting anything. The `ansible`
+    # package on PyPI carries community.general, community.docker and
+    # ansible.posix; kewlfft.aur is not in it and comes from its repository.
+    # A collection added to ansible/requirements.yml that is not in the
+    # package needs a line here too, or the lint says it cannot resolve it.
+    # `--offline` keeps ansible-lint from asking Galaxy itself. The three
+    # versions belong together: `ansible` names the ansible-core it needs.
     name: ansible-lint
     runs-on: ubuntu-latest
     steps:
@@ -80,7 +89,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - run: pip install ansible-lint==26.4.0 ansible-core==2.21.0
-      - run: ansible-galaxy collection install -r ansible/requirements.yml
-      - run: ansible-lint
+      - run: pip install ansible-lint==26.11.1 ansible-core==2.22.1 ansible==15.1.0
+      - run: ansible-galaxy collection install --no-deps git+https://github.com/kewlfft/ansible-aur.git,v0.13.0
+      - run: ansible-lint --offline
         working-directory: ansible
