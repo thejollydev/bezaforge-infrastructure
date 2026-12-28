@@ -384,6 +384,11 @@ health_expected_containers:
 # 6.12.122 at the time.
 kernel_pin_version: ""
 
+# Restart by itself when the kernel fails (#1398). On 2026-12-12 and
+# 2026-12-27 an oops left the host half-running, answering pings with its
+# services down, until somebody held the power button.
+crash_restart_enabled: true
+
 # git-mirror-sync: GitHub's main copied to GitLab and Gitea. Account names
 # and tokens are vaulted; until they are there, the role installs nothing.
 # The shape of each is in roles/git-mirror-sync/defaults/main.yml.

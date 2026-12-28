@@ -1,0 +1,70 @@
+---
+# See defaults/main.yml.
+
+- name: Restart the host when its kernel fails
+  when: crash_restart_enabled | bool
+  block:
+
+    - name: Turn an oops into a panic, and a panic into a restart
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: "{{ crash_restart_sysctl_file }}"
+        sysctl_set: true
+        state: present
+      loop:
+        - { name: kernel.panic_on_oops, value: "1" }
+        - { name: kernel.panic, value: "{{ crash_restart_panic_seconds }}" }
+
+    - name: Look for a hardware watchdog
+      ansible.builtin.stat:
+        path: /dev/watchdog0
+      register: crash_restart_device
+
+    - name: FAIL if the host has no hardware watchdog
+      ansible.builtin.assert:
+        that: crash_restart_device.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} has no /dev/watchdog0, so systemd would
+          accept the setting and guard nothing. Check that the chipset's
+          driver (iTCO_wdt on Intel) is loaded.
+        quiet: true
+
+    - name: Create systemd's drop-in directory
+      ansible.builtin.file:
+        path: "{{ crash_restart_systemd_dropin | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Have systemd feed the hardware watchdog
+      ansible.builtin.copy:
+        dest: "{{ crash_restart_systemd_dropin }}"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Written by roles/crash-restart. Do not edit by hand.
+          [Manager]
+          RuntimeWatchdogSec={{ crash_restart_watchdog_seconds }}
+      notify: crash-restart re-execute systemd
+
+    - name: Flush handlers so the watchdog is running before it is checked
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read the watchdog's state from the kernel
+      ansible.builtin.command:
+        cmd: cat /sys/class/watchdog/watchdog0/state /sys/class/watchdog/watchdog0/timeout
+      register: crash_restart_state
+      changed_when: false
+      check_mode: false
+
+    - name: FAIL if the watchdog is not armed with the timeout asked for
+      ansible.builtin.assert:
+        that: crash_restart_state.stdout_lines == ['active', crash_restart_watchdog_seconds | string]
+        fail_msg: >-
+          watchdog0 reports {{ crash_restart_state.stdout_lines | join(', ') }},
+          not active, {{ crash_restart_watchdog_seconds }}.
+        quiet: true
+      when: not ansible_check_mode
