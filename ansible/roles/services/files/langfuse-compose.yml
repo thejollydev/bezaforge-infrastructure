@@ -91,7 +91,7 @@ x-langfuse-common-env: &langfuse-common-env
 
 services:
   langfuse-web:
-    image: langfuse/langfuse:4.101.0@sha256:4992628a2ba61e49224819c66a7de2aac7a0c7255ee51e1023ee492480ca0a47
+    image: langfuse/langfuse:4.105.0@sha256:e624f3c74093c8c3824adae1e2aca9e671f4a570fd77a514b83702ae8322a2b7
     container_name: langfuse-web
     restart: unless-stopped
     depends_on: &langfuse-backends
@@ -124,7 +124,7 @@ services:
       - "traefik.http.services.langfuse.loadbalancer.server.port=3000"
 
   langfuse-worker:
-    image: langfuse/langfuse-worker:4.101.0@sha256:870d9eda1a14f7667a13c2078a966a5968e932ac156f23651737d488a7729a85
+    image: langfuse/langfuse-worker:4.105.0@sha256:7f25047285bf1dc7f3e76bcf58cf96f8875543499595a4440819983f0d09823a
     container_name: langfuse-worker
     restart: unless-stopped
     depends_on: *langfuse-backends
