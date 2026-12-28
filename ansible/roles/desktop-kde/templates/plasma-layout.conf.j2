@@ -1,0 +1,309 @@
+{#
+  The managed panels (#2182): a bar along the top, a dock, and a sidebar that
+  stays hidden until its key or the pointer at the edge. KDE's own widgets
+  only, in the form Plasma saves them. Ids count from 1; plasma-layout moves
+  them past those in use.
+
+  The dock spans the screen and is always there. Plasma lets it float on a
+  free desktop and snaps it to the edge when a window comes near.
+
+  Each further screen has a bar and a dock of its own, with its ids 1000 higher.
+  The keys and the sticky note are the main screen's: a key opens one thing, and
+  two notes on one file would overwrite each other.
+#}
+[Wallpapers]
+{% for name, path in plasma_wallpapers.items() %}
+{{ name }}={{ path }}
+{% endfor %}
+
+[Desktops]
+widgetsOff={{ plasma_desktop_widgets_off | join(',') }}
+
+[PlasmaViews][Panel 1]
+floating=0
+floatingApplets=1
+
+[PlasmaViews][Panel 1][Defaults]
+thickness=40
+
+[PlasmaViews][Panel 7]
+floating=1
+
+[PlasmaViews][Panel 7][Defaults]
+thickness=40
+
+{% for more in range(1000, 1000 * plasma_screens, 1000) %}
+[PlasmaViews][Panel {{ more + 1 }}]
+floating=0
+floatingApplets=1
+
+[PlasmaViews][Panel {{ more + 1 }}][Defaults]
+thickness=40
+
+[PlasmaViews][Panel {{ more + 7 }}]
+floating=1
+
+[PlasmaViews][Panel {{ more + 7 }}][Defaults]
+thickness=40
+
+{% endfor %}
+[PlasmaViews][Panel 18]
+floating=1
+floatingApplets=1
+panelOpacity=2
+panelVisibility=1
+
+[PlasmaViews][Panel 18][Defaults]
+thickness={{ plasma_sidebar_width }}
+
+{% for more in range(0, 1000 * plasma_screens, 1000) %}
+{% set base = more + 100 %}
+[Containments][{{ more + 1 }}]
+formfactor=2
+lastScreen={{ more // 1000 }}
+location=3
+plugin=org.kde.panel
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 2 }}]
+plugin=org.kde.plasma.appmenu
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 3 }}]
+plugin=org.kde.plasma.panelspacer
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 4 }}]
+plugin=org.kde.plasma.pager
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 4 }}][Configuration][General]
+displayedText=2
+{% if plasma_screens > 1 %}
+showOnlyCurrentScreen=true
+{% endif %}
+showWindowOutlines=false
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 5 }}]
+plugin=org.kde.plasma.panelspacer
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 6 }}]
+plugin=org.kde.plasma.digitalclock
+
+[Containments][{{ more + 1 }}][Applets][{{ more + 6 }}][Configuration][Appearance]
+autoFontAndSize=false
+customDateFormat=ddd d MMM
+dateDisplayFormat=1
+dateFormat=custom
+fontFamily=Inter
+fontSize=10
+fontWeight=500
+showDate=true
+
+[Containments][{{ more + 1 }}][General]
+AppletOrder={{ range(more + 2, more + 7) | join(';') }}
+
+[Containments][{{ more + 7 }}]
+formfactor=2
+lastScreen={{ more // 1000 }}
+location=4
+plugin=org.kde.panel
+
+[Containments][{{ more + 7 }}][Applets][{{ base }}]
+plugin=org.kde.plasma.kickoff
+
+[Containments][{{ more + 7 }}][Applets][{{ base }}][Configuration][General]
+icon=bezacore-menu
+
+{% for group in plasma_app_groups %}
+{% set id = base + loop.index %}
+[Containments][{{ more + 7 }}][Applets][{{ id }}]
+plugin=org.kde.plasma.folder
+
+[Containments][{{ more + 7 }}][Applets][{{ id }}][Configuration]
+popupHeight={{ group.rows * 80 + 40 }}
+popupWidth={{ group.columns * 76 + 30 }}
+
+[Containments][{{ more + 7 }}][Applets][{{ id }}][Configuration][General]
+arrangement=0
+icon=bezacore-{{ group.name | lower }}
+iconSize=1
+labelMode=3
+labelText={{ group.name }}
+labelWidth=0
+popups=false
+previews=false
+sortMode=0
+textLines=2
+toolTips=false
+url=applications:/{{ group.menu | default(group.name) }}/
+useCustomIcon=true
+useTypeAhead=true
+viewMode=1
+
+{% if not more %}
+[Containments][{{ more + 7 }}][Applets][{{ id }}][Shortcuts]
+global=Meta+Alt+{{ group.key }}
+
+{% endif %}
+{% endfor %}
+{% for app in plasma_dock_apps %}
+[Containments][{{ more + 7 }}][Applets][{{ base + 20 + loop.index }}]
+plugin=org.kde.plasma.icon
+
+[Containments][{{ more + 7 }}][Applets][{{ base + 20 + loop.index }}][Configuration]
+localPath={{ workstation_home }}/.local/share/bezacore-dock/{{ app }}.desktop
+url=file://{{ workstation_home }}/.local/share/bezacore-dock/{{ app }}.desktop
+
+{% endfor %}
+{% for id in [base + 40, base + 41] %}
+[Containments][{{ more + 7 }}][Applets][{{ id }}]
+plugin=org.kde.plasma.panelspacer
+
+{% endfor %}
+[Containments][{{ more + 7 }}][Applets][{{ base + 42 }}]
+plugin=org.kde.plasma.icontasks
+
+[Containments][{{ more + 7 }}][Applets][{{ base + 42 }}][Configuration][General]
+fill=false
+iconSpacing=0
+launchers=
+
+{% if not more %}
+{#
+  The sticky note is here and not in the sidebar: Plasma keeps the keyboard
+  from a panel that the pointer opened, and in the sidebar the widget has no
+  icon. From here it is an icon with a pop-up that takes typing. The theme
+  draws "translucent" in the activity's colours. A fixed id, so the note stays
+  when the layout is applied again.
+#}
+[Containments][{{ more + 7 }}][Applets][{{ base + 43 }}]
+plugin=org.kde.plasma.notes
+
+[Containments][{{ more + 7 }}][Applets][{{ base + 43 }}][Configuration]
+popupHeight=300
+popupWidth=320
+
+[Containments][{{ more + 7 }}][Applets][{{ base + 43 }}][Configuration][General]
+color=translucent
+fontSize=11
+noteId=bezacore-sidebar
+
+{% endif %}
+{# Open apps sit in the middle, with half of the icons on each side. #}
+{% set half = (plasma_app_groups | length + 1) // 2 %}
+{% set apps = (plasma_dock_apps | length + 1) // 2 %}
+{% set left = range(base, base + half) | list + range(base + 21, base + 21 + apps) | list %}
+{% set right = range(base + 21 + apps, base + 21 + plasma_dock_apps | length) | list
+             + ([base + 43] if not more else []) + range(base + half, base + 1 + plasma_app_groups | length) | list %}
+[Containments][{{ more + 7 }}][General]
+AppletOrder={{ (left + [base + 40, base + 42, base + 41] + right) | join(';') }}
+
+{% if not more %}
+[Containments][{{ more + 7 }}][Shortcuts]
+global=Meta+X
+
+{% endif %}
+{% endfor %}
+[Containments][18]
+formfactor=3
+lastScreen=0
+location=6
+plugin=org.kde.panel
+
+{#
+  Two trays, so the icons come in rows: the computer's own first, then those
+  of apps. Nothing sits behind an arrow: Plasma shows one for every icon that
+  is on but idle, so an icon here is always shown or off. Plasma turns on a
+  widget it does not know, which is why the ones that are off are named too.
+#}
+{% set off = [
+  'org.kde.kdeconnect', 'org.kde.kscreen', 'org.kde.kupapplet',
+  'org.kde.merkuro.contact.applet', 'org.kde.plasma.clipboard',
+  'org.kde.plasma.devicenotifier', 'org.kde.plasma.dwellclicker',
+  'org.kde.plasma.kclock_1x2', 'org.kde.plasma.keyboardindicator',
+  'org.kde.plasma.keyboardlayout', 'org.kde.plasma.manage-inputmethod',
+  'org.kde.plasma.mediacontroller', 'org.kde.plasma.notifications',
+  'org.kde.plasma.printmanager', 'org.kde.plasma.vault',
+  'org.kde.plasma.weather'] %}
+[Containments][18][Applets][19]
+plugin=org.kde.plasma.systemtray
+
+[Containments][18][Applets][19][General]
+extraItems={{ plasma_tray_system | join(',') }}
+shownItems={{ plasma_tray_system | join(',') }}
+knownItems={{ (plasma_tray_system + off) | join(',') }}
+disabledStatusNotifiers={{ (plasma_tray_apps + plasma_tray_apps_extra) | join(',') }}
+iconSpacing=1
+reverseIconOrder=true
+
+[Containments][18][Applets][29]
+plugin=org.kde.plasma.systemtray
+
+[Containments][18][Applets][29][General]
+extraItems=
+knownItems={{ (plasma_tray_system + off) | join(',') }}
+showAllItems=true
+
+[Containments][18][Applets][20]
+plugin=org.kde.plasma.grouping
+
+[Containments][18][Applets][20][Applets][21]
+plugin=org.kde.plasma.systemmonitor
+
+{# The display style is ours, in the dotfiles: a tab for each machine. #}
+[Containments][18][Applets][20][Applets][21][Configuration][Appearance]
+chartFace=dev.bezacore.resources
+showTitle=false
+title=System
+
+[Containments][18][Applets][20][Applets][21][Configuration][Sensors]
+highPrioritySensorIds=[]
+lowPrioritySensorIds=[]
+totalSensors=[]
+
+[Containments][18][Applets][20][Applets][21][Configuration][dev.bezacore.resources][General]
+coreStyle={{ plasma_core_style }}
+disks={% for disk in plasma_disks %}{{ disk.sensor }}={{ disk.name }}{{ ',' if not loop.last }}{% endfor %}
+
+thisName={{ plasma_this_machine }}
+{% if plasma_this_instance %}
+thisInstance={{ plasma_this_instance }}
+{% endif %}
+machines={% for machine in plasma_machines %}{{ machine.instance }}={{ machine.name }}{{ ',' if not loop.last }}{% endfor %}
+
+machinesUrl={{ plasma_machines_url }}
+
+[Containments][18][Applets][20][Applets][22]
+plugin=org.kde.plasma.volume
+
+[Containments][18][Applets][20][Applets][23]
+plugin=org.kde.plasma.mediacontroller
+
+[Containments][18][Applets][24]
+plugin=org.kde.plasma.grouping
+
+[Containments][18][Applets][24][Applets][25]
+plugin=org.kde.plasma.systemmonitor
+
+{# The other display style of ours: a small month over what is planned. #}
+[Containments][18][Applets][24][Applets][25][Configuration][Appearance]
+chartFace=dev.bezacore.agenda
+showTitle=false
+title=Calendar
+
+[Containments][18][Applets][24][Applets][25][Configuration][Sensors]
+highPrioritySensorIds=[]
+lowPrioritySensorIds=[]
+totalSensors=[]
+
+[Containments][18][Applets][24][Applets][25][Configuration][dev.bezacore.agenda][General]
+plugins={{ plasma_calendar_plugins | join(',') }}
+
+[Containments][18][Applets][24][Applets][26]
+plugin=org.kde.plasma.notifications
+
+[Containments][18][Applets][24][Applets][27]
+plugin=org.kde.plasma.clipboard
+
+[Containments][18][General]
+AppletOrder=19;29;20;24
+
+[Containments][18][Shortcuts]
+global=Meta+S

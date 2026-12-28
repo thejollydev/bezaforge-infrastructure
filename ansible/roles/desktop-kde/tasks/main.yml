@@ -92,3 +92,80 @@
     value: "0"
     no_extra_spaces: true
     mode: '0600'
+
+- name: Find the user's id for the desktop session
+  ansible.builtin.command: id -u {{ workstation_user }}
+  register: desktop_kde_uid
+  changed_when: false
+  check_mode: false
+
+- name: Ask the desktop session for its display  # noqa: command-instead-of-module
+  become: false
+  ansible.builtin.command: systemctl --user show-environment
+  environment: "{{ desktop_kde_bus }}"
+  register: desktop_kde_env
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Dim the windows that are not in use
+  become: false
+  community.general.ini_file:
+    path: "{{ workstation_home }}/.config/kwinrc"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: '0600'
+  loop:
+    - {section: Plugins, option: diminactiveEnabled, value: "true"}
+    - {section: Effect-diminactive, option: Strength, value: "{{ plasma_dim_inactive }}"}
+  loop_control:
+    label: "{{ item.option }}"
+  when: plasma_dim_inactive > 0
+  notify: reload the dimming
+
+# Plasma holds the keys itself and writes them to its file, so they are
+# changed through it. With no desktop session the script changes nothing and
+# says so: run this again after a login.
+- name: Set the keys for Plasma's own actions
+  become: false
+  ansible.builtin.script:
+    cmd: plasma-shortcuts.py {{ plasma_shortcuts | to_json | quote }}
+    executable: python3
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_shortcuts
+  changed_when: "'set ' in desktop_kde_shortcuts.stdout"
+  when: plasma_shortcuts | length > 0
+
+# The dotfiles role comes later in the play, so on a new machine the theme is
+# there only from the second run, after a login. The same goes for a display
+# style the layout names: Plasma looks for it only as it starts, and shows an
+# empty tab without a word if it comes later (2026-12-27).
+- name: Check what the BezaCore desktop needs
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      [ -e "$HOME/.local/share/plasma/look-and-feel/{{ plasma_theme }}-dark/metadata.json" ] || echo "no theme"
+      for face in {{ desktop_kde_faces | join(' ') }}; do
+        [ -e "$HOME/.local/share/ksysguard/sensorfaces/$face/metadata.json" ] || echo "no display style $face"
+      done
+      systemctl --user -q is-active plasma-plasmashell.service || echo "no desktop session"
+  environment: "{{ desktop_kde_session }}"
+  register: desktop_kde_missing
+  changed_when: false
+  check_mode: false
+  when: plasma_bezacore_desktop | bool
+
+- name: Say why the BezaCore desktop is left out
+  ansible.builtin.debug:
+    msg: "Left out: {{ desktop_kde_missing.stdout_lines | join(', ') }}. Run this again after the dotfiles role and a login."
+  when:
+    - plasma_bezacore_desktop | bool
+    - desktop_kde_missing.stdout | length > 0
+
+- name: Set up the BezaCore desktop
+  ansible.builtin.import_tasks: bezacore-desktop.yml
+  when:
+    - plasma_bezacore_desktop | bool
+    - desktop_kde_missing.stdout | length == 0

@@ -50,12 +50,12 @@
 #
 # A machine that serves the fleet sets node_exporter_textfile_only: false
 # and gets the standard collectors plus systemd's, as forge-hypervisor had
-# from Debian's package. forge-station does: it took over the pools and
-# their jobs (#1967), and the "Systemd Unit Failed" alert is what reports a
-# failed backup, snapshot or Drive copy there. Its roles/workstation-firewall
-# limits 9100 to Prometheus and the management VLAN, so the extra metrics
-# reach nothing else. The directory must match
-# networking_dns_monitor_metric_file in roles/networking.
+# from Debian's package, and drm's for the load and memory of an AMD card.
+# forge-station does: it took over the pools and their jobs (#1967), and the
+# "Systemd Unit Failed" alert is what reports a failed backup, snapshot or
+# Drive copy there. Its roles/workstation-firewall limits 9100 to Prometheus
+# and the management VLAN, so the extra metrics reach nothing else. The
+# directory must match networking_dns_monitor_metric_file in roles/networking.
 - name: Configure prometheus-node-exporter's collectors
   ansible.builtin.copy:
     dest: /etc/conf.d/prometheus-node-exporter
@@ -71,7 +71,7 @@
           '--collector.textfile.directory=/var/lib/prometheus/node-exporter',
           '--web.disable-exporter-metrics']
          if node_exporter_textfile_only | default(true) | bool else
-         ['--collector.systemd',
+         ['--collector.systemd', '--collector.drm',
           '--collector.textfile.directory=/var/lib/prometheus/node-exporter'] }}
   register: services_node_exporter_conf
   when: node_exporter | bool

@@ -1,0 +1,20 @@
+---
+# KWin starts an effect named in kwinrc only at login, so in a running
+# session it is loaded here. Without a session the next login reads the file.
+- name: reload the dimming
+  become: false
+  ansible.builtin.shell:
+    cmd: |
+      effects() { qdbus6 org.kde.KWin /Effects "org.kde.kwin.Effects.$1" diminactive; }
+      [ -n "$(effects isEffectLoaded)" ] || exit 0
+      effects loadEffect
+      effects reconfigureEffect
+  environment: "{{ desktop_kde_session }}"
+  changed_when: true
+
+- name: reload KWin's settings
+  become: false
+  ansible.builtin.command: qdbus6 org.kde.KWin /KWin reconfigure
+  environment: "{{ desktop_kde_session }}"
+  changed_when: true
+  failed_when: false

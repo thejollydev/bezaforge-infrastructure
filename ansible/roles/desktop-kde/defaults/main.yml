@@ -5,3 +5,111 @@
 # The gnome-keyring package stays: Bitwarden, JetBrains Toolbox, Seahorse
 # and qtkeychain depend on it. Set per host (host_vars).
 kwallet_secret_service: false
+
+# Keys for Plasma's own actions (#2182), each {component, action, keys}, set
+# in the running desktop session. They are taken in order, so an action that
+# gives up a key comes before the one that gets it. Any action not listed
+# keeps the keys it has. `component` and `action` are the group and the name
+# in ~/.config/kglobalshortcutsrc. A component that ends in .desktop is a
+# program with a key of its own, and `action` is only its name in the list.
+plasma_shortcuts: []
+
+# Dim Inactive, a KWin effect, darkens every window but the one in use, so
+# the keyboard's place on the screen is told by brightness and not by a hue.
+# A strength of 0 leaves the host's own setting alone.
+plasma_dim_inactive: 0
+
+# The BezaCore desktop (#2182, tasks/bezacore-desktop.yml): a slim bar on top,
+# a dock of app groups and a sidebar that stay hidden until their key, all
+# KDE's own widgets, with a theme of its own for each activity. It needs the
+# private dotfiles package `plasma`, which holds the theme and the groups.
+plasma_bezacore_desktop: false
+# The theme's name without -dark or -light; the part after the last dot is
+# the activity it belongs to.
+plasma_theme: dev.bezacore.blue
+# Wallpapers by activity name, under the home directory. An activity that is
+# not listed gets the first one.
+plasma_wallpapers:
+  Blue: .local/share/wallpapers/BezaCoreBlue/
+  Red: .local/share/wallpapers/BezaCoreRed/
+# Names for activities that exist, by id. KDE makes the ids.
+plasma_activities: {}
+# Ids of activities to remove, with their desktops.
+plasma_activities_gone: []
+# How many screens get a top bar and a dock. The first is the main screen, which
+# alone has the sidebar, the sticky note and the keys.
+plasma_screens: 1
+# The groups in the dock, each opened by Meta+Alt and its key. `menu` is the
+# name in the app menu where it differs. Social is on M: Meta+Alt+S is KDE's
+# screen reader.
+plasma_app_groups:
+  - {name: AI, key: A, columns: 5, rows: 3}
+  - {name: Finance, key: F, columns: 3, rows: 2}
+  - {name: Code, key: C, columns: 4, rows: 3}
+  - {name: Work, key: W, columns: 4, rows: 2}
+  - {name: Social, key: M, columns: 4, rows: 3}
+  - {name: Games, key: G, columns: 3, rows: 2, menu: MyGames}
+  - {name: Tools, key: T, columns: 4, rows: 2}
+# The everyday apps beside the groups, each a file of that name in the
+# dotfiles package under ~/.local/share/bezacore-dock. The first half, the
+# larger one of an odd number, is on the left; the sticky note comes after the
+# last.
+plasma_dock_apps: [browser, files, terminal, mail, obsidian]
+# Widgets to take off the wallpaper of every activity when the layout is put
+# on, by plugin id. Those named here show what the sidebar shows.
+plasma_desktop_widgets_off:
+  - org.kde.plasma.systemmonitor.cpu
+  - org.kde.plasma.systemmonitor.cpucore
+  - org.kde.plasma.systemmonitor.memory
+  - org.kde.plasma.systemmonitor.net
+
+# The sidebar's width in pixels, before the screen's own scaling.
+plasma_sidebar_width: 310
+# A glass for each of this computer's disks, by the sensor KDE's System Monitor
+# has for it. Only a mounted disk has a figure.
+plasma_disks:
+  - {name: System, sensor: disk/all/usedPercent}
+# The resources have a tab for this machine, under this name, and one for each
+# of the others, with all their disks. Those figures come from Prometheus at
+# this address, asked for only while the sidebar is open; `instance` is the
+# name the machine has there.
+plasma_this_machine: This one
+plasma_machines: []
+# This machine's own name in Prometheus, where its disks should come from there:
+# KDE's sensors leave ZFS out.
+plasma_this_instance: ""
+plasma_machines_url: https://prometheus.bezaforge.dev
+# KDE's calendar plugins that fill the sidebar's calendar. pimevents has the
+# calendars of KDE's accounts, a Google account among them.
+plasma_calendar_plugins: [pimevents]
+# How the processor's cores are drawn: 0 honeycomb, 1 columns, 2 history.
+plasma_core_style: 1
+
+# The computer's own icons in the sidebar's first row, always shown.
+plasma_tray_system:
+  - org.kde.plasma.networkmanagement
+  - org.kde.plasma.battery
+  - org.kde.plasma.volume
+  - org.kde.plasma.bluetooth
+  - org.kde.plasma.brightness
+  - org.kde.plasma.cameraindicator
+
+# Tray icons that belong to apps, by the id each app gives itself. The sidebar
+# shows them in a row of their own; an app not named here is in both rows.
+plasma_tray_apps:
+  - Antigravity_status_icon_1
+  - Betterbird-systray-icon
+  - CherryStudio_status_icon_1
+  - Claude_status_icon_1
+  - Insync
+  - KMix
+  - KRDP Server_krdpserver
+  - Syncthing Tray
+  - chrome_status_icon_1
+  - chrome_status_icon_1@ChatGPT
+  - chrome_status_icon_1@chrome
+  - discord
+  - steam
+  - toolbox
+# The same, for apps that only one machine has.
+plasma_tray_apps_extra: []

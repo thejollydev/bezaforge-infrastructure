@@ -1,0 +1,50 @@
+---
+# What a command needs to reach the user's running desktop session: its bus,
+# the directory where KDE keeps what the theme sets, and for the programs that
+# put colours on, its display. Over SSH there is no display, so main.yml asks
+# the session for its name.
+desktop_kde_bus:
+  XDG_RUNTIME_DIR: "/run/user/{{ desktop_kde_uid.stdout }}"
+  DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ desktop_kde_uid.stdout }}/bus"
+desktop_kde_session: >-
+  {{ desktop_kde_bus | combine({
+       'XDG_CONFIG_DIRS': workstation_home ~ '/.config/kdedefaults:/etc/xdg',
+       'XDG_CURRENT_DESKTOP': 'KDE',
+       'KDE_FULL_SESSION': 'true',
+       'KDE_SESSION_VERSION': '6',
+       'WAYLAND_DISPLAY': (desktop_kde_env.stdout | default('')
+         | regex_findall('(?m)^WAYLAND_DISPLAY=(\\S+)$') + [''])[0]}) }}
+
+# The display styles of ours that the layout names, from the dotfiles.
+desktop_kde_faces: [dev.bezacore.resources, dev.bezacore.agenda]
+
+# Plasma settings of the BezaCore desktop, each [file, group, key, value].
+desktop_kde_font: "-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+desktop_kde_rule: 8c1d5a52-7f3e-4d0b-9a56-2f1c0b7e4a11
+desktop_kde_settings:
+  - [kdeglobals, General, font, "Inter,10,{{ desktop_kde_font }}"]
+  - [kdeglobals, General, menuFont, "Inter,10,{{ desktop_kde_font }}"]
+  - [kdeglobals, General, toolBarFont, "Inter,10,{{ desktop_kde_font }}"]
+  - [kdeglobals, General, smallestReadableFont, "Inter,8,{{ desktop_kde_font }}"]
+  - [kdeglobals, WM, activeFont, "Inter,10,{{ desktop_kde_font | replace('400', '600') }}"]
+  - [kwinrc, Plugins, blurEnabled, "true"]
+  - [kwinrc, Effect-blur, BlurStrength, "11"]
+  - [kwinrc, Effect-blur, NoiseStrength, "2"]
+  - [kwinrc, org.kde.kdecoration2, BorderSize, None]
+  - [kwinrc, org.kde.kdecoration2, BorderSizeAuto, "false"]
+  # Not beside their own widget, which is in the hidden sidebar.
+  - [plasmanotifyrc, Notifications, PopupPosition, TopRight]
+  # An app in a group starts without KDE asking what to do with its file.
+  # Dolphin reads this too, so opening a script there runs it.
+  - [kiorc, Executable scripts, behaviourOnLaunch, execute]
+  - [kactivitymanagerdrc, Plugins, org.kde.ActivityManager.RunApplicationEnabled, "true"]
+  # KWin's own window rule: the settings of a panel come above a side panel,
+  # which would cover them.
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", Description, Panel settings above side panels]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", layer, notification]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", layerrule, "2"]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", title, plasmashell]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", titlematch, "1"]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", wmclass, org.kde.plasmashell]
+  - [kwinrulesrc, "{{ desktop_kde_rule }}", wmclassmatch, "1"]
+  - [kwinrulesrc, General, Order+, "{{ desktop_kde_rule }}"]

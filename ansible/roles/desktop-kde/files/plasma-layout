@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""plasma-layout: put the managed panels on this Plasma desktop, or take them off.
+
+  plasma-layout apply [--force]   replace every panel with the layout
+  plasma-layout restore           put the last saved panels back
+
+The layout is a plain settings file for Plasma's own widgets. It is written
+while Plasma's shell is stopped, and the old panels return by themselves if
+the shell does not stay up. apply does nothing when the same layout is
+already on, so panels changed by hand, or put back with restore, stay until
+the layout itself changes; --force applies it anyway. Widgets on the desktop
+are left alone, except the kinds the layout names under [Desktops]. Managed by Ansible (roles/desktop-kde).
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser('~')
+CONFIG = f'{HOME}/.config'
+STATE = f'{HOME}/.local/state/plasma-layout'
+APPLETS, VIEWS = ('plasma-org.kde.plasma.desktop-appletsrc', 'plasmashellrc')
+LAYOUT = '/usr/local/share/plasma-layout/layout.conf'
+UNIT = 'plasma-plasmashell.service'
+DESKTOPS = ('org.kde.plasma.folder', 'org.kde.desktopcontainment')
+
+
+def blocks(text):
+    """The file as [header, body] pairs, in order."""
+    parts = re.split(r'(?m)^(?=\[)', text)
+    return [(p.split('\n', 1)[0], p.strip() + '\n') for p in parts
+            if p.startswith('[')]
+
+
+def value(body, key):
+    found = re.search(rf'(?m)^{re.escape(key)}=(.*)$', body)
+    return found[1] if found else ''
+
+
+def renumber(text, first):
+    """The layout with its ids, which count from 1, moved past those in use."""
+    def move(match):
+        return str(int(match[0]) + first)
+    out = []
+    for line in text.splitlines():
+        if line.startswith('['):
+            line = re.sub(r'(?<=\[)\d+(?=\])', move, line)
+            line = re.sub(r'(?<=\[Panel )\d+(?=\])', move, line)
+        elif line.startswith('AppletOrder='):
+            line = re.sub(r'\d+', move, line)
+        out.append(line)
+    return '\n'.join(out) + '\n'
+
+
+def build(applets, views, layout):
+    """Both settings files with the managed panels in place of the old ones."""
+    found = blocks(applets)
+    desktops = {}
+    for head, body in found:
+        m = re.fullmatch(r'\[Containments\]\[(\d+)\]', head)
+        if m and value(body, 'plugin') in DESKTOPS:
+            desktops[m[1]] = value(body, 'activityId')
+    ids = [int(n) for n in re.findall(r'\[(\d+)\]', applets + views)]
+    ids += [int(n) for n in re.findall(r'\[Panel (\d+)\]', views)]
+    ours = blocks(renumber(layout, max(ids, default=0)))
+
+    names = open(f'{CONFIG}/kactivitymanagerdrc').read()
+    walls = dict(re.findall(r'(?m)^(.+?)=(.+)$', next(
+        (b for h, b in ours if h == '[Wallpapers]'), '')))
+    off = value(next((b for h, b in ours if h == '[Desktops]'), ''),
+                'widgetsOff').split(',')
+    gone = [h for h, b in found if value(b, 'plugin') in filter(None, off)
+            and re.fullmatch(r'\[Containments\]\[\d+\]\[Applets\]\[\d+\]', h)]
+    keep = []
+    for head, body in found:
+        m = re.match(r'\[Containments\]\[(\d+)\]', head)
+        if m and (m[1] not in desktops or head.startswith(tuple(gone))):
+            continue
+        if m and '[Wallpaper]' in head and walls:
+            continue
+        keep.append(body)
+    for number, activity in desktops.items():
+        wall = walls.get(value(names, activity) if activity else '')
+        wall = wall or next(iter(walls.values()), '')
+        if wall:
+            keep.append(f'[Containments][{number}][Wallpaper][org.kde.image]'
+                        f'[General]\nImage=file://{HOME}/{wall}\nFillMode=2\n')
+    keep += [b for h, b in ours if h.startswith('[Containments]')]
+    seen = [b for h, b in blocks(views)
+            if not re.match(r'\[PlasmaViews\]\[Panel \d+\]', h)]
+    seen += [b for h, b in ours if h.startswith('[PlasmaViews]')]
+    return '\n'.join(keep), '\n'.join(seen)
+
+
+def read(path):
+    return open(path).read() if os.path.exists(path) else ''
+
+
+def systemctl(*args):
+    return subprocess.run(['systemctl', '--user', *args], check=False,
+                          capture_output=True, text=True).stdout.strip()
+
+
+def start():
+    # systemd allows three starts a minute; clear the count first.
+    systemctl('reset-failed', UNIT)
+    systemctl('start', UNIT)
+
+
+def stays_up():
+    """The shell runs as one process for ten seconds after it starts."""
+    time.sleep(2)
+    first = systemctl('show', '-P', 'MainPID', UNIT)
+    time.sleep(10)
+    return (first not in ('', '0')
+            and systemctl('is-active', UNIT) == 'active'
+            and systemctl('show', '-P', 'MainPID', UNIT) == first)
+
+
+def forget_keys():
+    """Take the keys from panels and widgets that are gone.
+
+    KDE keeps a widget's key after the widget, so each new layout would leave
+    a second owner behind for every key. Returns how many were taken.
+    """
+    bus = ['busctl', '--user', '--json=short', 'call', 'org.kde.kglobalaccel']
+    names = subprocess.run(
+        [*bus, '/component/plasmashell', 'org.kde.kglobalaccel.Component',
+         'shortcutNames'], check=False, capture_output=True, text=True).stdout
+    here = set(re.findall(r'\[(\d+)\]', read(f'{CONFIG}/{APPLETS}')))
+    gone = [name for name in (json.loads(names)['data'][0] if names else [])
+            if name.startswith('activate widget ')
+            and name.split()[-1] not in here]
+    for name in gone:
+        subprocess.run([*bus, '/kglobalaccel', 'org.kde.KGlobalAccel',
+                        'unregister', 'ss', 'plasmashell', name],
+                       check=False, capture_output=True)
+    return len(gone)
+
+
+def put_back(folder):
+    systemctl('stop', UNIT)
+    for name in (APPLETS, VIEWS):
+        if os.path.exists(f'{folder}/{name}'):
+            shutil.copy2(f'{folder}/{name}', f'{CONFIG}/{name}')
+    forget_keys()
+    start()
+
+
+def apply(force):
+    layout = open(LAYOUT).read()
+    digest = hashlib.sha256(layout.encode()).hexdigest()
+    mark = f'{STATE}/applied'
+    if not force and read(mark).strip() == digest:
+        gone = forget_keys()
+        print(f'took {gone} keys from old widgets' if gone else 'unchanged')
+        return 0
+    if systemctl('is-active', UNIT) != 'active':
+        print('skipped: Plasma is not running, so run this again after login')
+        return 0
+
+    folder = f'{STATE}/backups/{time.strftime("%Y-%m-%d_%H%M%S")}'
+    os.makedirs(folder)
+    problem = ''
+    systemctl('stop', UNIT)
+    try:
+        old = []
+        for name in (APPLETS, VIEWS):
+            old.append(read(f'{CONFIG}/{name}'))
+            if old[-1]:
+                shutil.copy2(f'{CONFIG}/{name}', f'{folder}/{name}')
+        for name, text in zip((APPLETS, VIEWS), build(*old, layout)):
+            with open(f'{CONFIG}/{name}', 'w') as f:
+                f.write(text)
+        forget_keys()
+        start()
+        if not stays_up():
+            problem = 'Plasma did not stay up'
+    except Exception as error:  # whatever went wrong, the old panels return
+        problem = repr(error)
+    if problem:
+        put_back(folder)
+        print(f'failed, the old panels are back: {problem}', file=sys.stderr)
+        return 1
+    with open(mark, 'w') as f:
+        f.write(digest + '\n')
+    print(f'applied, the old panels are saved in {folder}')
+    return 0
+
+
+def restore():
+    base = f'{STATE}/backups'
+    saved = sorted(os.listdir(base)) if os.path.isdir(base) else []
+    if not saved:
+        print('nothing saved to restore', file=sys.stderr)
+        return 1
+    put_back(f'{base}/{saved[-1]}')
+    print(f'restored the panels saved in {saved[-1]}')
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('action', choices=('apply', 'restore'))
+    parser.add_argument('--force', action='store_true')
+    args = parser.parse_args()
+    return apply(args.force) if args.action == 'apply' else restore()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -74,6 +74,13 @@ btrfs: true
 # Its secrets are in KWallet, so KWallet answers the Secret Service and
 # GNOME's keyring service is turned off (roles/desktop-kde).
 kwallet_secret_service: true
+# The tabs in the desktop's sidebar: this machine, then the others. The rest of
+# the BezaCore desktop is in group_vars/workstations.
+plasma_this_machine: Laptop
+plasma_machines:
+  - {name: Station, instance: forge-station}
+  - {name: Ops, instance: forge-ops}
+  - {name: Edge, instance: forge-edge}
 
 # Bootloader. GRUB loads kernels from /boot inside the btrfs root; the EFI
 # partition is mounted at /efi.
@@ -96,6 +103,8 @@ dotfiles_packages:
   # ~/.agents/skills, the one Skills folder every agent reads (2026-12-06,
   # Never4gA work item 2014).
   - agents
+  # The BezaCore desktop's theme, wallpapers and app groups (#2182).
+  - plasma
 # Stowed with --no-folding: only the files in the package are linked, never a
 # directory. Antigravity writes runtime state beside config/mcp_config.json,
 # and a folded ~/.gemini/config link would put that state in the repo.
