@@ -1,0 +1,29 @@
+---
+# ============================================================
+# crash-restart — restart a host whose kernel has failed
+# ============================================================
+# By default Linux carries on after a kernel oops, minus the process that hit
+# it. That process can die holding a lock, and everything that needs the lock
+# then hangs: forge-ops spent the evening of 2026-12-27 answering pings with
+# every service down, and could not even finish a reboot (#1398).
+#
+# Two settings, for two kinds of failure:
+# - an oops becomes a panic, and a panic restarts the host after
+#   crash_restart_panic_seconds;
+# - systemd feeds the hardware watchdog, so a host too stuck to run PID 1 is
+#   reset by the chipset after crash_restart_watchdog_seconds.
+#
+# ⚠️ An oops the host might have survived now restarts it, without warning.
+# Opt-in per host, for one that is unattended and has shown it needs this.
+#
+# The oops is not lost with the restart: efi_pstore keeps it in firmware and
+# systemd-pstore moves it to /var/lib/systemd/pstore at the next boot.
+crash_restart_enabled: false
+
+crash_restart_panic_seconds: 10
+
+# Two minutes, so a busy host is not mistaken for a stuck one.
+crash_restart_watchdog_seconds: 120
+
+crash_restart_sysctl_file: /etc/sysctl.d/60-bezaforge-crash-restart.conf
+crash_restart_systemd_dropin: /etc/systemd/system.conf.d/60-bezaforge-watchdog.conf

@@ -117,6 +117,8 @@
     # host_vars and empty everywhere else; it never reboots.
     - role: kernel-pin
       tags: kernel-pin
+    - role: crash-restart
+      tags: crash-restart
     - role: common
       tags: common
     - role: ssh-server

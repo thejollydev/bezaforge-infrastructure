@@ -1,0 +1,4 @@
+---
+- name: crash-restart re-execute systemd
+  ansible.builtin.systemd_service:
+    daemon_reexec: true

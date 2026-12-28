@@ -375,7 +375,19 @@ health_expected_containers:
 # 6.12.113, 6.12.116 and 6.12.118 ran 32 days between them with none.
 # 6.12.118 is the single change: if the oopses return on it, the kernel is
 # cleared and the memory corruption watched under #1973 is the lead.
-kernel_pin_version: "6.12.118+deb13-amd64"
+#
+# Cleared on 2026-12-27: 6.12.118 is no safer. It froze forge-ops on
+# 2026-12-24 at 04:52, and on 2026-12-27 it oopsed in dockerd as Docker
+# restarted (fsnotify_grab_connector, a pointer that should have been NULL
+# holding 0x2). That is the single flipped bit of #1973, so the kernel is
+# not the lead any more. forge-ops boots the newest installed kernel again,
+# 6.12.122 at the time.
+kernel_pin_version: ""
+
+# Restart by itself when the kernel fails (#1398). On 2026-12-12 and
+# 2026-12-27 an oops left the host half-running, answering pings with its
+# services down, until somebody held the power button.
+crash_restart_enabled: true
 
 # git-mirror-sync: GitHub's main copied to GitLab and Gitea. Account names
 # and tokens are vaulted; until they are there, the role installs nothing.
