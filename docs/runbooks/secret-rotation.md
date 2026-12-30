@@ -35,64 +35,9 @@ Three reasons:
 
 ---
 
-## Secret inventory — current vault
+## Secret inventory
 
-The following secret variable names appear in templates under `ansible/roles/*/templates/*.j2`. Each name is the Ansible variable consumed at render time — the actual encrypted value lives in one of the `vault.yml` files listed in the **Stored in** column.
-
-| Variable | Class | Stored in | Used by | Last rotated |
-|----------|-------|-----------|---------|--------------|
-| `gitea_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Gitea Postgres | — (initial) |
-| `taiga_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Taiga Postgres | Removed 2026-05-22 (Taiga retired — see guide 12) |
-| `taiga_rabbitmq_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Taiga RabbitMQ | Removed 2026-05-22 (Taiga retired) |
-| `taiga_secret_key` | App framework | `host_vars/forge-ops/vault.yml` | Taiga Django `SECRET_KEY` | Removed 2026-05-22 (Taiga retired) |
-| `wiki_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Wiki.js Postgres | Removed 2026-05-17 (Wiki.js retired — replaced by Outline per guide 12) |
-| `outline_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Outline Postgres (referenced in `roles/outline/templates/env.j2` + interpolated into compose for the postgres service) | Removed 2026-10-08 (Outline retired, #1395) |
-| `outline_secret_key` | App framework | `host_vars/forge-ops/vault.yml` | Outline `SECRET_KEY` (session signing) | Removed 2026-10-08 (Outline retired, #1395) |
-| `outline_utils_secret` | App framework | `host_vars/forge-ops/vault.yml` | Outline `UTILS_SECRET` (sub-token signing) | Removed 2026-10-08 (Outline retired, #1395) |
-| `outline_oidc_client_id` | OIDC config (not sensitive) | `host_vars/forge-ops/vault.yml` | Outline OIDC client ID (Google Workspace OAuth client — IDs are public; stored in vault for templating convenience, not secrecy) | Removed 2026-10-08 (Outline retired, #1395) |
-| `outline_oidc_client_secret` | External-scope OIDC | `host_vars/forge-ops/vault.yml` | Outline OIDC client secret (Google Workspace OAuth) | Removed 2026-10-08 (Outline retired, #1395) |
-| `plane_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Plane Postgres | Removed 2026-07-14 (Plane retired — migrated to OpenProject, FORGE #455) |
-| `plane_rabbitmq_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Plane RabbitMQ | Removed 2026-07-14 (Plane retired — FORGE #455) |
-| `plane_secret_key` | App framework | `host_vars/forge-ops/vault.yml` | Plane Django `SECRET_KEY` | Removed 2026-07-14 (Plane retired — FORGE #455) |
-| `plane_live_server_secret_key` | App framework | `host_vars/forge-ops/vault.yml` | Plane live-server (websocket) shared secret | Removed 2026-07-14 (Plane retired — FORGE #455) |
-| `plane_minio_access_key` | Internal credential | `host_vars/forge-ops/vault.yml` | Plane bundled MinIO access key | Removed 2026-07-14 (Plane retired — FORGE #455) |
-| `plane_minio_secret_key` | Internal credential | `host_vars/forge-ops/vault.yml` | Plane bundled MinIO secret key | Removed 2026-07-14 (Plane retired — FORGE #455) |
-| `netbox_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | NetBox Postgres | — (initial) |
-| `netbox_secret_key` | App framework | `host_vars/forge-ops/vault.yml` | NetBox Django `SECRET_KEY` | — (initial) |
-| `netbox_superuser_password` | Admin UI | `host_vars/forge-ops/vault.yml` | NetBox superuser login | — (initial) |
-| `netbox_api_token_pepper` | App framework | `host_vars/forge-ops/vault.yml` | NetBox API token pepper (`API_TOKEN_PEPPER_1`, ≥50 chars). Changing it invalidates every v2 token | 2026-09-26 (replaced a value exposed in the public compose file) |
-| `langfuse_db_password` | Internal DB | `host_vars/forge-ops/vault.yml` | Langfuse Postgres | — (initial) |
-| `langfuse_nextauth_secret` | App framework | `host_vars/forge-ops/vault.yml` | Langfuse `NEXTAUTH_SECRET` (session signing) | — (initial) |
-| `homepage_jellyfin_api_key` | Internal API | `host_vars/forge-ops/vault.yml` | Homepage widget → Jellyfin | Removed 2026-07-18 (media stack retired — #485) |
-| `homepage_kavita_password` | Internal API | `host_vars/forge-ops/vault.yml` | Homepage widget → Kavita | Removed 2026-07-18 (Kavita retired 2026-06-20, FORGE-16 — dead secret swept) |
-| `homepage_qbittorrent_password` | Internal API | `host_vars/forge-ops/vault.yml` | Homepage widget → qBittorrent | Removed 2026-07-18 (media stack retired — #485) |
-| `seedbox_protonvpn_wireguard_private_key` | External-scope API | `host_vars/forge-ops/vault.yml` | Seedbox Gluetun ProtonVPN WireGuard key | Removed 2026-07-18 (media stack retired — #485) |
-| `grafana_admin_password` | Admin UI | `host_vars/forge-ops/vault.yml` | Grafana initial admin password | — (initial) |
-| `cloudflare_dns_api_token` | External-scope API | `host_vars/forge-ops/vault.yml` | Traefik DNS-01 challenge, and `cloudflare-ddns` (the WireGuard endpoint's public record) | 2026-11-01 (expires 2027-01-30) |
-| `vault_adguard_admin_user` | Admin UI | `host_vars/forge-ops/vault.yml` | AdGuard control API (DNS rewrite reconciliation) — **⚠️ SECOND COPY, see below** | — (added 2026-08-09, #649) |
-| `vault_adguard_admin_password` | Admin UI | `host_vars/forge-ops/vault.yml` | AdGuard control API (DNS rewrite reconciliation) — **⚠️ SECOND COPY, see below** | — (added 2026-08-09, #649) |
-| `vault_restic_password` | Backup encryption | `host_vars/forge-station/vault.yml` | restic repo encryption | — (initial 2026-05-17) |
-| `vault_gcs_credentials_json` | External-scope API | `host_vars/forge-station/vault.yml` | restic GCS service account | 2026-11-01 |
-| `vault_mail_relay_user` | External-scope API | `host_vars/forge-edge/vault.yml` | `roles/mail-relay`: the Google account forge-edge sends through. Not a secret, but it would be a personal address in a public repository | — (not a rotated value) |
-| `vault_mail_relay_password` | External-scope API | `host_vars/forge-edge/vault.yml` | `roles/mail-relay`: that account's app password | — (added 2026-10-31) |
-
-> **"— (initial)"** means the value has been in place since the variable was first defined and has never been rotated. **All Phase 1 / early Phase 2 secrets share this status as of 2026-05-17.** First annual rotation pass is due 2027-02 (one year after Phase 1 service deployment 2026-02-23) for internal DBs + admin UIs.
-
-### Not yet in the table
-
-The table above lists `host_vars/forge-ops`, `host_vars/forge-station` (forge-hypervisor's file until the cut-over on 2026-12-05) and `host_vars/forge-edge`, and is not complete. These names are read from the roles, not from the encrypted files, so their class is given but not which vault file holds them, and none has a rotation date recorded.
-
-| Class | Variables | Used by |
-|-------|-----------|---------|
-| External-scope API | `vault_git_mirror_sync_gitlab_token`, `vault_git_mirror_sync_gitea_token` | `roles/git-mirror-sync` |
-| External-scope OAuth | `vault_gdrive_replica_client_secret`, `vault_gdrive_replica_token` | `roles/gdrive-replica` rclone config |
-| External webhooks | `grafana_discord_webhook_url`, `host_watch_discord_webhook_url`, `pve_notifications_discord_webhook_url` | Grafana and `cloudflare-ddns`, `roles/host-watch`, `roles/pve-notifications` |
-| External push URLs | `vault_gdrive_replica_heartbeat_url`, `vault_syncthing_conflicts_push_url`, `vault_syncthing_insync_push_url` | Uptime Kuma heartbeats |
-| Internal DB | `vault_erp_db_password`, `langfuse_clickhouse_password`, `langfuse_minio_root_password` | ERPNext MariaDB, Langfuse |
-| App framework | `openproject_secret_key_base` | OpenProject |
-| Removed | `open_webui_secret_key` | Nothing: Open WebUI was retired 2026-12-13 (#2007), and the key left forge-ops's vault on 2026-12-14 |
-| Admin UI | `openproject_admin_password`, `traefik_basicauth_hash` | OpenProject first-boot seed, Traefik dashboard |
-| Internal credential | `vault_fileshare_smb_password` | `roles/fileshare`, `roles/fileshare-client` |
+Which secrets there are, when each was last changed and when the next change is due are not in this public repository. The admin keeps that record privately and updates it every time a rotation lands. The names the templates expect are in `ansible/roles/*/templates/*.j2`.
 
 ### ⚠️ AdGuard Home admin — the one secret that exists in TWO places
 
@@ -154,7 +99,7 @@ ansible-playbook -i ansible/inventory ansible/site.yml \
 curl -fsSL -o /dev/null -w "%{http_code}\n" https://git.bezaforge.dev   # 200
 docker logs gitea --tail 50 | grep -iE "error|fatal"                     # empty
 
-# 6. Update "Last rotated" column in this runbook + commit
+# 6. Update "Last rotated" in the private record
 ```
 
 **Why update the DB first, then Ansible:** If you flip Ansible first then the DB, the application will run for 2–30 minutes (until the compose redeploy) with the wrong cached password and you'll get auth errors in the logs that look like an incident. DB-first → Ansible avoids the window.
@@ -166,7 +111,7 @@ docker logs gitea --tail 50 | grep -iE "error|fatal"                     # empty
 3. `ansible-playbook` with the tags for **every** consumer of that variable.
 4. Verify the new token works.
 5. **Then** revoke the old token in the provider UI.
-6. Update "Last rotated" + commit.
+6. Update "Last rotated" in the private record.
 
 ### `cloudflare_dns_api_token`
 
@@ -237,26 +182,13 @@ Save the new password in Bitwarden (entry: "BezaForge ansible-vault password"), 
 
 ---
 
-## Schedule
-
-| When | What |
-|------|------|
-| 2027-02 | First annual pass — all "Internal DB" + "App framework" + "Admin UI" rows |
-| 2027-01-30 | Next `vault_gcs_credentials_json` rotation |
-| By 2027-01-30 | Next `cloudflare_dns_api_token` rotation. The token expires that day, and an expired token stops `cloudflare-ddns` and Traefik's certificate renewals |
-| Continuous | Update "Last rotated" column above + commit, every time a rotation lands |
-
-A simple way to keep the schedule honest: drop a calendar reminder for each annual pass + each quarterly external-token pass. When the calendar fires, this runbook is the procedure.
-
----
-
 ## Audit script idea (future)
 
 A small script that:
-1. Parses this runbook's secret inventory table to get the list of variables + "Last rotated" dates.
+1. Parses the private rotation record to get the list of variables + "Last rotated" dates.
 2. Flags any row where (today - last_rotated) > cadence.
 3. Optionally posts the overdue list to a Discord/email webhook.
 
-Not built. The honest "audit" today is: open this runbook, look at the dates, see if any are older than the cadence column.
+Not built. The honest "audit" today is: open the private record, look at the dates, see if any are older than the cadence column.
 
 When HashiCorp Vault (Phase 2 guide 04) is in, all of this becomes pull-from-Vault + Vault enforces TTLs natively — but ansible-vault + a written runbook is the floor while we get there.
