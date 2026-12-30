@@ -1,0 +1,22 @@
+---
+# The secrets and private values are in a private repository beside this one
+# (docs/private-inventory.md). Without it Ansible only warns, and a run would
+# stop on the first missing name. site.yml, update.yml and health.yml start
+# here, so it stops with the reason instead. It connects to nothing: the user
+# is set because the real one is among the missing names.
+- name: Check the private inventory
+  hosts: all
+  gather_facts: false
+  become: false
+  tags: always
+  vars:
+    ansible_connection: local
+    ansible_user: nobody
+  tasks:
+    - name: Stop when the private inventory is missing
+      ansible.builtin.assert:
+        that: vault_bezaforge_admin_user is defined
+        fail_msg: >-
+          The private inventory was not read. It belongs beside this repository,
+          at ../bezaforge-secrets (docs/private-inventory.md).
+        quiet: true

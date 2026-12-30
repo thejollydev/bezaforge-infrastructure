@@ -21,7 +21,7 @@ The external record is canonical for design, but a few facts live alongside the 
 - **VLAN ACLs + DNS** → not in repo; configured in the Omada controller UI. The verified live matrix (firewall rules checked against the live gateway 2026-06-26, and DNS configuration) is kept in the external design record. Codifying this in Terraform was evaluated and **declined** (OpenProject #122, 2026-07-31): of three community Omada providers only one covers VLANs/ACLs/port-profiles, and it is four months old, feature-frozen, single-maintainer; none covers DNS rewrites. Omada stays hand-managed.
 - **Backups** → `README.md` (Storage and backups section) summarizes the four layers; `docs/runbooks/dr-restore-drill.md` has the restore drills.
 - **Per-service Docker Compose** → `ansible/roles/services/templates/*-compose.yml.j2`
-- **Per-role secrets schema** → `ansible/inventory/host_vars/*/vault.yml` (ansible-vault encrypted)
+- **Per-role secrets schema** → `ansible/inventory/**/vault.yml.example`; the real files are in the private inventory (`docs/private-inventory.md`)
 
 ## History
 

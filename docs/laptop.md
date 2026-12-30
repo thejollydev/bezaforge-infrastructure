@@ -54,17 +54,18 @@ ansible-playbook ansible/site.yml --limit laptop --list-tasks
 
 Each host keeps its private values — the desktop user, and the DNS servers,
 search domain and NetworkManager profile names for its home network — in
-`ansible/inventory/host_vars/<hostname>/vault.yml`, encrypted with `ansible-vault`.
-`vault.yml.example` beside it lists every name the file must define, with
+`../bezaforge-secrets/host_vars/<hostname>/vault.yml`, encrypted with `ansible-vault`.
+That is the private inventory (`docs/private-inventory.md`).
+`vault.yml.example` in `ansible/inventory/host_vars/<hostname>/` lists every name the file must define, with
 placeholder values. Any run that applies changes needs `--ask-vault-pass`;
 `--syntax-check` and `--list-tasks` do not.
 
 On a new host:
 
 ```bash
-cp ansible/inventory/host_vars/<hostname>/vault.yml.example ansible/inventory/host_vars/<hostname>/vault.yml
+cp ansible/inventory/host_vars/<hostname>/vault.yml.example ../bezaforge-secrets/host_vars/<hostname>/vault.yml
 # edit the values, then:
-ansible-vault encrypt ansible/inventory/host_vars/<hostname>/vault.yml
+ansible-vault encrypt ../bezaforge-secrets/host_vars/<hostname>/vault.yml
 ```
 
 ## Roles
@@ -124,7 +125,7 @@ Role-internal tunables are different and *do* have defaults, in that role's `def
 
 The laptop's files are spread through `ansible/` like any other host's:
 `inventory/hosts.yml` (group `workstations` and its capability groups), `inventory/host_vars/laptop/`
-(`vars.yml`, the encrypted `vault.yml`, `vault.yml.example`), its roles in
+(`vars.yml`, `vault.yml.example`), its roles in
 `roles/`, and the `Workstations, …` plays at the end of `site.yml`.
 
 ## Stack

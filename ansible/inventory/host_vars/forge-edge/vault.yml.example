@@ -1,9 +1,9 @@
 ---
 # The shape of vault.yml, which holds this host's private values and is
-# committed only in encrypted form:
+# kept only in the private inventory:
 #
-#   cp vault.yml.example vault.yml   # fill in, then:
-#   ansible-vault encrypt vault.yml
+#   copy it to the private inventory as vault.yml, fill it in, then
+#   ansible-vault encrypt it (docs/private-inventory.md)
 #
 # Every value below is a placeholder. The real ones were copied from
 # forge-hypervisor's vault, retired since, and live only in vault.yml.

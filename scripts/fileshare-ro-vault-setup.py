@@ -8,7 +8,7 @@ encrypted file as the editor of `ansible-vault edit`:
 
     read -rs 'FILESHARE_RO_PASSWORD?Password for bezashare-ro: ' && export FILESHARE_RO_PASSWORD && \\
     EDITOR="python3 -I scripts/fileshare-ro-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/host_vars/forge-station/vault.yml; \\
+    ansible-vault edit ../bezaforge-secrets/host_vars/forge-station/vault.yml; \\
     unset FILESHARE_RO_PASSWORD
 
 ansible-vault decrypts the file to a temporary copy, runs this on it, and

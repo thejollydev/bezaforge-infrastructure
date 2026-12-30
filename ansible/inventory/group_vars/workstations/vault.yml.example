@@ -1,5 +1,5 @@
 # The shape of vault.yml, which holds the workstations' shared private
-# values and is committed only in encrypted form. Every value below is a
+# values and is kept only in the private inventory. Every value below is a
 # placeholder; scripts/drive-rclone-vault-setup.py writes the real ones
 # from an rclone.conf, without printing them.
 

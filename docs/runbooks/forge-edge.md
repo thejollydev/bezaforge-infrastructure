@@ -108,9 +108,9 @@ the mail-relay pair are the same values as forge-hypervisor's:
 
 ```bash
 git switch forge-edge && git pull -q
-cp ansible/inventory/host_vars/forge-edge/vault.yml.example ansible/inventory/host_vars/forge-edge/vault.yml
+cp ansible/inventory/host_vars/forge-edge/vault.yml.example ../bezaforge-secrets/host_vars/forge-edge/vault.yml
 # edit the values, then:
-ansible-vault encrypt ansible/inventory/host_vars/forge-edge/vault.yml
+ansible-vault encrypt ../bezaforge-secrets/host_vars/forge-edge/vault.yml
 ```
 
 AdGuard needs forge-edge's own record first, or the parity check below
@@ -152,7 +152,7 @@ encrypted values. In the laptop's (and, once it exists, forge-station's)
 `vault_networking_dns_servers`, then:
 
 ```bash
-ansible-vault edit ansible/inventory/host_vars/laptop/vault.yml
+ansible-vault edit ../bezaforge-secrets/host_vars/laptop/vault.yml
 ansible-playbook ansible/site.yml --limit laptop --tags networking --ask-become-pass --ask-vault-pass
 ```
 

@@ -6,7 +6,7 @@ encrypted file without the file being opened by hand:
 
     ADGUARD_ALLOW_HOSTS="<host name> <host name> ..." \\
     EDITOR="python3 -I scripts/adguard-allow-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml
+    ansible-vault edit ../bezaforge-secrets/host_vars/forge-ops/vault.yml
 
 ansible-vault decrypts the file to a temporary copy, runs this on it, and
 encrypts the result. The names are given on the command line and never

@@ -6,7 +6,7 @@ encrypted file without the file being opened by hand:
 
     EXTERNAL_PROBE_TARGETS="<https url> <https url> ..." \\
     EDITOR="python3 -I scripts/external-probes-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml
+    ansible-vault edit ../bezaforge-secrets/host_vars/forge-ops/vault.yml
 
 ansible-vault decrypts the file to a temporary copy, runs this on it, and
 encrypts the result. The addresses are given on the command line and never

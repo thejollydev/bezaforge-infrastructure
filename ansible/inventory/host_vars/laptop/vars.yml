@@ -17,8 +17,8 @@ locale: en_US.UTF-8
 console_font: ter-v24n               # larger text on the virtual console
 console_font_package: terminus-font  # the package that ships it
 
-# Private values come from vault.yml beside this file, which is encrypted
-# with ansible-vault. Applies need --ask-vault-pass; --syntax-check and
+# Private values come from the private inventory's vault.yml, encrypted
+# with ansible-vault (docs/private-inventory.md). Applies need --ask-vault-pass; --syntax-check and
 # --list-tasks do not. See vault.yml.example for the names it must define.
 workstation_user: "{{ vault_workstation_user }}"
 workstation_home: "/home/{{ workstation_user }}"

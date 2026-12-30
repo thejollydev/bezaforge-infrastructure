@@ -83,7 +83,7 @@ fileshare_allowed_networks:
   - "10.10.99.0/24"   # WireGuard
 
 # Secrets:
-#   vault_fileshare_smb_password — inventory/group_vars/all/vault.yml
+#   vault_fileshare_smb_password — bezaforge-secrets/group_vars/all/vault.yml
 #     (moved from host_vars 2026-07-02, FORGE-85, for forge-ai's
 #     fileshare-client role, retired with forge-ai)
 # Define in host_vars/forge-station/vault.yml (server-only):

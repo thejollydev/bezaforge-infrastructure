@@ -93,7 +93,7 @@ docker restart homepage
   both `ansible/roles/services/templates/homepage-env.j2` and to the
   `environment:` block in `ansible/roles/services/files/homepage-compose.yml`,
   then add the corresponding `vault_*` value to the encrypted
-  `inventory/host_vars/forge-ops/vault.yml`.
+  `bezaforge-secrets/host_vars/forge-ops/vault.yml`.
 
 ## Brand assets
 

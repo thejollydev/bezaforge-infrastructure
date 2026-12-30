@@ -55,7 +55,7 @@ The credential is **set in the AdGuard web UI** and **mirrored into ansible-vaul
 
 1. Change it in the **AdGuard web UI** (Settings → Users).
 2. Update **Bitwarden**.
-3. `ansible-vault edit inventory/host_vars/forge-ops/vault.yml` → update `vault_adguard_admin_user` / `vault_adguard_admin_password`.
+3. `ansible-vault edit ../../bezaforge-secrets/host_vars/forge-ops/vault.yml` → update `vault_adguard_admin_user` / `vault_adguard_admin_password`.
 4. **Prove it took:** `ansible-playbook site.yml --tags adguard --ask-become-pass --ask-vault-pass`. The "Read AdGuard's live rewrite table" task must succeed.
 
 ⚠️ **Step 4 is not optional.** Skipping steps 3–4 does not fail at rotation time — nothing breaks, nothing warns. It surfaces later as a `401` on the next `--tags adguard` run, and whoever hits it will not connect it to a password change weeks earlier. The failure is silent and time-delayed, which is exactly the shape that makes it expensive.
@@ -87,7 +87,7 @@ exit
 
 # 3. Edit the vault file
 cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure
-ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml --ask-vault-pass
+ansible-vault edit ../bezaforge-secrets/host_vars/forge-ops/vault.yml --ask-vault-pass
 # update the gitea_db_password: value to <new>
 
 # 4. Re-render compose + restart so the application picks up the new password
@@ -121,7 +121,7 @@ One token, two consumers: Traefik's DNS-01 challenge and the `cloudflare-ddns` c
 2. Update the variable:
 
    ```bash
-   cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml --ask-vault-pass
+   cd ~/Projects/BezaCore-Labs/bezaforge-infrastructure && ansible-vault edit ../bezaforge-secrets/host_vars/forge-ops/vault.yml --ask-vault-pass
    ```
 
 3. Deploy to both consumers. Both containers are recreated, so every route behind Traefik drops for a few seconds:
@@ -173,10 +173,10 @@ The service account itself is long-lived; only the JSON key rotates:
 ### `ansible-vault` password itself
 
 ```bash
-ansible-vault rekey ansible/inventory/group_vars/all/vault.yml ansible/inventory/host_vars/forge-ops/vault.yml ansible/inventory/host_vars/forge-edge/vault.yml ansible/inventory/host_vars/forge-station/vault.yml ansible/inventory/host_vars/laptop/vault.yml
+ansible-vault rekey ../bezaforge-secrets/group_vars/all/vault.yml ../bezaforge-secrets/group_vars/workstations/vault.yml ../bezaforge-secrets/host_vars/forge-ops/vault.yml ../bezaforge-secrets/host_vars/forge-edge/vault.yml ../bezaforge-secrets/host_vars/forge-station/vault.yml ../bezaforge-secrets/host_vars/laptop/vault.yml
 ```
 
-All five files share the one password, so rekey them in one command: it asks for the old and the new password once. Confirm by opening one with `ansible-vault edit` and leaving without a change. Never check it with `ansible-vault view` piped anywhere: ansible-core masks registered secrets in what it prints.
+All six files share the one password, so rekey them in one command: it asks for the old and the new password once. Confirm by opening one with `ansible-vault edit` and leaving without a change. Never check it with `ansible-vault view` piped anywhere: ansible-core masks registered secrets in what it prints.
 
 Save the new password in Bitwarden (entry: "BezaForge ansible-vault password"), and store it again in the desktop keyring on each workstation, which is where `ansible.cfg` reads it from (`scripts/ansible-keyring` has the `secret-tool store` command). Do not commit the password anywhere.
 

@@ -9,6 +9,12 @@ services:
     restart: unless-stopped
     environment:
       HOMEPAGE_ALLOWED_HOSTS: bezaforge.dev,home.bezaforge.dev
+      HOMEPAGE_VAR_WEATHER_LABEL: ${HOMEPAGE_VAR_WEATHER_LABEL}
+      HOMEPAGE_VAR_WEATHER_LATITUDE: ${HOMEPAGE_VAR_WEATHER_LATITUDE}
+      HOMEPAGE_VAR_WEATHER_LONGITUDE: ${HOMEPAGE_VAR_WEATHER_LONGITUDE}
+      HOMEPAGE_VAR_SITE_NAME: ${HOMEPAGE_VAR_SITE_NAME}
+      HOMEPAGE_VAR_SITE_ABBR: ${HOMEPAGE_VAR_SITE_ABBR}
+      HOMEPAGE_VAR_SITE_URL: ${HOMEPAGE_VAR_SITE_URL}
     volumes:
       - /opt/bezaforge/homepage/config:/app/config
       - /opt/bezaforge/homepage/images:/app/public/images

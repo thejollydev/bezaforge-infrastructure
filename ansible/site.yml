@@ -4,6 +4,9 @@
 # workstations (forge-station and the laptop)
 # ============================================================
 
+- name: Check the private inventory
+  ansible.builtin.import_playbook: private-inventory.yml
+
 # forge-edge (#1966): the M920Q, Debian 13 on bare metal. It runs the small
 # services that must outlive the machines they back up or watch. It runs
 # before the Docker hosts' play so that, in a fleet update, the secondary

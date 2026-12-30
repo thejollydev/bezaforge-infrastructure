@@ -1,0 +1,9 @@
+---
+# The shape of vault.yml, which holds the fleet's shared private values and is kept only in the
+# private inventory (docs/private-inventory.md). Every value below is a
+# placeholder.
+
+vault_bezaforge_admin_email: "change-me"
+vault_bezaforge_admin_user: "change-me"
+vault_fileshare_smb_password: "change-me"
+vault_knowledge_vault_name: "change-me"
