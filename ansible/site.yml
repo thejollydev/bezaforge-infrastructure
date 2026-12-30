@@ -453,6 +453,9 @@
       when: syncthing | bool
     - role: dotfiles
       tags: dotfiles
+    # After the dotfiles, which hold its list.
+    - role: chrome-web-apps
+      tags: chrome-web-apps
 
 # KRdp, with autologin and a lock screen. After the desktop play, which
 # installs Plasma and the login manager it configures.

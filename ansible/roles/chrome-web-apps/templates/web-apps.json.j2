@@ -1,0 +1,9 @@
+{% set apps = [] %}
+{% for app in chrome_web_apps_file.content | b64decode | from_json %}
+{%   set entry = {'url': app.url, 'default_launch_container': 'window', 'create_desktop_shortcut': false} %}
+{%   if app.name is defined %}
+{%     set entry = entry | combine({'custom_name': app.name}) %}
+{%   endif %}
+{%   set _ = apps.append(entry) %}
+{% endfor %}
+{{ {'WebAppInstallForceList': apps} | to_nice_json }}

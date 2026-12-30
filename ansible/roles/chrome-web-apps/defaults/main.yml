@@ -1,0 +1,24 @@
+---
+# ============================================================
+# chrome-web-apps — Chrome's web apps from one list (#2182)
+# ============================================================
+# Chrome does not install a web app on the second workstation when it is
+# installed on the first, so the app groups in the dock showed gaps. Chrome
+# on Linux installs the apps named in a policy, WebAppInstallForceList, and
+# this writes that policy.
+#
+# The list names personal accounts and this repository is public, so it
+# lives in the private dotfiles, which Syncthing keeps the same on both
+# workstations. It is a JSON list; each entry has the app's `url` and may
+# have a `name`:
+#
+#   [{"url": "https://example.com/", "name": "Example"}]
+#
+# Use an address that does not redirect to another site. Chrome shows a
+# placeholder in place of an app whose address does.
+#
+# An app in the list cannot be uninstalled in Chrome: take it out of the
+# list instead. With chrome_web_apps false the policy is removed, and Chrome
+# takes the apps it installed for it away.
+chrome_web_apps: false
+chrome_web_apps_list: "{{ workstation_home }}/dotfiles/chrome/web-apps.json"
