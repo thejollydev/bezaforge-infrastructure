@@ -73,6 +73,26 @@ plasma_shortcuts:
   - {component: plasmashell, action: activate task manager entry 1, keys: [Meta+1]}
   - {component: plasmashell, action: activate task manager entry 2, keys: [Meta+2]}
 
+# Open at login on the third desktop, Communications, in both activities
+# (#2194). Betterbird's main window opens with its name alone as the title; a
+# message being written has another, and stays on the desktop it was opened on.
+plasma_start_apps:
+  - file: obsidian.desktop
+    name: Obsidian
+    exec: obsidian
+    icon: obsidian
+    wmclass: md.obsidian.Obsidian
+    desktop: 3
+    rule: 0b6f3c1e-5a0d-4b52-9f53-6f0a3b8c2d71
+  - file: eu.betterbird.Betterbird.desktop
+    name: Betterbird
+    exec: betterbird
+    icon: betterbird
+    wmclass: eu.betterbird.Betterbird
+    title: Betterbird
+    desktop: 3
+    rule: 7d2e9a44-1c6b-4f0e-8a35-c94b7e51f0a8
+
 # Chrome's web apps from one list, in the private dotfiles
 # (roles/chrome-web-apps), so both workstations have the same ones.
 chrome_web_apps: true
