@@ -437,10 +437,14 @@ remote_desktop_lock_when_idle: false
 remote_desktop_single_client: true
 
 # The phone, over WireGuard and on the home Wi-Fi: a desktop 600 pixels high
-# when it is held sideways (#2179).
+# when it is held sideways (#2179). The laptop on Wi-Fi: 1000 pixels high, the
+# desktop it has at its own 120%. From Linux, KRDC already asks for a screen
+# that size, so nothing changes there; from Windows, Remote Desktop Connection
+# asks for all 1920x1200 pixels and would get smaller text (#2221).
 remote_desktop_small_clients:
   10.10.99.10: 600
   10.10.40.117: 600
+  10.10.40.99: 1000
 
 # ------------------------------------------------------------
 # Storage (#1967): the storage play in site.yml
