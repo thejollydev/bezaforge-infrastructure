@@ -39,7 +39,8 @@
   environment: "{{ desktop_kde_session }}"
   changed_when: false
   failed_when: false
-  when: "'RunApplicationEnabled' in desktop_kde_set.stdout"
+  # A dry run skips the script above, so there is no output to read.
+  when: "'RunApplicationEnabled' in desktop_kde_set.stdout | default('')"
 
 - name: Name the activities
   become: false
