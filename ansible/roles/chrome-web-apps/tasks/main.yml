@@ -1,0 +1,31 @@
+---
+- name: Create Chrome's policy directory
+  ansible.builtin.file:
+    path: /etc/opt/chrome/policies/managed
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: chrome_web_apps | bool
+
+- name: Read the list of web apps from the dotfiles
+  ansible.builtin.slurp:
+    src: "{{ chrome_web_apps_list }}"
+  register: chrome_web_apps_file
+  when: chrome_web_apps | bool
+
+# Chrome watches this directory and takes a change in without a restart.
+- name: Tell Chrome which web apps to install
+  ansible.builtin.template:
+    src: web-apps.json.j2
+    dest: /etc/opt/chrome/policies/managed/web-apps.json
+    owner: root
+    group: root
+    mode: "0644"
+  when: chrome_web_apps | bool
+
+- name: Remove the policy where the list is not used
+  ansible.builtin.file:
+    path: /etc/opt/chrome/policies/managed/web-apps.json
+    state: absent
+  when: not chrome_web_apps | bool

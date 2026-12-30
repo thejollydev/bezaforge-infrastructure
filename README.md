@@ -71,7 +71,7 @@ About seventy roles take a fresh Debian or Arch install to a working machine. On
 | Storage and backups | `zfs`, `sanoid`, `nfs-server`, `fileshare`, `restic-gcs`, `gdrive-replica`, `db-dumps`, `minio-exports`, `postgres-major`, `syncthing`, `git-mirror-sync`, `sata-lpm`, `no-sleep` |
 | Inference and gaming | `gpu-amd`, `lemonade`, `comfyui`, `disc-burning` (Blu-ray copies of the models), `gaming` (Steam and Sunshine game streaming), `controller-bridge` (a controller connected to the laptop, played on the tower) |
 | Builds | `github-runner` (a GitHub Actions runner for an application's pull-request checks) |
-| Workstations | `base`, `networking`, `workstation-firewall`, `aur-audit`, `desktop-kde`, `apps`, `apps-aur`, `audio`, `bluetooth`, `printing`, `shell`, `terminal`, `editor`, `dev-tools`, `ai-tools`, `dotfiles`, `insync`, `drive-rclone`, `control-node`, `remote-desktop`, `gpu-nvidia`, `hardware` |
+| Workstations | `base`, `networking`, `workstation-firewall`, `aur-audit`, `desktop-kde`, `apps`, `apps-aur`, `audio`, `bluetooth`, `printing`, `shell`, `terminal`, `editor`, `dev-tools`, `ai-tools`, `dotfiles`, `chrome-web-apps` (Chrome's web apps from one list), `insync`, `drive-rclone`, `control-node`, `remote-desktop`, `gpu-nvidia`, `hardware` |
 
 Secrets live in ansible-vault files and are injected three ways depending on the service: Jinja2-templated compose files, templated `.env` files, or no secrets at all. Personal values such as account names are variables whose values are encrypted, so the public tree carries only their names.
 

@@ -182,6 +182,10 @@ dotfiles_packages_no_folding:
   - gemini
   - claude
 
+# Chrome's web apps from the list in the dotfiles (roles/chrome-web-apps).
+# Tried here first, with one app (2026-12-29); the laptop is not on it.
+chrome_web_apps: true
+
 # ------------------------------------------------------------
 # Workstation sync (roles/syncthing, roles/dotfiles; ADR 0015, #1974)
 # ------------------------------------------------------------
