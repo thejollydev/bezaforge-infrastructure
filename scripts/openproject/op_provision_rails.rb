@@ -26,10 +26,7 @@ BUSINESS = ["Legal & Compliance","Finance","Strategy","Brand & Marketing",
 
 CONFIG = {
   # --- development (one shared taxonomy) ---
-  "bezacore-marketing"=>DEV, "portfolio"=>DEV, "petoskey-coc"=>DEV, "throughlin"=>DEV,
-  "intelligrace"=>DEV, "brizza"=>DEV, "bezacore-cogs"=>DEV,
-  "never4ga"=>DEV, "petoskey-designs"=>DEV, "opskit-library"=>DEV,
-  "prompt-library"=>DEV, "thejollydev"=>DEV,
+  "never4ga"=>DEV, "thejollydev"=>DEV,
   # --- infrastructure (one shared taxonomy) ---
   "bezaforge-infrastructure"=>INFRA, "dev-environment"=>INFRA,
   "ansible-arch"=>INFRA, "ai-workspace"=>INFRA,
@@ -39,15 +36,18 @@ CONFIG = {
   # projects.local.json, so this public file does not list them ---
 }
 
-# Bespoke taxonomies for personal projects live in projects.local.json under
-# "categories", outside the public repository. Copy it in beside this script:
+# Private projects live in projects.local.json, outside the public repository:
+# those with the development taxonomy under "development", and bespoke
+# taxonomies under "categories". Copy it in beside this script:
 #   docker cp projects.local.json openproject:/tmp/op_projects.local.json
-# Without it, only the projects above are provisioned, and the personal ones
+# Without it, only the projects above are provisioned, and the private ones
 # show up in the "NOT IN CONFIG" report.
 LOCAL = ENV.fetch("OP_PROJECTS_FILE", "/tmp/op_projects.local.json")
 if File.exist?(LOCAL)
   require "json"
-  JSON.parse(File.read(LOCAL)).fetch("categories", {}).each { |ident, cats| CONFIG[ident] = cats }
+  local = JSON.parse(File.read(LOCAL))
+  local.fetch("development", []).each { |ident| CONFIG[ident] = DEV }
+  local.fetch("categories", {}).each { |ident, cats| CONFIG[ident] = cats }
 else
   puts "no #{LOCAL}: provisioning the public projects only"
 end

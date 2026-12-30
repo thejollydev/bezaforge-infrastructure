@@ -503,7 +503,7 @@
     - role: disc-burning
       tags: disc-burning
 
-# A GitHub Actions runner for Intelligrace's pull-request checks.
+# A GitHub Actions runner for a private project's pull-request checks.
 - name: Workstations, GitHub Actions runner
   hosts: github_runners
   become: true

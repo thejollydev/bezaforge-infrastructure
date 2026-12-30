@@ -1,5 +1,5 @@
 {
-  "_comment": "Copy to projects.local.json (untracked) and fill in. op_provision.py reads \"projects\"; op_provision_rails.rb merges \"categories\" into its CONFIG for projects that need a bespoke taxonomy.",
+  "_comment": "Copy to projects.local.json (untracked) and fill in. op_provision.py reads \"projects\"; op_provision_rails.rb gives the projects in \"development\" its shared taxonomy, and merges \"categories\" into its CONFIG for projects that need a bespoke one.",
   "projects": {
     "bezaforge-infrastructure": {
       "status": "on_track",
@@ -14,6 +14,7 @@
       "description": "One line on what the project is and where it stands."
     }
   },
+  "development": ["example-product"],
   "categories": {
     "example-personal-project": ["Planning", "Doing", "Admin", "Resources"]
   }

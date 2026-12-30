@@ -42,8 +42,7 @@ What else this changes:
 - **A container that writes into a shared folder must write as the
   workstation user.** Syncthing runs as that user, so files a container owns
   as its own uid (WordPress's `www-data` is 33) stop syncing. Give the
-  image's user the uid 1000, as petoskey-coc's `docker/wordpress/Dockerfile`
-  does.
+  image's user the uid 1000 in its Dockerfile.
 - **File Browser's `projects` source is forge-station's real `~/Projects`**,
   read-only, with whatever secrets the project trees hold (chosen
   2026-12-06). forge-station exports it through a bind mount at
