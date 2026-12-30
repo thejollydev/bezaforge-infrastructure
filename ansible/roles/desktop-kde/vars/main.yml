@@ -48,3 +48,20 @@ desktop_kde_settings:
   - [kwinrulesrc, "{{ desktop_kde_rule }}", wmclass, org.kde.plasmashell]
   - [kwinrulesrc, "{{ desktop_kde_rule }}", wmclassmatch, "1"]
   - [kwinrulesrc, General, Order+, "{{ desktop_kde_rule }}"]
+
+# The window rule of one app in plasma_start_apps, for plasma-settings.py. It
+# is read inside a loop over the ids of the apps' desktops, so `item.item` is
+# the app and `item.stdout` the id. 3 is "apply initially", 1 an exact match
+# and, for types, normal windows only; the id of zeros is every activity.
+desktop_kde_start_rule: >-
+  {{ [['kwinrulesrc', item.item.rule, 'Description', item.item.name ~ ' on desktop ' ~ item.item.desktop],
+      ['kwinrulesrc', item.item.rule, 'activity', '00000000-0000-0000-0000-000000000000'],
+      ['kwinrulesrc', item.item.rule, 'activityrule', '3'],
+      ['kwinrulesrc', item.item.rule, 'desktops', item.stdout],
+      ['kwinrulesrc', item.item.rule, 'desktopsrule', '3'],
+      ['kwinrulesrc', item.item.rule, 'types', '1'],
+      ['kwinrulesrc', item.item.rule, 'wmclass', item.item.wmclass],
+      ['kwinrulesrc', item.item.rule, 'wmclassmatch', '1']]
+     + ([['kwinrulesrc', item.item.rule, 'title', item.item.title],
+         ['kwinrulesrc', item.item.rule, 'titlematch', '1']] if item.item.title is defined else [])
+     + [['kwinrulesrc', 'General', 'Order+', item.item.rule]] }}

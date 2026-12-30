@@ -138,6 +138,58 @@
   changed_when: "'set ' in desktop_kde_shortcuts.stdout"
   when: plasma_shortcuts | length > 0
 
+# Apps that open at login, each on its own desktop (plasma_start_apps,
+# defaults/main.yml). KDE makes the desktops' ids, so they are looked up; an
+# app whose desktop does not exist yet starts without a rule.
+- name: Start the everyday apps at login
+  when: plasma_start_apps | length > 0
+  become: false
+  block:
+    - name: Create the autostart directory
+      ansible.builtin.file:
+        path: "{{ workstation_home }}/.config/autostart"
+        state: directory
+        mode: '0755'
+
+    - name: Add the apps to it
+      ansible.builtin.copy:
+        dest: "{{ workstation_home }}/.config/autostart/{{ item.file }}"
+        mode: '0644'
+        content: |
+          [Desktop Entry]
+          Type=Application
+          Name={{ item.name }}
+          Comment=Managed by the desktop-kde role
+          Exec={{ item.exec }}
+          Icon={{ item.icon }}
+          Terminal=false
+      loop: "{{ plasma_start_apps }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Find the ids of their desktops
+      ansible.builtin.command: kreadconfig6 --file kwinrc --group Desktops --key Id_{{ item.desktop }}
+      environment: "{{ desktop_kde_session }}"
+      register: desktop_kde_start_desktops
+      changed_when: false
+      check_mode: false
+      loop: "{{ plasma_start_apps }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Open their windows on that desktop
+      ansible.builtin.script:
+        cmd: plasma-settings.py {{ desktop_kde_start_rule | to_json | quote }}
+        executable: python3
+      environment: "{{ desktop_kde_session }}"
+      register: desktop_kde_start_rules
+      changed_when: "'set ' in desktop_kde_start_rules.stdout"
+      when: item.stdout | length > 0
+      loop: "{{ desktop_kde_start_desktops.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      notify: reload KWin's settings
+
 # The dotfiles role comes later in the play, so on a new machine the theme is
 # there only from the second run, after a login. The same goes for a display
 # style the layout names: Plasma looks for it only as it starts, and shows an

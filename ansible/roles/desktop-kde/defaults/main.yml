@@ -113,3 +113,15 @@ plasma_tray_apps:
   - toolbox
 # The same, for apps that only one machine has.
 plasma_tray_apps_extra: []
+
+# Apps started at login with their windows open (#2194), each on one virtual
+# desktop and in every activity. Two parts each: an XDG autostart entry named
+# after the app's own desktop file, as roles/ai-tools does for the apps that
+# start in the tray, and one of KWin's own window rules, which System Settings
+# shows under Window Rules. The rule applies as a window opens, at login or
+# later, and the window can be moved afterwards.
+#
+# `wmclass` is the window class, `desktop` the desktop's number and `rule` the
+# rule's id, any UUID that stays the same. `title` narrows the rule to windows
+# that open with exactly that title.
+plasma_start_apps: []
