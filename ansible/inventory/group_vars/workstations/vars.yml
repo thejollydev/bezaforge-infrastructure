@@ -72,3 +72,7 @@ plasma_shortcuts:
   - {component: plasmashell, action: switch to next activity, keys: [Meta+A]}
   - {component: plasmashell, action: activate task manager entry 1, keys: [Meta+1]}
   - {component: plasmashell, action: activate task manager entry 2, keys: [Meta+2]}
+
+# Chrome's web apps from one list, in the private dotfiles
+# (roles/chrome-web-apps), so both workstations have the same ones.
+chrome_web_apps: true
