@@ -9,6 +9,11 @@ acme.json
 *.pem
 *.crt
 
+# The real vault.yml files are in the private repository beside this one;
+# only their .example files belong here.
+ansible/inventory/**/vault.yml
+ansible/inventory/**/private.yml
+
 # Sensitive config overrides
 docker-compose.override.yml
 secrets/

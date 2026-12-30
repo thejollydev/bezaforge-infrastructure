@@ -6,9 +6,9 @@
     - bezacore.com:
         - abbr: BC
           href: https://bezacore.com
-    - intelligrace.com:
-        - abbr: IG
-          href: https://intelligrace.com
+    - "{{HOMEPAGE_VAR_SITE_NAME}}":
+        - abbr: "{{HOMEPAGE_VAR_SITE_ABBR}}"
+          href: "{{HOMEPAGE_VAR_SITE_URL}}"
     - soper.dev:
         - abbr: SD
           href: https://soper.dev

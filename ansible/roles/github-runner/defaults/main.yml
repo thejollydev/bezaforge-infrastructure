@@ -2,7 +2,7 @@
 # ============================================================
 # github-runner role: a GitHub Actions runner on forge-station
 #
-# Intelligrace's pull-request checks ran on Cloud Build's default machine,
+# A private project's pull-request checks ran on Cloud Build's default machine,
 # two CPUs, and took 7 to 13 minutes. The same checks run here on 16 cores,
 # with the package caches kept from one run to the next.
 #
@@ -24,7 +24,7 @@ github_runner_work: "{{ github_runner_home }}/work"
 # The repository it takes jobs for, the name it shows in the repository's
 # settings, and the labels a workflow's runs-on picks it by. GitHub adds
 # self-hosted, Linux and X64 itself.
-github_runner_repository: BezaCore-Labs/intelligrace
+github_runner_repository: ""   # set in the private inventory
 github_runner_name: forge-station
 github_runner_labels:
   - forge-station

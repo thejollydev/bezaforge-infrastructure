@@ -16,7 +16,7 @@ vault; moving them means typing the same two here
     read -rs 'FB_PHONE_PASSWORD?Password for the phone login: ' && echo && \\
     export FB_ADMIN_PASSWORD FB_PHONE_PASSWORD && \\
     EDITOR="python3 -I scripts/filebrowser-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml; \\
+    ansible-vault edit ../bezaforge-secrets/host_vars/forge-ops/vault.yml; \\
     unset FB_ADMIN_PASSWORD FB_PHONE_PASSWORD
 
 To change one later, set only that variable. The owner's password may not

@@ -21,8 +21,8 @@ ansible_python_interpreter: auto_silent
 # Personal values (#1335)
 # ------------------------------------------------------------
 # This repository is public, so the admin account, its email address and
-# the knowledge vault's name live in the encrypted vault.yml beside this
-# file and are referenced here. Everything else uses these names; the tree
+# the knowledge vault's name live in the private inventory
+# (docs/private-inventory.md) and are referenced here. Everything else uses these names; the tree
 # carries none of the values.
 bezaforge_admin_user: "{{ vault_bezaforge_admin_user }}"
 bezaforge_admin_email: "{{ vault_bezaforge_admin_email }}"

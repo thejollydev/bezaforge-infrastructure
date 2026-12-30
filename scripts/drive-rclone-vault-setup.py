@@ -9,7 +9,7 @@ vars, as the editor of `ansible-vault`:
 
     export DRIVE_RCLONE_SOURCE=~/.config/rclone/rclone.conf && \\
     EDITOR="python3 -I scripts/drive-rclone-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/group_vars/workstations/vault.yml
+    ansible-vault edit ../bezaforge-secrets/group_vars/workstations/vault.yml
 
 (The first time, with no vault yet, run it on an empty file and encrypt
 that with `ansible-vault encrypt --output`.) ansible-vault decrypts the file

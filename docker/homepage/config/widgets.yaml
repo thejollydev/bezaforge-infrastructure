@@ -25,9 +25,9 @@
       hourCycle: h23
 
 - openmeteo:
-    label: Petoskey
-    latitude: 45.3733
-    longitude: -84.9553
+    label: "{{HOMEPAGE_VAR_WEATHER_LABEL}}"
+    latitude: "{{HOMEPAGE_VAR_WEATHER_LATITUDE}}"
+    longitude: "{{HOMEPAGE_VAR_WEATHER_LONGITUDE}}"
     timezone: America/Detroit
     units: imperial
     cache: 5

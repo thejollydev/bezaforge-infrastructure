@@ -1,7 +1,12 @@
-# Homepage .env — rendered from roles/services/templates/homepage-env.j2
+# Homepage .env, rendered from roles/services/templates/homepage-env.j2
 #
-# Currently no secrets: the only HOMEPAGE_VAR_* entries were the Jellyfin API
-# key + qBittorrent password, removed 2026-07-18 (#485) when the media stack
-# was retired. This file is intentionally kept (homepage stays in the env-var
-# deploy loop) so a deploy overwrites any stale .env on disk. Add HOMEPAGE_VAR_*
-# lines here (backed by ansible-vault) if a future widget needs a secret.
+# Homepage puts each HOMEPAGE_VAR_* into its config files, where the name
+# stands in double braces. These are private, not secret: they come from the
+# private inventory (docs/private-inventory.md), so the public config does
+# not hold them.
+HOMEPAGE_VAR_WEATHER_LABEL={{ homepage_weather_label }}
+HOMEPAGE_VAR_WEATHER_LATITUDE={{ homepage_weather_latitude }}
+HOMEPAGE_VAR_WEATHER_LONGITUDE={{ homepage_weather_longitude }}
+HOMEPAGE_VAR_SITE_NAME={{ homepage_private_site_name }}
+HOMEPAGE_VAR_SITE_ABBR={{ homepage_private_site_abbr }}
+HOMEPAGE_VAR_SITE_URL={{ homepage_private_site_url }}

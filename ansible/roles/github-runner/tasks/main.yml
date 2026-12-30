@@ -9,6 +9,12 @@
 #     registration token is asked of GitHub only then
 # ============================================================
 
+- name: Check that the runner has a repository
+  ansible.builtin.assert:
+    that: github_runner_repository | length > 0
+    fail_msg: Set github_runner_repository in the private inventory (docs/private-inventory.md).
+    quiet: true
+
 - name: Install the runner's and the checks' packages
   community.general.pacman:
     name: "{{ github_runner_packages }}"

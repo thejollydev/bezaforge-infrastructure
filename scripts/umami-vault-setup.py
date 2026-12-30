@@ -7,7 +7,7 @@ were made into the encrypted file without being typed, pasted or shown:
     UMAMI_PUBLIC_HOSTNAME=<the public hostname> \\
     UMAMI_TUNNEL_CREDENTIALS=~/.cloudflared/<tunnel id>.json \\
     EDITOR="python3 -I scripts/umami-vault-setup.py" \\
-    ansible-vault edit ansible/inventory/host_vars/forge-ops/vault.yml
+    ansible-vault edit ../bezaforge-secrets/host_vars/forge-ops/vault.yml
 
 ansible-vault decrypts the file to a temporary copy, runs this on it, and
 encrypts the result. The three secrets are generated here. The tunnel's ID,
