@@ -173,10 +173,10 @@ The service account itself is long-lived; only the JSON key rotates:
 ### `ansible-vault` password itself
 
 ```bash
-ansible-vault rekey ../bezaforge-secrets/group_vars/all/vault.yml ../bezaforge-secrets/group_vars/workstations/vault.yml ../bezaforge-secrets/host_vars/forge-ops/vault.yml ../bezaforge-secrets/host_vars/forge-edge/vault.yml ../bezaforge-secrets/host_vars/forge-station/vault.yml ../bezaforge-secrets/host_vars/laptop/vault.yml
+ansible-vault rekey --new-vault-id default@prompt ../bezaforge-secrets/group_vars/all/vault.yml ../bezaforge-secrets/group_vars/workstations/vault.yml ../bezaforge-secrets/host_vars/forge-ops/vault.yml ../bezaforge-secrets/host_vars/forge-edge/vault.yml ../bezaforge-secrets/host_vars/forge-station/vault.yml ../bezaforge-secrets/host_vars/laptop/vault.yml
 ```
 
-All six files share the one password, so rekey them in one command: it asks for the old and the new password once. Confirm by opening one with `ansible-vault edit` and leaving without a change. Never check it with `ansible-vault view` piped anywhere: ansible-core masks registered secrets in what it prints.
+All six files share the one password, so rekey them in one command. It reads the old password from the keyring and asks for the new one twice. Without `--new-vault-id default@prompt` it asks for nothing, uses the old password again and still says "Rekey successful". To be sure the password changed, check that a copy of a file from before no longer opens. Confirm by opening one with `ansible-vault edit` and leaving without a change. Never check it with `ansible-vault view` piped anywhere: ansible-core masks registered secrets in what it prints.
 
 Save the new password in Bitwarden (entry: "BezaForge ansible-vault password"), and store it again in the desktop keyring on each workstation, which is where `ansible.cfg` reads it from (`scripts/ansible-keyring` has the `secret-tool store` command). Do not commit the password anywhere.
 
