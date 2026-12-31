@@ -22,13 +22,16 @@ ansible_user: "{{ workstation_user }}"
 # 2026-12-05). The become password still reaches sudo on stdin without a pty.
 ansible_ssh_use_tty: false
 
-# Devices that sign in to the workstations from outside the fleet, over
-# WireGuard (#2033). The workstations' own keys come from control-node.
+# Devices that sign in to the workstations from outside the fleet (#2033).
+# The workstations' own keys come from control-node.
 # Password sign-in is off here as everywhere (roles/ssh-server's default),
 # so a new device needs its key added here before it can sign in.
 ssh_server_authorized_keys:
   # The phone, Termux, made 2026-12-13.
   - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID4zc/MWoloaZtGE9anzpR0OWM69CATW2OZ19xXVyaT2 pixel-termux
+  # The laptop's Windows, made 2026-12-30: Claude there opens the projects on
+  # forge-station over SSH (#2221). Its Linux has a key of its own.
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq65/R+nDy11HpFY37RnZVK5P23SsgM7ghLU9dOGC/i laptop-windows
 
 # The global npm packages roles/ai-tools installs, kept current by the
 # nightly update (roles/auto-update), which pacman and the AUR cannot do for
