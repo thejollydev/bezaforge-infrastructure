@@ -32,6 +32,9 @@ ssh_server_authorized_keys:
   # The laptop's Windows, made 2026-12-30: Claude there opens the projects on
   # forge-station over SSH (#2221). Its Linux has a key of its own.
   - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq65/R+nDy11HpFY37RnZVK5P23SsgM7ghLU9dOGC/i laptop-windows
+  # TINY-WIN, the Windows desktop, made 2026-12-31: Claude there does the
+  # same (#2222).
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMzDGsT9S+JgeC3d7Tmong6dA7Bwulu28WhPVpFou1PQ tiny-win
 
 # The global npm packages roles/ai-tools installs, kept current by the
 # nightly update (roles/auto-update), which pacman and the AUR cannot do for
