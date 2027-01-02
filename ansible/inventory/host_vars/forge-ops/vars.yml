@@ -402,6 +402,11 @@ git_mirror_sync_gitlab_names:
 # Page-cache corruption watch (#1973): the corruption of #1849 happened here.
 pagecache_watch_enabled: true
 
+# A test for the same corruption (#1973): keep the processor out of its deep
+# idle states and see whether the watch above still catches events. It caught
+# six in its first five weeks, so a month with none would mean something.
+cpu_idle_limit_enabled: true
+
 # ------------------------------------------------------------
 # ERPNext, moved here from the forge-erp VM on 2026-11-29 (#1965)
 # ------------------------------------------------------------

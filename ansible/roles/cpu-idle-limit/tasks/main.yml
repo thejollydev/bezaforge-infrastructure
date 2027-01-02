@@ -1,0 +1,88 @@
+---
+# See defaults/main.yml.
+
+- name: Keep the processor out of its deep idle states
+  when: cpu_idle_limit_enabled | bool
+  block:
+
+    - name: Look for the kernel's idle states
+      ansible.builtin.stat:
+        path: /sys/devices/system/cpu/cpu0/cpuidle/state1
+      register: cpu_idle_limit_states
+
+    - name: FAIL if the kernel offers no idle states to limit
+      ansible.builtin.assert:
+        that: cpu_idle_limit_states.stat.exists
+        fail_msg: >-
+          {{ inventory_hostname }} has no /sys/devices/system/cpu/cpu0/cpuidle,
+          so there is nothing to limit. A virtual machine has none.
+        quiet: true
+
+    - name: Install the script
+      ansible.builtin.copy:
+        src: bezaforge-cpu-idle-limit
+        dest: "{{ cpu_idle_limit_script }}"
+        owner: root
+        group: root
+        mode: "0755"
+      register: cpu_idle_limit_script_file
+
+    - name: Install the unit
+      ansible.builtin.template:
+        src: bezaforge-cpu-idle-limit.service.j2
+        dest: "/etc/systemd/system/{{ cpu_idle_limit_unit }}"
+        owner: root
+        group: root
+        mode: "0644"
+      register: cpu_idle_limit_unit_file
+
+    - name: Apply the limit now and at every boot
+      ansible.builtin.systemd_service:
+        name: "{{ cpu_idle_limit_unit }}"
+        enabled: true
+        state: "{{ 'restarted' if cpu_idle_limit_script_file is changed or cpu_idle_limit_unit_file is changed else 'started' }}"
+        daemon_reload: true
+      # A dry run has not written a new unit, so there is none to start.
+      when: not (ansible_check_mode and cpu_idle_limit_unit_file is changed)
+
+    - name: Read the idle states still allowed
+      ansible.builtin.command:
+        cmd: "{{ cpu_idle_limit_script }} show"
+      register: cpu_idle_limit_allowed
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: FAIL if a deeper state is still allowed
+      ansible.builtin.assert:
+        that: >-
+          cpu_idle_limit_allowed.stdout_lines | map('split') | map('first') | map('int')
+          | select('gt', cpu_idle_limit_max_latency_us | int) | list | length == 0
+        fail_msg: "Still allowed: {{ cpu_idle_limit_allowed.stdout_lines | join(', ') }}"
+        quiet: true
+      when: not ansible_check_mode
+
+- name: Undo the limit where it was on before
+  when: not cpu_idle_limit_enabled | bool
+  block:
+
+    - name: Look for the unit
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ cpu_idle_limit_unit }}"
+      register: cpu_idle_limit_old
+
+    # Stopping it runs the script's reset.
+    - name: Allow every idle state again
+      ansible.builtin.systemd_service:
+        name: "{{ cpu_idle_limit_unit }}"
+        enabled: false
+        state: stopped
+      when: cpu_idle_limit_old.stat.exists
+
+    - name: Remove the unit and the script
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/etc/systemd/system/{{ cpu_idle_limit_unit }}"
+        - "{{ cpu_idle_limit_script }}"
+      when: cpu_idle_limit_old.stat.exists

@@ -1,0 +1,12 @@
+# Written by roles/cpu-idle-limit. Do not edit by hand.
+[Unit]
+Description=BezaForge — keep the processor out of its deep idle states
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart={{ cpu_idle_limit_script }} limit {{ cpu_idle_limit_max_latency_us }}
+ExecStop={{ cpu_idle_limit_script }} reset
+
+[Install]
+WantedBy=multi-user.target

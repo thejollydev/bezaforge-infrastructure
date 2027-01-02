@@ -122,6 +122,8 @@
       tags: kernel-pin
     - role: crash-restart
       tags: crash-restart
+    - role: cpu-idle-limit
+      tags: cpu-idle-limit
     - role: common
       tags: common
     - role: ssh-server
