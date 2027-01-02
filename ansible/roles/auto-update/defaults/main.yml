@@ -30,10 +30,11 @@ auto_update_deadline: "08:00"
 # review stays on for every run he makes by hand (roles/base).
 auto_update_aur: true
 
-# Arch only: the kernel packages to leave out when pacman refuses an upgrade
-# because ZFS is not built for the new kernel yet, as the fleet update does
-# (roles/os-update). Empty on a machine without ZFS.
-auto_update_zfs_kernels: []
+# Arch only: the kernels ZFS is installed for, any of which it can hold back
+# when it is not built for the new version yet, as in the fleet update
+# (roles/os-update). Names only; a kernel's headers are held with it. Empty
+# on a machine without ZFS.
+auto_update_zfs_kernels: "{{ zfs_arch_kernels | default([]) }}"
 
 # Global npm packages to keep current, by name as npm installs them. pacman
 # and apt never see these, so without this they stay at the version first

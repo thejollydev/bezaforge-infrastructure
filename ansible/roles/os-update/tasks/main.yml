@@ -32,4 +32,4 @@
       - "packages        : {{ osu_pending }} upgraded"
       - "reboot required : {{ (osu_reboot_required | bool) | ternary('YES', osu_reboot_held_note) }}"
       - "triggered by    : {{ osu_reboot_reason | default('n/a', true) | trim }}"
-      - "kernel held back: {{ (osu_kernel_held | default(false) | bool) | ternary('YES, until archzfs builds ZFS for it (see archlinux.yml)', 'no') }}"
+      - "kernel held back: {{ ('YES, until archzfs builds ZFS for it: ' ~ osu_kernel_held) if osu_kernel_held | default('') else 'no' }}"

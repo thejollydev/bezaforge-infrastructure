@@ -2,7 +2,7 @@
 # ============================================================
 # zfs — OpenZFS on an Arch storage host (#1967)
 # ============================================================
-# Installs ZFS against the linux-lts kernel, imports the host's pools by
+# Installs ZFS for each of the host's kernels, imports the host's pools by
 # device ID at boot, starts the ZFS units, caps the ARC and schedules
 # scrubs. Arch only: Proxmox and Debian ship their own ZFS, and the
 # Debian hypervisor never ran this role.
@@ -53,18 +53,26 @@ zfs_scrub_schedule: monthly
 # ------------------------------------------------------------
 # Packages (Arch)
 # ------------------------------------------------------------
-# The kernel ZFS is built for. An LTS kernel moves slowly enough that
-# OpenZFS releases keep up with it; the rolling kernels outrun ZFS for
-# weeks at a time. The base role installs the host's `kernels` and sets
-# the GRUB default, so host_vars have linux-lts there too.
-zfs_arch_kernel: linux-lts
+# The kernels ZFS is installed for. The base role installs the host's
+# `kernels` and sets the GRUB default, so a kernel named here is in
+# host_vars there too. roles/os-update and roles/auto-update read this list
+# to know which kernels ZFS can hold back; they see it only when host_vars
+# set it, so a host running this role sets it there.
+#
+# linux-lts moves slowly enough that OpenZFS keeps up with it. linux is a
+# new series every nine or ten weeks, and a stable OpenZFS has supported the
+# last six between 7 days before Arch packaged them and 54 days after
+# (6.18 to 7.3). In such a gap the kernel stays on its last version, with no
+# fixes, so a host on linux keeps linux-lts beside it to boot instead.
+zfs_arch_kernels:
+  - linux-lts
 
-# zfs-linux-lts is the module prebuilt by the archzfs project for the
-# exact linux-lts release in Arch's core repository. It depends on that
+# zfs-<kernel> is the module prebuilt by the archzfs project for the exact
+# release of that kernel in Arch's core repository. It depends on that
 # exact kernel version, so pacman refuses a kernel upgrade that ZFS has
 # not been built for yet: the kernel can never outrun ZFS, at the cost of
-# an occasional held-back upgrade (`pacman -Syu` reports the conflict) for
-# the day or so before archzfs rebuilds.
+# a held-back upgrade (`pacman -Syu` reports the conflict) until archzfs
+# rebuilds.
 #
 # The alternative is zfs-dkms, which builds the module on the machine for
 # whatever kernel is installed. That never holds an upgrade back, but a
@@ -72,8 +80,7 @@ zfs_arch_kernel: linux-lts
 # and the next boot comes up without the pools. Set
 #   zfs_arch_module_packages: [zfs-dkms, linux-lts-headers]
 # to use it. Switching between the two is a manual step: they conflict.
-zfs_arch_module_packages:
-  - zfs-linux-lts
+zfs_arch_module_packages: "{{ zfs_arch_kernels | map('regex_replace', '^', 'zfs-') | list }}"
 
 zfs_arch_utils_package: zfs-utils
 

@@ -12,9 +12,15 @@
 # refuses the whole upgrade: "installing linux-lts (...) breaks dependency
 # 'linux-lts=...' required by zfs-linux-lts". Failing the host there would
 # leave every other package stale for that week, so the upgrade runs again
-# without the kernel and says so. The kernel follows on the next pass once
+# without that kernel and says so. The kernel follows on the next pass once
 # archzfs has caught up. Ignoring the kernel alone is safe: its modules
 # live in their own directory, and nothing else depends on its version.
+#
+# Only the kernel pacman named is held. With two kernels, holding both would
+# fail whenever the other one moved: its rebuilt ZFS module needs the new
+# version. If holding the named one is not enough (a new zfs-utils can
+# arrive before every module is rebuilt), the last try holds every kernel
+# and ZFS itself, a set that always fits together.
 
 - name: Refresh the package databases
   community.general.pacman:
@@ -37,7 +43,7 @@
 - name: Record how many packages are pending
   ansible.builtin.set_fact:
     osu_pending: "{{ osu_arch_pending.stdout_lines | reject('search', '\\[ignored\\]') | list | length }}"
-    osu_kernel_held: false
+    osu_kernel_held: ''
 
 - name: Upgrade packages
   when: osu_pending | int > 0
@@ -61,14 +67,48 @@
           back: {{ osu_arch_output | trim | default(ansible_failed_result.msg, true) }}
         quiet: true
 
-    - name: Upgrade everything but the kernel ZFS is not built for yet
-      community.general.pacman:
-        upgrade: true
-        upgrade_extra_args: "--ignore {{ os_update_arch_zfs_kernels | join(',') }}"
-
-    - name: Record that the kernel was held back
+    - name: Read which kernels ZFS is not built for yet
+      vars:
+        osu_arch_output: >-
+          {{ ansible_failed_result.stdout | default('') }}
+          {{ ansible_failed_result.stderr | default('') }}
       ansible.builtin.set_fact:
-        osu_kernel_held: true
+        osu_arch_blocked: >-
+          {{ osu_arch_output
+             | regex_findall('installing (\S+) \([^)]*\) breaks dependency .*required by zfs-')
+             | intersect(os_update_arch_zfs_kernels) }}
+
+    - name: Upgrade without the kernels ZFS holds back
+      block:
+        - name: Go to the last try when pacman named no kernel
+          ansible.builtin.assert:
+            that: osu_arch_blocked | length > 0
+            quiet: true
+
+        - name: Upgrade everything but the kernels ZFS is not built for yet
+          community.general.pacman:
+            upgrade: true
+            upgrade_extra_args: >-
+              --ignore {{ (osu_arch_blocked
+                           + osu_arch_blocked | map('regex_replace', '$', '-headers') | list)
+                          | join(',') }}
+
+        - name: Record which kernels were held back
+          ansible.builtin.set_fact:
+            osu_kernel_held: "{{ osu_arch_blocked | join(', ') }}"
+      rescue:
+        - name: Upgrade everything but the kernels and ZFS
+          community.general.pacman:
+            upgrade: true
+            upgrade_extra_args: >-
+              --ignore {{ (os_update_arch_zfs_kernels
+                           + os_update_arch_zfs_kernels | map('regex_replace', '$', '-headers') | list
+                           + os_update_arch_zfs_kernels | map('regex_replace', '^', 'zfs-') | list
+                           + ['zfs-utils']) | join(',') }}
+
+        - name: Record that every kernel and ZFS were held back
+          ansible.builtin.set_fact:
+            osu_kernel_held: "{{ os_update_arch_zfs_kernels | join(', ') }} and ZFS"
 
 # Arch removes a kernel's module directory when the kernel is upgraded, so
 # a running kernel whose directory has gone is one the next boot replaces.

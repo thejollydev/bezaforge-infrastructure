@@ -45,12 +45,18 @@ networking_dns_servers: "{{ vault_networking_dns_servers }}"
 networking_dns_search: "{{ vault_networking_dns_search }}"
 networking_dns_connections: "{{ vault_networking_dns_connections }}"
 
-# Kernels. ZFS goes on an LTS kernel to keep up with Arch (the plan's
-# "What is accepted"), so this is the LTS pair and nothing newer. The
-# storage work may add a second kernel if it wants a fallback.
+# Kernels. Arch's current kernel, with the LTS one beside it in the GRUB
+# menu as the fallback (the owner's choice, 2027-01-01; it ran LTS alone
+# until then). ZFS is installed for both. When ZFS is not built for a new
+# kernel yet, that kernel is held back and everything else updates.
 kernels:
+  - linux
+  - linux-headers
   - linux-lts
   - linux-lts-headers
+zfs_arch_kernels:
+  - linux
+  - linux-lts
 
 # CPU microcode. The tower has a Ryzen 7 5800X, not the laptop's Intel
 # (architecture page); roles/base installs intel-ucode unless told otherwise.
@@ -153,7 +159,7 @@ comfyui_models_dir: /srv/models/comfyui
 # The roles configure GRUB and never run grub-install (see POST-INSTALL.md).
 # No other operating system is installed here.
 bootloader: grub
-grub_default_kernel: linux-lts   # top entry in the menu
+grub_default_kernel: linux   # top entry in the menu; linux-lts is under Advanced options
 grub_cmdline_default: "zswap.enabled=0"
 grub_os_prober: false
 
@@ -574,9 +580,6 @@ auto_update_wait_units:
   - gdrive-replica.service
   - zfs-scrub@bezapool.service
   - zfs-scrub@backuppool.service
-auto_update_zfs_kernels:
-  - linux-lts
-  - linux-lts-headers
 
 # forge-ops' ERP backup pushes to backuppool as root, with a key limited to
 # forge-ops' address (roles/forge-erp), so root may sign in by key only.

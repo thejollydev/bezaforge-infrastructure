@@ -2,7 +2,7 @@
 # ============================================================
 # zfs — OpenZFS on an Arch storage host (#1967)
 # ============================================================
-# See defaults/main.yml for the choices (prebuilt module for linux-lts,
+# See defaults/main.yml for the choices (a prebuilt module per kernel,
 # per-pool import by ID, the ARC cap, scrubs).
 
 - name: Check this host runs Arch
@@ -36,9 +36,9 @@
 - name: Flush handlers (refresh pacman databases)
   ansible.builtin.meta: flush_handlers
 
-- name: Install the LTS kernel, the ZFS module and the ZFS tools
+- name: Install the kernels, their ZFS modules and the ZFS tools
   community.general.pacman:
-    name: "{{ [zfs_arch_kernel] + zfs_arch_module_packages + [zfs_arch_utils_package] }}"
+    name: "{{ zfs_arch_kernels + zfs_arch_module_packages + [zfs_arch_utils_package] }}"
     state: present
 
 # ZFS records the host ID of the system that last imported a pool, and
@@ -147,8 +147,8 @@
   when: not ansible_check_mode
 
 # --- the running system ---------------------------------------------
-# zfs-linux-lts carries a module for linux-lts only. Until the machine has
-# booted that kernel, the module cannot load, and nothing below can run.
+# Each zfs-<kernel> package carries a module for that kernel only. Until the
+# machine has booted one of them, the module cannot load, and nothing below can run.
 - name: Check a ZFS module exists for the running kernel
   ansible.builtin.command: modinfo -k {{ ansible_facts['kernel'] }} -F version zfs
   register: zfs_module_available
@@ -160,7 +160,7 @@
   ansible.builtin.debug:
     msg: >-
       The running kernel {{ ansible_facts['kernel'] }} has no ZFS module.
-      Make {{ zfs_arch_kernel }} the default boot entry, reboot into it, then
+      Reboot into {{ zfs_arch_kernels | join(' or ') }} at its installed version, then
       run the playbook again. The pools are imported then.
   when: zfs_module_available.rc != 0
 
