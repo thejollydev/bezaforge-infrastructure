@@ -1,0 +1,27 @@
+---
+# ============================================================
+# cpu-idle-limit — keep the processor out of its deep idle states
+# ============================================================
+# An idle core sinks through C-states, each cheaper to sit in and slower to
+# leave. Once every core is deep enough the package follows, and the memory
+# can then be put into self-refresh and woken again.
+#
+# Written as a test for forge-ops (#1973). Files there go wrong while they
+# sit in memory, always by the same bit. Every test that kept the machine
+# busy came back clean (memtest86+, and an hour of stressapptest on
+# 2027-01-02), and all six events caught by roles/pagecache-watch came while
+# it was nearly idle. If they stop with this on, the idle states are
+# involved; if they go on, they are not.
+#
+# ⚠️ The processor draws more power and runs warmer at idle.
+#
+# Opt-in per host. Setting it back to false undoes it: the unit is stopped,
+# which allows every state again, and removed. Neither needs a reboot.
+cpu_idle_limit_enabled: false
+
+# States that take longer than this to leave are switched off. On forge-ops
+# (i9-12900H) C1E takes 2 us, C6 170, C8 200 and C10 230, so 2 keeps C1E.
+cpu_idle_limit_max_latency_us: 2
+
+cpu_idle_limit_script: /usr/local/sbin/bezaforge-cpu-idle-limit
+cpu_idle_limit_unit: bezaforge-cpu-idle-limit.service

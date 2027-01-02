@@ -1,0 +1,41 @@
+#!/bin/sh
+# Managed by Ansible, roles/cpu-idle-limit (#1973). Do not edit on the host.
+#
+#   bezaforge-cpu-idle-limit limit <microseconds>
+#       switch off every idle state that takes longer than that to leave
+#   bezaforge-cpu-idle-limit reset
+#       allow every idle state again
+#   bezaforge-cpu-idle-limit show
+#       print the states still allowed on any core, one "<latency> <name>" a line
+set -eu
+
+states=/sys/devices/system/cpu/cpu[0-9]*/cpuidle/state[0-9]*
+
+case "${1:-}" in
+  limit)
+    max=$2
+    for s in $states; do
+      if [ "$(cat "$s/latency")" -gt "$max" ]; then
+        echo 1 > "$s/disable"
+      else
+        echo 0 > "$s/disable"
+      fi
+    done
+    ;;
+  reset)
+    for s in $states; do
+      echo 0 > "$s/disable"
+    done
+    ;;
+  show)
+    for s in $states; do
+      if [ "$(cat "$s/disable")" = 0 ]; then
+        echo "$(cat "$s/latency") $(cat "$s/name")"
+      fi
+    done | sort -nu
+    ;;
+  *)
+    echo "usage: $0 limit <microseconds> | reset | show" >&2
+    exit 64
+    ;;
+esac
