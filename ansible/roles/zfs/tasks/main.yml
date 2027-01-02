@@ -2,7 +2,7 @@
 # ============================================================
 # zfs — OpenZFS on an Arch storage host (#1967)
 # ============================================================
-# See defaults/main.yml for the choices (prebuilt module for linux-lts,
+# See defaults/main.yml for the choices (a prebuilt module per kernel,
 # per-pool import by ID, the ARC cap, scrubs).
 
 - name: Check this host runs Arch
@@ -36,10 +36,45 @@
 - name: Flush handlers (refresh pacman databases)
   ansible.builtin.meta: flush_handlers
 
-- name: Install the LTS kernel, the ZFS module and the ZFS tools
+- name: Install the kernels, their ZFS modules and the ZFS tools
   community.general.pacman:
-    name: "{{ [zfs_arch_kernel] + zfs_arch_module_packages + [zfs_arch_utils_package] }}"
+    name: "{{ zfs_arch_kernels + zfs_arch_module_packages + [zfs_arch_utils_package] }}"
     state: present
+
+# --- the default kernel ----------------------------------------------
+# Only now, with the module installed, does the host's default kernel go to
+# the top of the GRUB menu. The base role leaves it alone on a ZFS host, so
+# until this point a reboot comes up on the kernel it had before. The module
+# is looked for under the installed kernel's own version, and a miss stops
+# the run here with the menu unchanged.
+- name: Make the host's default kernel the one GRUB boots
+  when:
+    - bootloader | default('') == 'grub'
+    - grub_default_kernel in zfs_arch_kernels
+  block:
+    - name: Check the default kernel has its ZFS module
+      ansible.builtin.shell: |
+        set -eu
+        file=$(grep -lx '{{ grub_default_kernel }}' /usr/lib/modules/*/pkgbase)
+        modinfo -k "$(basename "$(dirname "$file")")" -F version zfs
+      register: zfs_default_kernel_module
+      changed_when: false
+      check_mode: false
+      # A check run only simulates installing the kernel and its module.
+      failed_when: zfs_default_kernel_module.rc != 0 and not ansible_check_mode
+
+    - name: Put the default kernel at the top of the GRUB menu
+      ansible.builtin.lineinfile:
+        path: /etc/default/grub
+        regexp: '^#?GRUB_TOP_LEVEL='
+        line: 'GRUB_TOP_LEVEL="/boot/vmlinuz-{{ grub_default_kernel }}"'
+        insertafter: '^GRUB_DISTRIBUTOR='
+      notify: regenerate GRUB menu (zfs)
+
+# Now, not at the end of the play: a later failure would skip the
+# handler, and the next run would find the setting right and the menu old.
+- name: Flush handlers (regenerate the GRUB menu)
+  ansible.builtin.meta: flush_handlers
 
 # ZFS records the host ID of the system that last imported a pool, and
 # refuses to import a pool it believes another host still has. A fixed
@@ -147,8 +182,8 @@
   when: not ansible_check_mode
 
 # --- the running system ---------------------------------------------
-# zfs-linux-lts carries a module for linux-lts only. Until the machine has
-# booted that kernel, the module cannot load, and nothing below can run.
+# Each zfs-<kernel> package carries a module for that kernel only. Until the
+# machine has booted one of them, the module cannot load, and nothing below can run.
 - name: Check a ZFS module exists for the running kernel
   ansible.builtin.command: modinfo -k {{ ansible_facts['kernel'] }} -F version zfs
   register: zfs_module_available
@@ -160,7 +195,7 @@
   ansible.builtin.debug:
     msg: >-
       The running kernel {{ ansible_facts['kernel'] }} has no ZFS module.
-      Make {{ zfs_arch_kernel }} the default boot entry, reboot into it, then
+      Reboot into {{ zfs_arch_kernels | join(' or ') }} at its installed version, then
       run the playbook again. The pools are imported then.
   when: zfs_module_available.rc != 0
 

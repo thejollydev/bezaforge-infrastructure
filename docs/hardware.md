@@ -18,7 +18,7 @@ The tower. It was a Proxmox VE hypervisor until 2026-12-05, when it was reinstal
 | NVMe | M2_1: WD_BLACK SN850X 1TB (the operating system and home, btrfs, and the main Steam library in a subvolume of its own; CPU lanes) · M2_2: WD_BLACK SN770 500GB (the AI models; chipset lanes; a VM disk store under Proxmox) |
 | HDD | 2× WD Red Plus 4TB (`WD40EFPX`) striped as one ZFS pool for the originals (the file share and the working copy of Google Drive) + Seagate FireCuda 2TB SSHD (`ST2000DX002`) as a single-disk ZFS pool for the copies (backups and the monthly Drive replica). Losing either Red loses the first pool, which is why everything on it has a copy elsewhere |
 | Network | Realtek RTL8125 **2.5GbE** onboard, linked at 1 Gbps because the gateway port it uses is gigabit; one untagged address on the management network. Onboard Intel Wi-Fi 6 AX200, unused |
-| OS | Arch Linux, on the LTS kernel so the ZFS module always has a kernel it is built for |
+| OS | Arch Linux, on Arch's current kernel (`linux`), with `linux-lts` in the GRUB menu as the fallback; ZFS is installed for both |
 | Role | Storage (the pools, Samba, NFS, snapshots and the off-site backup), local inference and game streaming on the GPU, and a desktop that is worked at. Off-rack tower. |
 
 **PCIe slot layout** (MSI manual, with a Ryzen 3000 or 5000 CPU):

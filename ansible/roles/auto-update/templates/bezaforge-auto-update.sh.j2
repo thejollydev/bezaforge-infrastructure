@@ -33,7 +33,7 @@ NPM_PACKAGES=({% for p in auto_update_npm_packages %}"{{ p }}" {% endfor %})
 {% if ansible_facts['os_family'] == 'Archlinux' %}
 AUR_USER="{{ workstation_user }}"
 AUR="{{ auto_update_aur | bool | lower }}"
-ZFS_KERNELS="{{ auto_update_zfs_kernels | join(',') }}"
+ZFS_KERNELS=({% for k in auto_update_zfs_kernels %}"{{ k }}" {% endfor %})
 {% endif %}
 
 # shellcheck source=/dev/null
@@ -195,11 +195,29 @@ for item in root.iter("item"):
     if ! pacman -Syu --noconfirm > "${OUT}" 2>&1; then
         # The ZFS module is built for one exact kernel. When Arch ships a
         # kernel before archzfs has rebuilt for it, pacman refuses the whole
-        # upgrade; everything else goes ahead and the kernel waits.
-        if [[ -n "${ZFS_KERNELS}" ]] && grep -q 'breaks dependency .*required by zfs-' "${OUT}"; then
-            log "ZFS is not built for the new kernel; holding ${ZFS_KERNELS}"
-            pacman -Syu --noconfirm --ignore "${ZFS_KERNELS}" > "${OUT}" 2>&1 || fail "pacman -Syu, with the kernel held back"
-            summary+=("held back ${ZFS_KERNELS}: ZFS is not built for the new kernel yet")
+        # upgrade; everything else goes ahead and that kernel waits. Only the
+        # kernel pacman names: holding both would fail whenever the other one
+        # moved, since its rebuilt ZFS module needs the new version.
+        if (( ${#ZFS_KERNELS[@]} > 0 )) && grep -q 'breaks dependency .*required by zfs-' "${OUT}"; then
+            held=() ignore=() everything=(zfs-utils)
+            for k in "${ZFS_KERNELS[@]}"; do
+                everything+=("${k}" "${k}-headers" "zfs-${k}")
+                grep -q "installing ${k} (.*breaks dependency .*required by zfs-" "${OUT}" || continue
+                held+=("${k}")
+                ignore+=("${k}" "${k}-headers")
+            done
+            log "ZFS is not built for the new kernel; holding ${held[*]:-every kernel}"
+            if (( ${#held[@]} > 0 )) \
+                    && pacman -Syu --noconfirm --ignore "$(IFS=,; echo "${ignore[*]}")" > "${OUT}" 2>&1; then
+                summary+=("held back ${held[*]}: ZFS is not built for the new kernel yet")
+            else
+                # A new zfs-utils can arrive before every module is rebuilt.
+                # The kernels and ZFS held together always fit each other.
+                log "that was not enough; holding every kernel and ZFS"
+                pacman -Syu --noconfirm --ignore "$(IFS=,; echo "${everything[*]}")" > "${OUT}" 2>&1 \
+                    || fail "pacman -Syu, with the kernels and ZFS held back"
+                summary+=("held back ${ZFS_KERNELS[*]} and ZFS: they do not fit each other's new versions yet")
+            fi
         else
             fail "pacman -Syu"
         fi

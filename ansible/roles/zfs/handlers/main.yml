@@ -7,6 +7,13 @@
   community.general.pacman:
     update_cache: true
 
+# Skipped until grub-install has been run by hand, as in roles/base.
+- name: regenerate GRUB menu (zfs)
+  ansible.builtin.command:
+    cmd: grub-mkconfig -o /boot/grub/grub.cfg
+    removes: /boot/grub
+  changed_when: true
+
 # -N imports a pool without mounting it; this mounts every dataset of the
 # pools just imported, as zfs-mount.service does at boot.
 - name: mount zfs datasets

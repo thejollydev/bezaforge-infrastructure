@@ -5,7 +5,9 @@
 # Invoked ONLY by update.yml, never by site.yml — site.yml converges
 # configuration and must stay safe to run at any time; upgrading packages is
 # a decision, not a convergence. (update.yml runs this role and THEN
-# site.yml; the reverse never happens.)
+# site.yml; the reverse never happens.) One exception: the base role upgrades
+# a workstation through arch-upgrade.yml here, so both hold a kernel back for
+# ZFS in the same way.
 #
 # Reports what needs a reboot; never reboots. See update.yml for the safe
 # host ordering and why it matters.
@@ -32,4 +34,4 @@
       - "packages        : {{ osu_pending }} upgraded"
       - "reboot required : {{ (osu_reboot_required | bool) | ternary('YES', osu_reboot_held_note) }}"
       - "triggered by    : {{ osu_reboot_reason | default('n/a', true) | trim }}"
-      - "kernel held back: {{ (osu_kernel_held | default(false) | bool) | ternary('YES, until archzfs builds ZFS for it (see archlinux.yml)', 'no') }}"
+      - "kernel held back: {{ ('YES, until archzfs builds ZFS for it: ' ~ osu_kernel_held) if osu_kernel_held | default('') else 'no' }}"

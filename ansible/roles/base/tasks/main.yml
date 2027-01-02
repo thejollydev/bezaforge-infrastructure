@@ -8,14 +8,20 @@
 # Full system upgrade (required on Arch — partial upgrades break dependencies)
 # ------------------------------------------------------------
 
-# Refreshing the sync databases alone reports `changed`, which made this task
-# changed on every run. Count it as a change only when packages moved.
+# The fleet update's own steps, because forge-station has ZFS: a kernel ZFS
+# is not built for yet makes pacman refuse the whole upgrade, and a plain one
+# here would stop every run on that machine for as long as that lasts.
 - name: Full system upgrade
-  community.general.pacman:
-    update_cache: true
-    upgrade: true
-  register: base_upgrade
-  changed_when: base_upgrade.packages | default([]) | length > 0
+  ansible.builtin.include_role:
+    name: os-update
+    tasks_from: arch-upgrade.yml
+    apply:
+      tags: base
+
+- name: Say which kernels were held back
+  ansible.builtin.debug:
+    msg: "Held back until archzfs builds ZFS for it: {{ osu_kernel_held }}"
+  when: osu_kernel_held | length > 0
 
 # ------------------------------------------------------------
 # Pacman configuration
@@ -288,6 +294,9 @@
   notify: Regenerate GRUB menu
   when: bootloader == 'grub'
 
+# Not for a kernel ZFS is installed for: roles/zfs does this there, once the
+# kernel has its module. Here it would come first, and a reboot before that
+# module is installed, or after it failed to install, loses the pools.
 - name: Put the default kernel at the top of the GRUB menu
   ansible.builtin.lineinfile:
     path: /etc/default/grub
@@ -295,7 +304,9 @@
     line: 'GRUB_TOP_LEVEL="/boot/vmlinuz-{{ grub_default_kernel }}"'
     insertafter: '^GRUB_DISTRIBUTOR='
   notify: Regenerate GRUB menu
-  when: bootloader == 'grub'
+  when:
+    - bootloader == 'grub'
+    - grub_default_kernel not in zfs_arch_kernels | default([])
 
 - name: Let GRUB look for other operating systems
   ansible.builtin.lineinfile:
