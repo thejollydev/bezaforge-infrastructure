@@ -54,10 +54,11 @@ zfs_scrub_schedule: monthly
 # Packages (Arch)
 # ------------------------------------------------------------
 # The kernels ZFS is installed for. The base role installs the host's
-# `kernels` and sets the GRUB default, so a kernel named here is in
-# host_vars there too. roles/os-update and roles/auto-update read this list
-# to know which kernels ZFS can hold back; they see it only when host_vars
-# set it, so a host running this role sets it there.
+# `kernels`, so a kernel named here is in host_vars there too. This role
+# puts grub_default_kernel at the top of the GRUB menu once its ZFS module is
+# installed. roles/base, roles/os-update and roles/auto-update read this list
+# as well; they see it only when host_vars set it, so a host running this
+# role sets it there.
 #
 # linux-lts moves slowly enough that OpenZFS keeps up with it. linux is a
 # new series every nine or ten weeks, and a stable OpenZFS has supported the

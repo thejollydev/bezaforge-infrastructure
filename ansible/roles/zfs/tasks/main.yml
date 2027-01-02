@@ -41,6 +41,41 @@
     name: "{{ zfs_arch_kernels + zfs_arch_module_packages + [zfs_arch_utils_package] }}"
     state: present
 
+# --- the default kernel ----------------------------------------------
+# Only now, with the module installed, does the host's default kernel go to
+# the top of the GRUB menu. The base role leaves it alone on a ZFS host, so
+# until this point a reboot comes up on the kernel it had before. The module
+# is looked for under the installed kernel's own version, and a miss stops
+# the run here with the menu unchanged.
+- name: Make the host's default kernel the one GRUB boots
+  when:
+    - bootloader | default('') == 'grub'
+    - grub_default_kernel in zfs_arch_kernels
+  block:
+    - name: Check the default kernel has its ZFS module
+      ansible.builtin.shell: |
+        set -eu
+        file=$(grep -lx '{{ grub_default_kernel }}' /usr/lib/modules/*/pkgbase)
+        modinfo -k "$(basename "$(dirname "$file")")" -F version zfs
+      register: zfs_default_kernel_module
+      changed_when: false
+      check_mode: false
+      # A check run only simulates installing the kernel and its module.
+      failed_when: zfs_default_kernel_module.rc != 0 and not ansible_check_mode
+
+    - name: Put the default kernel at the top of the GRUB menu
+      ansible.builtin.lineinfile:
+        path: /etc/default/grub
+        regexp: '^#?GRUB_TOP_LEVEL='
+        line: 'GRUB_TOP_LEVEL="/boot/vmlinuz-{{ grub_default_kernel }}"'
+        insertafter: '^GRUB_DISTRIBUTOR='
+      notify: regenerate GRUB menu (zfs)
+
+# Now, not at the end of the play: a later failure would skip the
+# handler, and the next run would find the setting right and the menu old.
+- name: Flush handlers (regenerate the GRUB menu)
+  ansible.builtin.meta: flush_handlers
+
 # ZFS records the host ID of the system that last imported a pool, and
 # refuses to import a pool it believes another host still has. A fixed
 # /etc/hostid keeps that ID stable across reboots on this machine.
